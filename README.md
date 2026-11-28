@@ -4,8 +4,6 @@
 > At current volume OMR costs servers more than it saves phones.\
 > [Decision](docs/shared-feed.md#decision)
 
-> **Never fund the [test keys](METHODS.md#test-keys).**
-
 For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance)), RPC operators ([omissions](docs/rpc-recovery.md)) and OMR researchers ([decision](docs/shared-feed.md#decision)).
 
 Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmark/), then submit.

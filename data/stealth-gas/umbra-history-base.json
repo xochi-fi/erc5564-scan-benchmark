@@ -1,0 +1,22 @@
+{
+ "chain": "base",
+ "source": "base.api.pocket.network",
+ "secondProviders": [
+  "base-rpc.publicnode.com",
+  "gateway.tenderly.co"
+ ],
+ "deployBlock": 10761374,
+ "head": 63477071,
+ "scannedFrom": 10761374,
+ "historyShare": 1,
+ "complete": true,
+ "requests": 5283,
+ "withdrawals": 1818,
+ "acceptors": 858,
+ "linked": 918,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

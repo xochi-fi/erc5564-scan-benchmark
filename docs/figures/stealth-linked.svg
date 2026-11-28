@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="738" viewBox="0 0 760 738" role="img" aria-label="Share of ERC-5564 and Umbra spends linked to a known address, per chain">
+<title>Share of ERC-5564 and Umbra spends linked to a known address, per chain</title>
+<style>
+  .bg { fill: #ffffff; }
+  .ink { fill: #1f2328; }
+  .muted { fill: #59636e; }
+  .grid { stroke: #d1d9e0; }
+  .axis { stroke: #818b98; }
+  .gap { stroke: #ffffff; }
+  .s1 { fill: #2a78d6; stroke: #2a78d6; }
+  .s2 { fill: #eb6834; stroke: #eb6834; }
+  .s3 { fill: #1baf7a; stroke: #1baf7a; }
+  .band { fill: #818b98; fill-opacity: 0.16; }
+  .hollow { fill: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #0d1117; }
+    .ink { fill: #f0f6fc; }
+    .muted { fill: #9198a1; }
+    .grid { stroke: #2f353d; }
+    .axis { stroke: #656c76; }
+    .gap { stroke: #0d1117; }
+    .s1 { fill: #3987e5; stroke: #3987e5; }
+    .s2 { fill: #d95926; stroke: #d95926; }
+    .s3 { fill: #199e70; stroke: #199e70; }
+    .band { fill: #9198a1; fill-opacity: 0.18; }
+    .hollow { fill: #0d1117; }
+  }
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+  .title { font-size: 18px; font-weight: 600; }
+  .label { font-size: 14px; }
+  .small { font-size: 13px; }
+</style>
+<rect class="bg" x="0" y="0" width="760" height="738" rx="6"/>
+<text x="20" y="30" class="title ink" text-anchor="start">Stealth spends linked to a known address, per chain</text>
+<rect x="20" y="47" width="12" height="12" class="s2" rx="2"></rect>
+<text x="38" y="58" class="label ink" text-anchor="start">linked</text>
+<rect x="99.6" y="47" width="12" height="12" class="band" rx="2"></rect>
+<text x="117.6" y="58" class="label ink" text-anchor="start">not linked</text>
+<line x1="232" y1="53" x2="252" y2="53" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="258" y="58" class="label ink" text-anchor="start">2023 study (Kovács and Seres), all Umbra withdrawals</text>
+<line x1="196" y1="84" x2="196" y2="700" class="grid"/>
+<text x="196" y="718" class="small muted" text-anchor="middle">0%</text>
+<line x1="267" y1="84" x2="267" y2="700" class="grid"/>
+<text x="267" y="718" class="small muted" text-anchor="middle">25%</text>
+<line x1="338" y1="84" x2="338" y2="700" class="grid"/>
+<text x="338" y="718" class="small muted" text-anchor="middle">50%</text>
+<line x1="409" y1="84" x2="409" y2="700" class="grid"/>
+<text x="409" y="718" class="small muted" text-anchor="middle">75%</text>
+<line x1="480" y1="84" x2="480" y2="700" class="grid"/>
+<text x="480" y="718" class="small muted" text-anchor="middle">100%</text>
+<text x="20" y="100" class="label ink" text-anchor="start" font-weight="600">Ethereum</text>
+<text x="740" y="100" class="small muted" text-anchor="end">Umbra combined 42% [39%–44%], 2023: 48.5%</text>
+<text x="186" y="124" class="small ink" text-anchor="end">ERC-5564 spends</text>
+<rect x="196" y="112" width="43.7" height="14" class="s2" rx="2"><title>Ethereum, ERC-5564: 2 of 13 linked</title></rect>
+<rect x="239.7" y="112" width="240.3" height="14" class="band" rx="2"></rect>
+<line x1="239.7" y1="112" x2="239.7" y2="126" class="gap" stroke-width="2"/>
+<text x="490" y="124" class="small ink" text-anchor="start">2 of 13</text>
+<text x="186" y="148" class="small ink" text-anchor="end">Umbra token withdrawals</text>
+<rect x="196" y="136" width="127.9" height="14" class="s2" rx="2"><title>Ethereum, Umbra tokens, full history: 790 of 1,754 linked</title></rect>
+<rect x="323.9" y="136" width="156.1" height="14" class="band" rx="2"></rect>
+<line x1="323.9" y1="136" x2="323.9" y2="150" class="gap" stroke-width="2"/>
+<text x="490" y="148" class="small ink" text-anchor="start">790 of 1,754</text>
+<line x1="333.7" y1="133" x2="333.7" y2="153" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="186" y="172" class="small ink" text-anchor="end">Umbra ETH (sampled)</text>
+<rect x="196" y="160" width="118.6" height="14" class="s2" rx="2"><title>Ethereum, Umbra ETH, sampled 10,551 of 23,770 addresses: 2,395 of 10,387 linked</title></rect>
+<rect x="314.6" y="160" width="165.4" height="14" class="band" rx="2"></rect>
+<line x1="314.6" y1="160" x2="314.6" y2="174" class="gap" stroke-width="2"/>
+<text x="490" y="172" class="small ink" text-anchor="start">2,395 of 10,387</text>
+<line x1="307" y1="167" x2="322" y2="167" class="axis" stroke-width="2"/>
+<line x1="307" y1="163" x2="307" y2="171" class="axis" stroke-width="2"/>
+<line x1="322" y1="163" x2="322" y2="171" class="axis" stroke-width="2"/>
+<line x1="333.7" y1="157" x2="333.7" y2="177" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="20" y="204" class="label ink" text-anchor="start" font-weight="600">Base</text>
+<text x="740" y="204" class="small muted" text-anchor="end">Umbra combined 42% [38%–46%]</text>
+<text x="186" y="228" class="small ink" text-anchor="end">ERC-5564 spends</text>
+<rect x="196" y="216" width="215.2" height="14" class="s2" rx="2"><title>Base, ERC-5564: 25 of 33 linked</title></rect>
+<rect x="411.2" y="216" width="68.8" height="14" class="band" rx="2"></rect>
+<line x1="411.2" y1="216" x2="411.2" y2="230" class="gap" stroke-width="2"/>
+<text x="490" y="228" class="small ink" text-anchor="start">25 of 33</text>
+<text x="186" y="252" class="small ink" text-anchor="end">Umbra token withdrawals</text>
+<rect x="196" y="240" width="143.4" height="14" class="s2" rx="2"><title>Base, Umbra tokens, full history: 918 of 1,818 linked</title></rect>
+<rect x="339.4" y="240" width="140.6" height="14" class="band" rx="2"></rect>
+<line x1="339.4" y1="240" x2="339.4" y2="254" class="gap" stroke-width="2"/>
+<text x="490" y="252" class="small ink" text-anchor="start">918 of 1,818</text>
+<text x="186" y="276" class="small ink" text-anchor="end">Umbra ETH (sampled)</text>
+<rect x="196" y="264" width="111.2" height="14" class="s2" rx="2"><title>Base, Umbra ETH, sampled 343 of 6,122 addresses: 132 of 337 linked</title></rect>
+<rect x="307.2" y="264" width="172.8" height="14" class="band" rx="2"></rect>
+<line x1="307.2" y1="264" x2="307.2" y2="278" class="gap" stroke-width="2"/>
+<text x="490" y="276" class="small ink" text-anchor="start">132 of 337</text>
+<line x1="292.9" y1="271" x2="322.3" y2="271" class="axis" stroke-width="2"/>
+<line x1="292.9" y1="267" x2="292.9" y2="275" class="axis" stroke-width="2"/>
+<line x1="322.3" y1="267" x2="322.3" y2="275" class="axis" stroke-width="2"/>
+<text x="20" y="308" class="label ink" text-anchor="start" font-weight="600">Arbitrum One</text>
+<text x="740" y="308" class="small muted" text-anchor="end">Umbra combined 37% [32%–42%], 2023: 65.7%</text>
+<text x="186" y="332" class="small ink" text-anchor="end">ERC-5564 spends</text>
+<rect x="196" y="320" width="284" height="14" class="s2" rx="2"><title>Arbitrum One, ERC-5564: 3 of 3 linked</title></rect>
+<rect x="480" y="320" width="0" height="14" class="band" rx="2"></rect>
+<line x1="480" y1="320" x2="480" y2="334" class="gap" stroke-width="2"/>
+<text x="490" y="332" class="small ink" text-anchor="start">3 of 3</text>
+<text x="186" y="356" class="small ink" text-anchor="end">Umbra token withdrawals</text>
+<rect x="196" y="344" width="143.8" height="14" class="s2" rx="2"><title>Arbitrum One, Umbra tokens, full history: 5,557 of 10,975 linked</title></rect>
+<rect x="339.8" y="344" width="140.2" height="14" class="band" rx="2"></rect>
+<line x1="339.8" y1="344" x2="339.8" y2="358" class="gap" stroke-width="2"/>
+<text x="490" y="356" class="small ink" text-anchor="start">5,557 of 10,975</text>
+<line x1="382.6" y1="341" x2="382.6" y2="361" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="186" y="380" class="small ink" text-anchor="end">Umbra ETH (sampled)</text>
+<rect x="196" y="368" width="99.8" height="14" class="s2" rx="2"><title>Arbitrum One, Umbra ETH, sampled 302 of 89,072 addresses: 97 of 276 linked</title></rect>
+<rect x="295.8" y="368" width="184.2" height="14" class="band" rx="2"></rect>
+<line x1="295.8" y1="368" x2="295.8" y2="382" class="gap" stroke-width="2"/>
+<text x="490" y="380" class="small ink" text-anchor="start">97 of 276, 25 unresolved</text>
+<line x1="280.5" y1="375" x2="312.3" y2="375" class="axis" stroke-width="2"/>
+<line x1="280.5" y1="371" x2="280.5" y2="379" class="axis" stroke-width="2"/>
+<line x1="312.3" y1="371" x2="312.3" y2="379" class="axis" stroke-width="2"/>
+<line x1="382.6" y1="365" x2="382.6" y2="385" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="20" y="412" class="label ink" text-anchor="start" font-weight="600">OP Mainnet</text>
+<text x="740" y="412" class="small muted" text-anchor="end">Umbra combined 20% [16%–24%], 2023: 52.6%</text>
+<text x="186" y="436" class="small ink" text-anchor="end">ERC-5564 spends</text>
+<text x="490" y="436" class="small ink" text-anchor="start">none spent</text>
+<text x="186" y="460" class="small ink" text-anchor="end">Umbra token withdrawals</text>
+<rect x="196" y="448" width="101.5" height="14" class="s2" rx="2"><title>OP Mainnet, Umbra tokens, full history: 1,556 of 4,354 linked</title></rect>
+<rect x="297.5" y="448" width="182.5" height="14" class="band" rx="2"></rect>
+<line x1="297.5" y1="448" x2="297.5" y2="462" class="gap" stroke-width="2"/>
+<text x="490" y="460" class="small ink" text-anchor="start">1,556 of 4,354</text>
+<line x1="345.4" y1="445" x2="345.4" y2="465" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="186" y="484" class="small ink" text-anchor="end">Umbra ETH (sampled)</text>
+<rect x="196" y="472" width="54.1" height="14" class="s2" rx="2"><title>OP Mainnet, Umbra ETH, sampled 652 of 67,863 addresses: 61 of 320 linked</title></rect>
+<rect x="250.1" y="472" width="229.9" height="14" class="band" rx="2"></rect>
+<line x1="250.1" y1="472" x2="250.1" y2="486" class="gap" stroke-width="2"/>
+<text x="490" y="484" class="small ink" text-anchor="start">61 of 320, 332 unresolved</text>
+<line x1="239" y1="479" x2="263.4" y2="479" class="axis" stroke-width="2"/>
+<line x1="239" y1="475" x2="239" y2="483" class="axis" stroke-width="2"/>
+<line x1="263.4" y1="475" x2="263.4" y2="483" class="axis" stroke-width="2"/>
+<line x1="345.4" y1="469" x2="345.4" y2="489" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="20" y="516" class="label ink" text-anchor="start" font-weight="600">Gnosis</text>
+<text x="740" y="516" class="small muted" text-anchor="end">Umbra combined 44%</text>
+<text x="186" y="540" class="small ink" text-anchor="end">ERC-5564 spends</text>
+<text x="490" y="540" class="small ink" text-anchor="start">none spent</text>
+<text x="186" y="564" class="small ink" text-anchor="end">Umbra token withdrawals</text>
+<rect x="196" y="552" width="195.3" height="14" class="s2" rx="2"><title>Gnosis, Umbra tokens, full history: 11 of 16 linked</title></rect>
+<rect x="391.3" y="552" width="88.8" height="14" class="band" rx="2"></rect>
+<line x1="391.3" y1="552" x2="391.3" y2="566" class="gap" stroke-width="2"/>
+<text x="490" y="564" class="small ink" text-anchor="start">11 of 16</text>
+<text x="186" y="588" class="small ink" text-anchor="end">Umbra ETH</text>
+<rect x="196" y="576" width="116.4" height="14" class="s2" rx="2"><title>Gnosis, Umbra ETH, all addresses: 66 of 161 linked</title></rect>
+<rect x="312.4" y="576" width="167.6" height="14" class="band" rx="2"></rect>
+<line x1="312.4" y1="576" x2="312.4" y2="590" class="gap" stroke-width="2"/>
+<text x="490" y="588" class="small ink" text-anchor="start">66 of 161</text>
+<text x="20" y="620" class="label ink" text-anchor="start" font-weight="600">Polygon PoS</text>
+<text x="740" y="620" class="small muted" text-anchor="end">Umbra combined 55% [52%–58%], 2023: 25.8%</text>
+<text x="186" y="644" class="small ink" text-anchor="end">ERC-5564 spends</text>
+<rect x="196" y="632" width="142" height="14" class="s2" rx="2"><title>Polygon PoS, ERC-5564: 3 of 6 linked</title></rect>
+<rect x="338" y="632" width="142" height="14" class="band" rx="2"></rect>
+<line x1="338" y1="632" x2="338" y2="646" class="gap" stroke-width="2"/>
+<text x="490" y="644" class="small ink" text-anchor="start">3 of 6</text>
+<text x="186" y="668" class="small ink" text-anchor="end">Umbra token withdrawals</text>
+<rect x="196" y="656" width="212.4" height="14" class="s2" rx="2"><title>Polygon PoS, Umbra tokens, full history: 34,774 of 46,493 linked</title></rect>
+<rect x="408.4" y="656" width="71.6" height="14" class="band" rx="2"></rect>
+<line x1="408.4" y1="656" x2="408.4" y2="670" class="gap" stroke-width="2"/>
+<text x="490" y="668" class="small ink" text-anchor="start">34,774 of 46,493</text>
+<line x1="269.3" y1="653" x2="269.3" y2="673" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="186" y="692" class="small ink" text-anchor="end">Umbra ETH (sampled)</text>
+<rect x="196" y="680" width="106.4" height="14" class="s2" rx="2"><title>Polygon PoS, Umbra ETH, sampled 288 of 55,721 addresses: 106 of 283 linked</title></rect>
+<rect x="302.4" y="680" width="177.6" height="14" class="band" rx="2"></rect>
+<line x1="302.4" y1="680" x2="302.4" y2="694" class="gap" stroke-width="2"/>
+<text x="490" y="692" class="small ink" text-anchor="start">106 of 283</text>
+<line x1="286.9" y1="687" x2="318.8" y2="687" class="axis" stroke-width="2"/>
+<line x1="286.9" y1="683" x2="286.9" y2="691" class="axis" stroke-width="2"/>
+<line x1="318.8" y1="683" x2="318.8" y2="691" class="axis" stroke-width="2"/>
+<line x1="269.3" y1="677" x2="269.3" y2="697" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
+</svg>

@@ -1,0 +1,49 @@
+{
+ "test": "umbra",
+ "chainId": 11155111,
+ "stealth": "0x26F599A88658E81eE9841EC8bd44027e8f40Bd9D",
+ "steps": {
+  "approve": {
+   "hash": "0xeb7b5a2949c550535b58acb66cf5bc7e15f1a8b2373bb7cdcc015c613d5d7e02",
+   "gasUsed": 137757,
+   "effectiveGasPrice": 15
+  },
+  "sendToken": {
+   "hash": "0xe900c27e4036f6e8a57a2686484ca09ca9752be53aa0d1da97cb7b98e248585b",
+   "gasUsed": 182483,
+   "effectiveGasPrice": 15
+  }
+ },
+ "sponsor": "0xb4435399AB53D6136C9AEEBb77a0120620b117F9",
+ "sponsorFee": "19726",
+ "tx": "0x4105bd6cef1acb3a87ab2e1e0551ac579921afdf53f883ecc6c4fdcb1fa0ae4a",
+ "relayerEoa": "0x5e1b51279d7a1fa981f98612e2a7c9e6545e2a33",
+ "success": true,
+ "gasUsed": 87303,
+ "effectiveGasPrice": 100000013,
+ "seen": [
+  {
+   "service": "Umbra relayer API",
+   "method": "GET",
+   "url": "https://mainnet.api.umbra.cash/tokens/0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238/estimate",
+   "headers": [],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Umbra relayer API",
+   "method": "POST",
+   "url": "https://mainnet.api.umbra.cash/tokens/0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238/relay",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [
+    "acceptor",
+    "signature",
+    "sponsorFee",
+    "stealthAddr"
+   ],
+   "sender": "0x26F599A88658E81eE9841EC8bd44027e8f40Bd9D"
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+{
+ "chain": "arbitrum",
+ "chainId": 42161,
+ "url": "https://arb1.arbitrum.io/rpc",
+ "measuredAt": "2026-11-28T16:35:40.516Z",
+ "block": 528327134,
+ "token": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+ "tokenName": "USD Coin",
+ "slots": {
+  "balance": 9,
+  "umbra": 4,
+  "deposit": 0
+ },
+ "gasUsed": {
+  "ethTransfer": 21000,
+  "erc20Transfer": 57155,
+  "permitRelay": 204863,
+  "umbraRelay": 82223,
+  "aaSponsoredFirstUse": 152535,
+  "aaSponsored": 130035,
+  "aaCircleFirstUse": 280401,
+  "aaCircle": 257901
+ },
+ "l1": {
+  "unit": "gas",
+  "ethTransfer": 162,
+  "erc20Transfer": 240,
+  "permitRelay": 978,
+  "umbraRelay": 457,
+  "aaSponsoredFirstUse": 565,
+  "aaSponsored": 565,
+  "aaCircleFirstUse": 666,
+  "aaCircle": 666
+ },
+ "attempts": []
+}

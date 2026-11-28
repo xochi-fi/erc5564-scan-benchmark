@@ -1,0 +1,124 @@
+{
+ "test": "4337-candide",
+ "chainId": 11155111,
+ "bid": {
+  "baseFee": "14",
+  "tip": "2",
+  "bundler": "Candide public bundler"
+ },
+ "stealth": "0x03bd6e1B66cd520A1C24AcFA92feb837bF9E0E24",
+ "implementation": "0xe6Cae83BdE06E4c305530e199D7217f42808555B",
+ "entryPoint": "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
+ "paymaster": "0x3BA9A96eE3eFf3A69E2B18886AcF52027EFF8966",
+ "steps": {
+  "payment": {
+   "hash": "0x1e5557213b3061a9724294ab2a8d01f61a08554fb0e1f979065ee631394fb388",
+   "gasUsed": 151779,
+   "effectiveGasPrice": 16
+  },
+  "announce": {
+   "hash": "0xba974c4d695116235a54bae4cc57ac54a597c9df1e6a8e74088d151646d745ef",
+   "gasUsed": 35736,
+   "effectiveGasPrice": 16
+  }
+ },
+ "userOpHash": "0xa93a313c712cf3448ad92db55ccbacd6bd1dedb24b9b871f15557a292c372c14",
+ "tx": "0x4d91ebde2a495b53a0f89ff7e2516e53bf035124d679ca2e22c9b04345e85962",
+ "bundlerEoa": "0x3cfdc212769c890907bce93d3d8c2c53de6a7a89",
+ "success": true,
+ "gasUsed": 846131,
+ "effectiveGasPrice": 17,
+ "actualGasUsed": 986518,
+ "actualGasCostWei": "15784288",
+ "usdcFee": "1",
+ "ethSpentWei": "0",
+ "seen": [
+  {
+   "service": "Candide public bundler",
+   "method": "eth_chainId",
+   "url": "https://api.candide.dev/public/v3/11155111",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Candide public bundler",
+   "method": "eth_sendUserOperation",
+   "url": "https://api.candide.dev/public/v3/11155111",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [
+    "callData",
+    "callGasLimit",
+    "eip7702Auth",
+    "factory",
+    "factoryData",
+    "maxFeePerGas",
+    "maxPriorityFeePerGas",
+    "nonce",
+    "paymaster",
+    "paymasterData",
+    "paymasterPostOpGasLimit",
+    "paymasterVerificationGasLimit",
+    "preVerificationGas",
+    "sender",
+    "signature",
+    "verificationGasLimit"
+   ],
+   "sender": "0x03bd6e1B66cd520A1C24AcFA92feb837bF9E0E24"
+  },
+  {
+   "service": "Candide public bundler",
+   "method": "eth_getUserOperationReceipt",
+   "url": "https://api.candide.dev/public/v3/11155111",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Candide public bundler",
+   "method": "eth_getUserOperationReceipt",
+   "url": "https://api.candide.dev/public/v3/11155111",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Candide public bundler",
+   "method": "eth_getUserOperationReceipt",
+   "url": "https://api.candide.dev/public/v3/11155111",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Candide public bundler",
+   "method": "eth_getUserOperationReceipt",
+   "url": "https://api.candide.dev/public/v3/11155111",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Candide public bundler",
+   "method": "eth_getUserOperationReceipt",
+   "url": "https://api.candide.dev/public/v3/11155111",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  }
+ ]
+}

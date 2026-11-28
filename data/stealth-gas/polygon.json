@@ -1,0 +1,26 @@
+{
+ "chain": "polygon",
+ "chainId": 137,
+ "url": "https://polygon-bor-rpc.publicnode.com",
+ "measuredAt": "2026-11-28T16:36:10.119Z",
+ "block": 98118860,
+ "token": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+ "tokenName": "USD Coin",
+ "slots": {
+  "balance": 9,
+  "umbra": 4,
+  "deposit": 0
+ },
+ "gasUsed": {
+  "ethTransfer": 21000,
+  "erc20Transfer": 73955,
+  "permitRelay": 263675,
+  "umbraRelay": 104891,
+  "aaSponsoredFirstUse": 175215,
+  "aaSponsored": 152715,
+  "aaCircleFirstUse": 345995,
+  "aaCircle": 323495
+ },
+ "l1": null,
+ "attempts": []
+}

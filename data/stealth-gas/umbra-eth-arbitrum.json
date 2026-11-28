@@ -1,0 +1,20 @@
+{
+ "chain": "arbitrum",
+ "source": [
+  "arbitrum.gateway.tenderly.co"
+ ],
+ "ethPayments": 89072,
+ "stealthAddresses": 89072,
+ "examined": 302,
+ "examinedShare": 0.003390515537991737,
+ "sample": "seeded random, umbra-eth-v1",
+ "requests": 6002,
+ "spent": 276,
+ "unresolved": 25,
+ "linked": 97,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

@@ -1,0 +1,99 @@
+{
+ "test": "4337-network-fee",
+ "chainId": 11155111,
+ "stealth": "0x8c7dF0f141D8b0154bF11A957B17Ec2a4438f812",
+ "steps": {
+  "payment": {
+   "hash": "0xc5c4c3fc91a246367461ebd9da338619c351aff3e2f457fd4285f9d70b54428c",
+   "gasUsed": 151779,
+   "effectiveGasPrice": 15
+  },
+  "announce": {
+   "hash": "0x5670636496d2a4b4b567274e7a1905f06cbe029572a0217e3fb386b276715706",
+   "gasUsed": 35736,
+   "effectiveGasPrice": 15
+  }
+ },
+ "bid": {
+  "baseFee": "13",
+  "tip": "2",
+  "bundlerSuggested": "1155000002"
+ },
+ "rejected": "maxFeePerGas must be at least 1100000002 (current maxFeePerGas: 28) - use pimlico_getUserOperationGasPrice to get the current gas price",
+ "seen": [
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_chainId",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "pimlico_getUserOperationGasPrice",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_estimateUserOperationGas",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [
+    "callData",
+    "callGasLimit",
+    "eip7702Auth",
+    "factory",
+    "factoryData",
+    "maxFeePerGas",
+    "maxPriorityFeePerGas",
+    "nonce",
+    "paymaster",
+    "paymasterData",
+    "paymasterPostOpGasLimit",
+    "paymasterVerificationGasLimit",
+    "preVerificationGas",
+    "sender",
+    "signature",
+    "verificationGasLimit"
+   ],
+   "sender": "0x8c7dF0f141D8b0154bF11A957B17Ec2a4438f812"
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_sendUserOperation",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [
+    "callData",
+    "callGasLimit",
+    "eip7702Auth",
+    "factory",
+    "factoryData",
+    "maxFeePerGas",
+    "maxPriorityFeePerGas",
+    "nonce",
+    "paymaster",
+    "paymasterData",
+    "paymasterPostOpGasLimit",
+    "paymasterVerificationGasLimit",
+    "preVerificationGas",
+    "sender",
+    "signature",
+    "verificationGasLimit"
+   ],
+   "sender": "0x8c7dF0f141D8b0154bF11A957B17Ec2a4438f812"
+  }
+ ]
+}

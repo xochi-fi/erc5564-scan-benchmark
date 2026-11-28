@@ -1,0 +1,20 @@
+{
+ "chain": "optimism",
+ "source": [
+  "optimism.gateway.tenderly.co"
+ ],
+ "ethPayments": 67863,
+ "stealthAddresses": 67863,
+ "examined": 652,
+ "examinedShare": 0.009607591765763377,
+ "sample": "seeded random, umbra-eth-v1",
+ "requests": 6000,
+ "spent": 320,
+ "unresolved": 332,
+ "linked": 61,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

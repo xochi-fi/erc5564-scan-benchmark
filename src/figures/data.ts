@@ -311,6 +311,118 @@ export function spamCost(): { chains: SpamCost[]; pricesAt: string; priceSource:
   return { chains, pricesAt: prices.fetchedAt, priceSource: prices.source };
 }
 
+// ---- stealth gas -----------------------------------------------------------------
+
+/** Ways to pay a token spend's gas, as [transaction measured, transaction it replaces or adds to] in data/stealth-gas/<chain>.json. */
+export const STEALTH_GAS_OPTIONS = {
+  fund: ['ethTransfer', null], umbra: ['umbraRelay', 'erc20Transfer'], permit: ['permitRelay', 'erc20Transfer'],
+  aaSponsored: ['aaSponsoredFirstUse', 'erc20Transfer'], aaSponsoredLater: ['aaSponsored', 'erc20Transfer'],
+  aaCircle: ['aaCircleFirstUse', 'erc20Transfer'], aaCircleLater: ['aaCircle', 'erc20Transfer'],
+} as const;
+/** Circle Paymaster v0.8 charges 10% on top of the gas it pays (Circle's paymaster overview). */
+export const CIRCLE_SURCHARGE = 0.1;
+export type StealthGasOption = keyof typeof STEALTH_GAS_OPTIONS;
+
+/** Extra gas and fee per option and chain over the stealth address paying its own ERC-20 transfer, at spam-cost fees. */
+export function stealthGas() {
+  const fees = new Map(spamCost().chains.map(c => [c.chain, c]));
+  return SPAM_CHAIN_ORDER.map(chain => {
+    const d = readJson(`data/stealth-gas/${chain}.json`);
+    if (d.failed) throw new Error(`stealth-gas: ${chain} has no successful probe`);
+    const f = fees.get(chain)!;
+    const price = f.baseFeeWei + f.tipWei;
+    const gas = (key: string) => {
+      const g = d.gasUsed[key];
+      if (typeof g !== 'number') throw new Error(`stealth-gas: ${chain} ${key} failed`);
+      return g + (d.l1?.unit === 'gas' ? d.l1[key] as number : 0);
+    };
+    const wei = (key: string) => gas(key) * price + (d.l1?.unit === 'wei' ? d.l1[key] as number : 0);
+    const extra = Object.fromEntries(Object.entries(STEALTH_GAS_OPTIONS).filter(([, [key]]) => typeof d.gasUsed[key] === 'number').map(([option, [key, baseline]]) => {
+      const extraWei = wei(key) * (option.startsWith('aaCircle') ? 1 + CIRCLE_SURCHARGE : 1) - (baseline ? wei(baseline) : 0);
+      return [option, { gas: d.gasUsed[key] - (baseline ? d.gasUsed[baseline] : 0), usd: f.nativeUsd === null ? null : extraWei / 1e18 * f.nativeUsd }];
+    })) as Partial<Record<StealthGasOption, { gas: number; usd: number | null }>>;
+    return { chain, measuredAt: d.measuredAt as string, transferGas: d.gasUsed.erc20Transfer as number, circleGas: d.gasUsed.aaCircleFirstUse as number | undefined,
+      circleUsd: typeof d.gasUsed.aaCircleFirstUse === 'number' && f.nativeUsd !== null ? wei('aaCircleFirstUse') * (1 + CIRCLE_SURCHARGE) / 1e18 * f.nativeUsd : null, extra };
+  });
+}
+
+export interface StealthSpend {
+  chain: string; kind: 'erc5564' | 'umbra'; s: string; route: string; payer?: string; dest?: string; funder?: string | null; spendFrom?: string;
+  destRegistrant: boolean | null; funderRegistrant: boolean | null;
+}
+/**
+ * Recorded spends (bun run stealth-gas:usage). `link` ties the spend to a known address: Kovács and Seres heuristics
+ * 6.1 (registrant) and 6.2 (same sender), the payer submitting the spend, or a gas funder. `clustered`: heuristic 6.3.
+ */
+export function stealthSpends(): (StealthSpend & { link: string | null; clustered: boolean })[] {
+  const rows: StealthSpend[] = readdirSync(path('data/stealth-gas')).filter(f => f.startsWith('usage-')).sort()
+    .flatMap(f => readFileSync(path(`data/stealth-gas/${f}`), 'utf8').trim().split('\n').map(l => JSON.parse(l)));
+  const count = (key: (r: StealthSpend) => string | null | undefined) => {
+    const m = new Map<string, Set<string>>();
+    for (const r of rows) { const k = key(r); if (k?.startsWith('0x')) m.set(`${r.chain}:${r.kind}:${k}`, (m.get(`${r.chain}:${r.kind}:${k}`) ?? new Set()).add(r.s)); }
+    return (r: StealthSpend, k: string | null | undefined) => (k ? m.get(`${r.chain}:${r.kind}:${k}`)?.size ?? 0 : 0);
+  };
+  const byDest = count(r => r.dest), byFunder = count(r => (r.funder !== r.payer ? r.funder : null));
+  return rows.map(r => {
+    const ownFunder = r.funder?.startsWith('0x') && r.funder !== r.payer ? r.funder : null;
+    const link = r.destRegistrant ? 'registrant' : r.dest && r.dest === r.payer ? 'same sender'
+      : r.payer && r.spendFrom === r.payer ? 'payer submits'
+      : ownFunder && (ownFunder === r.dest || r.funderRegistrant || byFunder(r, ownFunder) > 1) ? 'gas funder' : null;
+    return { ...r, link, clustered: byDest(r, r.dest) > 1 };
+  });
+}
+
+/** Wilson score interval (95%) for k successes in n trials. */
+export function wilson(k: number, n: number, z = 1.96): [number, number] {
+  if (n === 0) return [0, 1];
+  const p = k / n, d = 1 + z * z / n, c = p + z * z / (2 * n), m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  return [(c - m) / d, (c + m) / d];
+}
+export const STEALTH_MAINNETS = ['ethereum', 'base', 'arbitrum', 'optimism', 'gnosis', 'polygon'] as const;
+/** Kovács and Seres, arXiv:2308.01703: heuristics 6.1 and 6.2 over all Umbra transactions, 2023. */
+export const KOVACS_SERES: Record<string, number> = { ethereum: 0.485, arbitrum: 0.657, optimism: 0.526, polygon: 0.258 };
+
+/**
+ * Per mainnet: ERC-5564 spends and their links (bun run stealth-gas:usage), Umbra token withdrawals over the full history
+ * and ETH withdrawals, in full or a seeded sample (umbra-history, umbra-eth). Linked: heuristic 6.1 for Umbra.
+ * The combined Umbra rate scales the ETH sample to all ETH payments; its interval holds the token count fixed.
+ */
+export function stealthLinkage() {
+  const spends = stealthSpends();
+  return STEALTH_MAINNETS.map(chain => {
+    const erc = spends.filter(r => r.chain === chain && r.kind === 'erc5564' && r.route !== 'unspent');
+    const token = readJson(`data/stealth-gas/umbra-history-${chain}.json`);
+    let eth: any = null;
+    try { eth = readJson(`data/stealth-gas/umbra-eth-${chain}.json`); } catch { /* run pending */ }
+    if (!eth) return { chain, erc5564: { n: erc.length, linked: erc.filter(r => r.link).length }, token: { n: token.withdrawals as number, linked: token.linked as number }, eth: null, combined: null, study: KOVACS_SERES[chain] ?? null };
+    // Strata: the whole chain, or (Ethereum) the newest addresses in full plus a seeded sample of the rest. Each stratum
+    // scales to its addresses; unresolved spends (before Nitro or Bedrock) count as spent at the resolved rate.
+    const strata: { addresses: number; examined: number; spent: number; unresolved: number; linked: number }[] = eth.strata
+      ?? [{ addresses: eth.stealthAddresses, examined: eth.examined, spent: eth.spent, unresolved: eth.unresolved ?? 0, linked: eth.linked }];
+    const sampled = strata.some(t => t.examined < t.addresses);
+    const estimate = (pick: (t: typeof strata[number]) => number) => {
+      let linked = 0, spent = 0;
+      for (const t of strata) {
+        const scale = t.addresses / t.examined, n = (t.spent + t.unresolved) * scale;
+        linked += pick(t) * n; spent += n;
+      }
+      return { linked, spent };
+    };
+    const rate = (t: typeof strata[number]) => (t.spent ? t.linked / t.spent : 0);
+    const bound = (side: 0 | 1) => (t: typeof strata[number]) => (t.examined < t.addresses ? wilson(t.linked, t.spent)[side] : rate(t));
+    const mid = estimate(rate), lo = estimate(bound(0)), hi = estimate(bound(1));
+    const combined = (e: { linked: number; spent: number }) => (token.linked + e.linked) / (token.withdrawals + e.spent);
+    return {
+      chain, erc5564: { n: erc.length, linked: erc.filter(r => r.link).length },
+      token: { n: token.withdrawals as number, linked: token.linked as number },
+      eth: { n: eth.spent as number, linked: eth.linked as number, examined: eth.examined as number, addresses: eth.stealthAddresses as number,
+        unresolved: (eth.unresolved ?? 0) as number, sampled, rate: mid.linked / mid.spent, interval: [lo.linked / lo.spent, hi.linked / hi.spent] as [number, number] },
+      combined: { rate: combined(mid), interval: [combined(lo), combined(hi)] as [number, number] },
+      study: KOVACS_SERES[chain] ?? null,
+    };
+  });
+}
+
 // ---- omission cause ---------------------------------------------------------------
 
 export interface OmissionRow { chain: string; host: string; probes: number; omitted: number; noReceipt: number; canaryEmpty: number; caught: number; otherSizes: number }

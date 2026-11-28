@@ -1,0 +1,23 @@
+{
+ "chain": "optimism",
+ "source": "optimism.gateway.tenderly.co",
+ "secondProviders": [
+  "mainnet.optimism.io",
+  "optimism-rpc.publicnode.com",
+  "gateway.tenderly.co"
+ ],
+ "deployBlock": 4069556,
+ "head": 160143258,
+ "scannedFrom": 4069556,
+ "historyShare": 1,
+ "complete": true,
+ "requests": 16,
+ "withdrawals": 4354,
+ "acceptors": 3822,
+ "linked": 1556,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

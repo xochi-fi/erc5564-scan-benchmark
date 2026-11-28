@@ -1,0 +1,20 @@
+{
+ "chain": "gnosis",
+ "source": [
+  "rpc.gnosischain.com"
+ ],
+ "ethPayments": 178,
+ "stealthAddresses": 178,
+ "examined": 178,
+ "examinedShare": 1,
+ "sample": "all",
+ "requests": 2997,
+ "spent": 161,
+ "unresolved": 0,
+ "linked": 66,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

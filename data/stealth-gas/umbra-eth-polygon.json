@@ -1,0 +1,20 @@
+{
+ "chain": "polygon",
+ "source": [
+  "polygon.gateway.tenderly.co"
+ ],
+ "ethPayments": 55739,
+ "stealthAddresses": 55721,
+ "examined": 288,
+ "examinedShare": 0.005168607885716337,
+ "sample": "seeded random, umbra-eth-v1",
+ "requests": 6008,
+ "spent": 283,
+ "unresolved": 0,
+ "linked": 106,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

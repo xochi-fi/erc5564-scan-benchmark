@@ -9,6 +9,7 @@ import {
 } from './data.ts';
 import { deviceRuns, readJson, SHORT_RUN_MS } from './data.ts';
 import { HOSTS, hostByLabel } from '../device-bench/recorded.ts';
+import { stealthLinkage } from './data.ts';
 import { FAULTS } from './tables.ts';
 import { circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
@@ -611,6 +612,59 @@ function scanBudget(): string {
   return svg(W, B + 180, 'CPU per day to scan announcements against real chain rates and a phone budget', out);
 }
 
+// ---- stealth gas: linked spends per chain ----------------------------------------
+
+const pct = (v: number) => `${fmt(100 * v)}%`;
+function stealthLinked(): string {
+  const chains = stealthLinkage();
+  const W = 760, L = 196, R = 480, T = 84, groupH = 104, rowH = 24, barH = 14;
+  const x = linearScale(0, 1, L, R);
+  const B = T + chains.length * groupH;
+  const out: string[] = [
+    text(20, 30, 'Stealth spends linked to a known address, per chain', 'title ink'),
+    ...legend(20, 58, [['s2', 'linked'], ['band', 'not linked']]),
+    line(232, 53, 252, 53, 's3', ' stroke-width="2.5" stroke-dasharray="4 3"'),
+    text(258, 58, '2023 study (Kovács and Seres), all Umbra withdrawals', 'label ink'),
+  ];
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    out.push(line(x(t), T, x(t), B - 8, 'grid'));
+    out.push(text(x(t), B + 10, pct(t), 'small muted', 'middle'));
+  }
+  chains.forEach((c, i) => {
+    const top = T + i * groupH;
+    const sampled = !c.eth ? '' : c.eth.sampled ? `sampled ${fmt(c.eth.examined)} of ${fmt(c.eth.addresses)} addresses` : 'all addresses';
+    out.push(text(20, top + 16, CHAIN_LABELS[c.chain]!, 'label ink', 'start', ' font-weight="600"'));
+    const study = c.study === null ? '' : `2023: ${fmt(100 * c.study, 1)}%`;
+    out.push(text(W - 20, top + 16, c.combined ? `Umbra combined ${pct(c.combined.rate)}${c.eth?.sampled ? ` [${pct(c.combined.interval[0])}–${pct(c.combined.interval[1])}]` : ''}${study ? `, ${study}` : ''}` : study, 'small muted', 'end'));
+    const rows: [string, { n: number; linked: number } | null, string][] = [
+      ['ERC-5564 spends', c.erc5564, 'ERC-5564'],
+      ['Umbra token withdrawals', c.token, 'Umbra tokens, full history'],
+      [c.eth?.sampled ? 'Umbra ETH (sampled)' : 'Umbra ETH', c.eth, `Umbra ETH, ${sampled}`],
+    ];
+    rows.forEach(([label, v, tip], j) => {
+      const y = top + 28 + j * rowH;
+      out.push(text(L - 10, y + 12, label, 'small ink', 'end'));
+      if (!v) { out.push(text(x(0), y + 12, 'run pending', 'small muted')); return; }
+      // ETH rows draw the stratum-weighted estimate; labels keep the raw counts.
+      const share = j === 2 && c.eth ? c.eth.rate : v.n ? v.linked / v.n : 0;
+      if (v.n) {
+        out.push(rect(x(0), y, x(share) - x(0), barH, 's2', `${CHAIN_LABELS[c.chain]}, ${tip}: ${fmt(v.linked)} of ${fmt(v.n)} linked`, ' rx="2"'));
+        out.push(rect(x(share), y, x(1) - x(share), barH, 'band', undefined, ' rx="2"'));
+        out.push(line(x(share), y, x(share), y + barH, 'gap', ' stroke-width="2"'));
+      }
+      const unresolved = j === 2 && c.eth?.unresolved ? `, ${fmt(c.eth.unresolved)} unresolved` : '';
+      out.push(text(R + 10, y + 12, v.n ? `${fmt(v.linked)} of ${fmt(v.n)}${unresolved}` : 'none spent', 'small ink'));
+      if (j === 2 && c.eth?.sampled && v.n) {
+        const [lo, hi] = c.eth.interval;
+        out.push(line(x(lo), y + barH / 2, x(hi), y + barH / 2, 'axis', ' stroke-width="2"'));
+        for (const e of [lo, hi]) out.push(line(x(e), y + 3, x(e), y + barH - 3, 'axis', ' stroke-width="2"'));
+      }
+      if (j > 0 && c.study !== null) out.push(line(x(c.study), y - 3, x(c.study), y + barH + 3, 's3', ' stroke-width="2.5" stroke-dasharray="4 3"'));
+    });
+  });
+  return svg(W, B + 30, 'Share of ERC-5564 and Umbra spends linked to a known address, per chain', out);
+}
+
 // ---- writer -------------------------------------------------------------------
 
 export const FIGURES: Record<string, () => string> = {
@@ -622,6 +676,7 @@ export const FIGURES: Record<string, () => string> = {
   'live-timeline.svg': liveTimeline,
   'feed-bytes.svg': feedBytes,
   'scan-budget.svg': scanBudget,
+  'stealth-linked.svg': stealthLinked,
 };
 
 if (import.meta.main) {

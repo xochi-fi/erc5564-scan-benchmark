@@ -76,7 +76,7 @@ export function deviceSpread(engine: string, rates = deviceRates()) {
   const all = rates.filter(d => d.engine === engine).sort((a, b) => a.ms - b.ms);
   const shown = all.length <= 2 ? all : [all[0]!, all.at(-1)!];
   const clip = (s: string) => s.length > 22 ? `${s.slice(0, 21)}…` : s;
-  const name = (d: DeviceRate) => `${clip(d.device)}${d.jit === 'on' ? '' : ' (JIT off)'}`;
+  const name = (d: DeviceRate) => `${clip(d.device)} in ${d.browser.replace(/\s*\d.*$/, '')}${d.jit === 'on' ? '' : ' (JIT off)'}`;
   const rank = (d: DeviceRate) => all.length > 2 ? `${d === all[0] ? 'fastest' : 'slowest'} of ${all.length}` : '';
   return { all, shown, name, rank };
 }
@@ -131,7 +131,7 @@ function drawRates(out: string[], lines: RateLine[], bands: [string, boolean, nu
     out.push(`<polygon points="${[[lo, a], [hi, a], [hi, b], [lo, b]].map(([n, r]) => `${Math.round(x(n!))},${Math.round(y(n! * r!))}`).join(' ')}" class="band"/>`);
   }
   for (const l of lines) out.push(line(x(lo), y(lo * l.rate), x(hi), y(hi * l.rate), l.cls, ` stroke-width="2"${l.fastest ? FASTEST_DASH : ''}`));
-  return lines.map(l => [y(hi * l.rate), `${l.machine} ${l.engine} ${perEach(l.rate)}`, 'label ink', l.cls, ` stroke-width="2"${l.fastest ? FASTEST_DASH : ''}`, l.note.join(', ') || undefined] as EndLabel);
+  return lines.map(l => [y(hi * l.rate), `${l.machine}${l.cls === 's3' ? ',' : ''} ${l.engine} ${perEach(l.rate)}`, 'label ink', l.cls, ` stroke-width="2"${l.fastest ? FASTEST_DASH : ''}`, l.note.join(', ') || undefined] as EndLabel);
 }
 type EndLabel = [y: number, label: string, cls: string, key: string, style: string, note?: string | undefined];
 const endLabelWidth = (ends: EndLabel[]) => 38 + Math.max(...ends.flatMap(([, label, , , , note]) => [label.length * 7.6, (note ?? '').length * 7]));
@@ -188,7 +188,11 @@ function scanVsVolume(): string {
   endLabels(out, ends, R, T);
   const duration = (s: number) => (s < 1 ? `${fmt(s, 2)} s` : s < 120 ? `${fmt(s)} s` : `${fmt(s / 60, 1)} min`);
   const machines = [...new Set(lines.map(l => l.machine))];
-  const rows = machines.map(m => `${m}: ${lines.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${l.engine}`).join(', ')}`);
+  // A row too wide for the space left of the marker splits after the machine name, clear of the y-axis ticks.
+  const rows = machines.flatMap(m => {
+    const values = lines.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${l.engine}`).join(', ');
+    return (m.length + values.length + 2) * 6 > lx - L - 16 ? [`${m}:`, values] : [`${m}: ${values}`];
+  });
   [`Umbra on ${LARGEST}`, `${fmt(largest)} announcements`, ...rows].forEach((row, i, all) =>
     out.push(text(lx - 8, B - 10 - (all.length - 1 - i) * 18, row, `${i === 0 ? 'label ink' : i === 1 ? 'small muted' : 'small ink'} gap`, 'end', HALO)));
 

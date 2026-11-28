@@ -1,0 +1,6 @@
+[
+{"wallet":"ScopeLift SDK example","source":"@scopelift/stealth-address-sdk@1.0.0-beta.5, example message at 88bcc27","chains":7,"distinctKeysAcrossChains":7,"signersAgree":true,"matchesRepoDerivation":true},
+{"wallet":"Umbra","source":"@umbracash/umbra-js@0.2.2","chains":7,"distinctKeysAcrossChains":7,"signersAgree":true,"matchesRepoDerivation":true},
+{"wallet":"Fluidkey (PIN 0000)","source":"@fluidkey/stealth-account-kit@1.1.1","chains":7,"distinctKeysAcrossChains":1,"signersAgree":true,"matchesRepoDerivation":true},
+{"wallet":"kohaku-cli (BIP-32 paths)","source":"kohaku-cli@0b5835e (0.1.10), not on npm","chains":7,"distinctKeysAcrossChains":1,"signersAgree":true,"matchesRepoDerivation":true}
+]

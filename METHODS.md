@@ -277,6 +277,19 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Verification | Every recorded spend, and 50 random Umbra history rows per chain, re-read from another provider |
 | Live Sepolia | Throwaway keys outside the repository; every write checks chain id 11155111. Pimlico's and Candide's public bundlers; Umbra's relayer API; a self-run permit relayer. Gas by phase from Pocket's `debug_traceTransaction`; the stub paymaster replay is the control |
 
+## Seed recovery
+
+| Item | Rule |
+| --- | --- |
+| Mnemonic | Public test material: BIP-39 from the first 16 bytes of `sha256("erc5564-scan-benchmark seed-recovery v1")` |
+| Wallet code | Run offline with viem and ethers signers in [`scripts/seed-recovery-wallets/`](scripts/seed-recovery-wallets/): SDK 1.0.0-beta.5 with the [example message](https://github.com/ScopeLift/stealth-address-sdk/blob/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2/examples/generateDeterministicStealthMetaAddress/index.tsx#L41-L52), umbra-js 0.2.2, stealth-account-kit 1.1.1 with PIN 0000, [kohaku-cli](https://github.com/kassandraoftroy/kohaku-cli/blob/0b5835ea05fc1c19ae676ba73502aad5cb1646c3/src/lib/stealth/keys.ts) at `0b5835e` (not on npm) |
+| Umbra on Gnosis | umbra-js has no Gnosis config; `generatePrivateKeys` reads the chain from the provider, which a local stub answers |
+| Signature variants | High s, hedged nonces, passkeys and Safe signatures in [`derive.json`](data/seed-recovery/derive.json), recomputed by `bun test` |
+| Hardware signers | Ledger ([app-ethereum](https://github.com/LedgerHQ/app-ethereum/blob/692cf0f760171281234b75ae353ad1aa9e03cded/src/features/sign_message/ui_common_sign_message.c#L13-L16)) and Trezor ([firmware](https://github.com/trezor/trezor-firmware/blob/332283ea51a8628d2d9263dcaee5cb5792fdf0aa/crypto/ecdsa.c#L699-L716)) use RFC 6979; read, not run |
+| Assets | Every scheme-1 stealth address per chain, as if one wallet owned them all; token named by ERC-5564 metadata or a 54-byte `viewTag‖01‖token‖amount` layout; Transfer and ERC-1155 logs, 50 addresses per filter, ≤600 requests per chain |
+| Base rescan | First scheme-1 Base address in `data/feed/a`, from its announcement block to 63,389,864; Tenderly 1,000-block pages (Pocket wants a contract address, others cap lower or omit logs); resumable |
+| Token lists | Uniswap default list and CoinGecko's Base list, `balanceOf` through Multicall3, 500 per call |
+| Indexers | Blockscout v2, Routescan, Etherscan v2 without a key |
 
 ## Commands
 

@@ -8,6 +8,7 @@ import {
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
   spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER,
+  seedDerive, seedRecovery, seedBase, seedWallets,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
 import { median } from '../shared/stats.ts';
@@ -546,6 +547,42 @@ function senderFacts() {
   ].join('\n');
 }
 
+// ---- seed recovery ---------------------------------------------------------------
+
+function seedRecoveryTable() {
+  const chains = seedRecovery(), scan = seedBase().scan;
+  const sum = (f: (c: Record<string, any>) => number) => chains.reduce((n, c) => n + f(c), 0);
+  const n = (v: number) => fixed(v, 0);
+  const sec = (ms: number) => `${fixed(ms / 1000, 1)} s`;
+  const meta = (k: string) => sum(c => c.assets.metadata[k] ?? 0);
+  const scheme1 = sum(c => Object.values(c.assets.metadata as Record<string, number>).reduce((x, y) => x + y, 0));
+  return table(['Step', 'From seed alone', 'Cost', 'What breaks it'], ['l', 'l', 'l', 'l'], [
+    ['Keys', 'depends', 'One signature or none', 'Each wallet derives its own keys'],
+    ['Announcements, both feeds', 'yes', `${sum(c => c.feed.requests)} GETs, ${sec(Math.max(...chains.map(c => c.feed.fetchMs)))}`, 'Finalized blocks only ([freshness](freshness.md))'],
+    ['Scan, SDK', 'yes', sec(sum(c => c.feed.scanMs)), 'Other scheme ids ([real announcements](real-announcements.md))'],
+    ['Native balances, announced tokens', 'yes', `${sum(c => c.assets.native.requests + c.assets.announcedTokens.requests)} Multicall3 requests`, `${n(meta('token') + meta('token, 54-byte layout'))} of ${n(scheme1)} announcements name a token`],
+    ['Unannounced tokens', 'no', `Base: ${baseCost(scan)}`, `${n(sum(c => c.assets.transfers.addressesWithUnannounced))} of ${n(sum(c => c.assets.stealthAddresses))} addresses got one`],
+  ]);
+}
+
+/** Measured only: a finished scan gives its total, an unfinished one its share so far. */
+const baseCost = (scan: Record<string, any>) => scan.share >= 1
+  ? `${n0(scan.requests)} requests, ${fixed(scan.minutes / 60, 1)} h per address`
+  : `${n0(scan.requests)} requests for ${fixed(100 * scan.share, 0)}% of one address so far`;
+
+function seedBaseLine() {
+  const { scan, tokenLists: { uniswap, coingecko } } = seedBase();
+  return `Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (${n0(uniswap.requests)} requests for all ${n0(uniswap.holders)} Base addresses); rescan logs only on request (Base: ${baseCost(scan)}).\n\n`
+    + `Base rescan from the announcement block: ${n0(scan.transfers)} transfers, ${n0(scan.failures)} failed requests. CoinGecko's list has ${n0(coingecko.heldTokensListed)} of its ${n0(scan.tokensHeldNow)} held tokens; no keyless Base indexer answered.`;
+}
+
+function seedWalletsLine() {
+  const rows: Record<string, any>[] = seedWallets();
+  const keys = (n: number) => list(rows.filter(r => r.distinctKeysAcrossChains === n).map(r => r.wallet.replace(/ \(.*\)$/, '').replace('ScopeLift SDK example', 'the SDK example')));
+  return `Wallet code run offline${rows.every(r => r.signersAgree) ? ', same keys under viem and ethers' : ''}: ${keys(7)} give 7 key pairs on 7 chains, ${keys(1)} one; Fluidkey also needs its PIN.`;
+}
+const n0 = (v: number) => fixed(v, 0);
+
 const TABLES: Record<string, [file: string, render: () => string]> = {
   'scan-engines': ['docs/scan-cost.md', scanEnginesTable],
   'paged-cold': ['docs/paged-discovery.md', pagedColdTable],
@@ -571,6 +608,9 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'sender-lookup': ['docs/sender-lookup.md', senderLookupTable],
   'sender-lookup-facts': ['docs/sender-lookup.md', senderFacts],
   feed: ['docs/feed-format.md', feedBuildTable],
+  'seed-recovery': ['docs/seed-recovery.md', seedRecoveryTable],
+  'seed-recovery-base': ['docs/seed-recovery.md', seedBaseLine],
+  'seed-recovery-wallets': ['docs/seed-recovery.md', seedWalletsLine],
 };
 
 export function renderTables(): Map<string, string> {

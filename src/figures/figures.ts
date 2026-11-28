@@ -8,7 +8,7 @@ import {
   pagedRepeat, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
 import { readJson } from './data.ts';
-import { HOSTS } from '../device-bench/recorded.ts';
+import { hostByLabel } from '../device-bench/recorded.ts';
 import { FAULTS } from './tables.ts';
 import { circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
@@ -92,7 +92,7 @@ function machineLines(cpu: boolean): RateLine[] {
   const lines: RateLine[] = [];
   scanCost().forEach((h, i) => {
     const host = engineHeadlines()[i]!;
-    const machine = HOSTS.find(x => x.label === host.host)!.short, cls = i === 0 ? 's1' : 's2';
+    const machine = hostByLabel(host.host)!.short, cls = i === 0 ? 's1' : 's2';
     lines.push({ machine, engine: 'SDK', rate: (h.before + h.after) / 2 / 1e5, cls, fastest: false, note: [],
       marks: [[1e5, h.before, '100k control before'], [1e5, h.after, '100k control after'], [1e6, h.million, '1M run']] });
     const { engine, threads } = cpu ? { engine: 'native', threads: 1 } : host.best;

@@ -38,9 +38,9 @@ flowchart LR
 
 | Label in data | Hardware and OS | Pinning | Used for |
 | --- | --- | --- | --- |
-| `bazzite` | Desktop, Intel i7-13700K, 32 GB RAM, Bazzite 45 | Wallet on P-core threads 0,2,4,6; paged-discovery chain server on 8,10 | Scan-cost controls and profiles, all later experiments |
-| `turing-node-1..3` | Turing Pi RK1 modules (Rockchip RK3588, Cortex-A76 cores 4–7), 8 GB (node 1) / 16 GB (nodes 2–3); kernels 5.10.160-rockchip (node 1), 6.1.0-1012-rockchip (node 2), 6.1.0-1025-rockchip (node 3) | `taskset -c 4-7`; paged-discovery wallet on 4–6, server on 7 | Scan cost (node 1), paged discovery, shared feed |
-| Apple M1 | MacBook, Apple M1, 8 GiB RAM | none | Scan-cost initial sweep and retained-set control |
+| `bazzite` | i7-13700K (Bazzite): desktop, Intel i7-13700K, 32 GB RAM, Bazzite 45 | Wallet on P-core threads 0,2,4,6; paged-discovery chain server on 8,10 | Scan-cost controls and profiles, all later experiments |
+| `turing-node-1..3` | Cortex-A76 (Turing RK1): Turing Pi RK1 modules (Rockchip RK3588, Cortex-A76 cores 4–7), 8 GB (node 1) / 16 GB (nodes 2–3); kernels 5.10.160-rockchip (node 1), 6.1.0-1012-rockchip (node 2), 6.1.0-1025-rockchip (node 3) | `taskset -c 4-7`; paged-discovery wallet on 4–6, server on 7 | Scan cost (node 1), paged discovery, shared feed |
+| Apple M1 | Apple M1 (MacBook): 8 GiB RAM | none | Scan-cost initial sweep and retained-set control |
 | Software | Bun 1.4.4, unmodified [`@scopelift/stealth-address-sdk`](https://github.com/ScopeLift/stealth-address-sdk) 1.0.0-beta.5 ([`88bcc27c`](https://github.com/ScopeLift/stealth-address-sdk/tree/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2)); browser runs in Chromium 150.0.7871.250, Orca Electron 43.8.10 | | |
 
 Submitted devices and host rates: [README hardware table](README.md#hardware).
@@ -175,7 +175,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | --- | --- |
 | `scripts/paged-discovery.sh PLAN` | Check, tests, fixtures, sweep, archive; PLAN is `bazzite`, `turing`, `smoke` or a [repeat plan](src/paged-discovery/matrix/) |
 | `REUSE_NODE_MODULES`, `REUSE_FIXTURES`, `BUN`, `REPETITIONS`, `FIRST_REPETITION`, `SEED` | Reuse and repeat options |
-| `HOST_LABEL`, `WALLET_CPUS`, `CHAIN_CPUS`, `CONTROL_CPUS` | `bazzite*` plans default to the [Bazzite pinning](#hosts-and-software); others to the hostname, unpinned |
+| `HOST_LABEL`, `WALLET_CPUS`, `CHAIN_CPUS`, `CONTROL_CPUS` | `bazzite*` plans default to the [i7-13700K pinning](#hosts-and-software); others to the hostname, unpinned |
 | `COOLDOWN_C` | Max thermal zone before each sample; 70 °C for `repeat-turing` |
 | `HOST_GATE`, `ALLOW_BUSY_HOST`, `GATE_*` | Gate, default for `repeat-bazzite*`: 8 GiB available, 100 swap pages/s, PSI some avg60 1.0 |
 
@@ -219,7 +219,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 
 | Revisit when | Assumed budget | Breaks at |
 | --- | --- | ---: |
-| Daily Turing scan time | 3 min CPU at [scan-cost](docs/scan-cost.md) rates, SDK or native libsecp256k1 | ~100k/day or ~1M/day |
+| Daily Cortex-A76 scan time | 3 min CPU at [scan-cost](docs/scan-cost.md) rates, SDK or native libsecp256k1 | ~100k/day or ~1M/day |
 | Daily feed bytes | 60 MB at ~620 B (2 × best format) | ~100k/day |
 | Wallets cover Umbra-scale streams | — | ~100k per chain |
 

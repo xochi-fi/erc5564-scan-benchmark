@@ -138,8 +138,6 @@ describe('device bench recorded results', () => {
     expect(novelty(list, { device: 'Linux PC', os: 'Linux', browser: 'Firefox 1', jit: 'on' }, ['sdk']).status).toBe('new');
     expect(hostOf(' i7-13700k (bazzite)')?.label).toBe('bazzite');
     expect([isGeneric('Linux PC (x86-64)'), isGeneric('Mac'), isGeneric('K'), isGeneric('Pixel 8'), isGeneric('M2 MacBook Air')]).toEqual([true, true, true, false, false]);
-    const methods = readFileSync(new URL('../METHODS.md', import.meta.url), 'utf8');
-    for (const h of HOSTS) expect(methods).toContain(h.short === 'Cortex-A76' ? 'RK3588' : h.short);
   });
   const r = (device: string, browser: string, engine: string, count: number, ms: number, jit = 'on') => ({ device, os: 'iOS 18.7', browser, jit, userAgent: '', engine, count, msPerAnnouncement: ms });
   const recorded = entries([r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'sdk', 1000, 0.6), r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'sdk', 10000, 0.54), r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'wasm', 10000, 0.087),

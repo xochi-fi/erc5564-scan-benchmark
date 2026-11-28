@@ -6,9 +6,16 @@ export interface Entry { device: string; os: string; browser: string; jit: strin
 /** The benchmark hosts in METHODS.md "Hosts and software", by the name a browser run on them is recorded under. */
 export const HOSTS = [
   { label: 'bazzite', name: 'i7-13700K (Bazzite)', short: 'i7-13700K' },
-  { label: 'turing-node-1', name: 'RK3588 (Turing RK1)', short: 'Cortex-A76' },
+  { label: 'turing', name: 'Cortex-A76 (Turing RK1)', short: 'Cortex-A76' },
   { label: 'Apple M1', name: 'Apple M1 (MacBook)', short: 'Apple M1' },
 ];
+/** The one name a host goes by, from its data label: 'turing-node-3' is 'Cortex-A76 (Turing RK1) node 3' ('Cortex-A76 node 3' short). */
+export const hostByLabel = (label: string) => HOSTS.find(h => label === h.label || label.startsWith(`${h.label}-`));
+export function hostName(label: string, form: 'name' | 'short' = 'name') {
+  const h = hostByLabel(label);
+  const node = /-node-(\d+)$/.exec(label)?.[1];
+  return h ? `${h[form]}${node ? ` node ${node}` : ''}` : label;
+}
 export const hostOf = (device: string) => HOSTS.find(h => norm(h.name) === norm(device));
 
 /** Names a browser can detect but that say nothing about the CPU: "Linux PC (x86-64)", "Mac", an iPhone screen guess. */

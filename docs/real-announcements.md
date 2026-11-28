@@ -24,9 +24,9 @@ Real input costs the same as synthetic: `crypto` engine, 20 interleaved repetiti
 <!-- generated:real-timing -->
 | Host | Input | Announcements | ms each, median [min-max] |
 | --- | --- | ---: | ---: |
-| Turing node 3 | Real, scheme 1 without defects | 1,471 | 1.614 [1.602-1.651] |
-| Turing node 3 | Synthetic, same count | 1,471 | 1.624 [1.610-1.659] |
-| Turing node 3 | Real, all (defects throw early) | 2,049 | 1.161 [1.150-1.186] |
+| Cortex-A76 (Turing RK1) node 3 | Real, scheme 1 without defects | 1,471 | 1.614 [1.602-1.651] |
+| Cortex-A76 (Turing RK1) node 3 | Synthetic, same count | 1,471 | 1.624 [1.610-1.659] |
+| Cortex-A76 (Turing RK1) node 3 | Real, all (defects throw early) | 2,049 | 1.161 [1.150-1.186] |
 <!-- /generated:real-timing -->
 
 ```sh

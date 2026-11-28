@@ -28,15 +28,18 @@ describe('figures and tables', () => {
     for (const label of ['Real chains, total announcements to date', 'ERC-5564 Announcer', 'Umbra contract', 'Umbra on Polygon PoS']) {
       expect(svg).toContain(label);
     }
-    expect(svg).toContain('extrapolated per announcement');
     expect(FIGURES['scan-budget.svg']!()).toContain('Real chains, average announcements per day to date');
   });
 
   test('scan figures draw recorded devices, labelling the fastest and slowest per engine past two', () => {
-    expect(FIGURES['scan-vs-volume.svg']!()).toContain('iPhone 17 Pro in browser, WASM: 0.087 ms each, 0.87 s run');
-    expect(FIGURES['scan-budget.svg']!()).toContain('on the i7-13700K, SDK line');
+    for (const name of ['scan-vs-volume.svg', 'scan-budget.svg']) {
+      const svg = FIGURES[name]!();
+      for (const label of ['i7-13700K SDK 0.50 ms', 'Cortex-A76 SDK 1.75 ms', 'iPhone 17 Pro SDK 0.54 ms', 'iPhone 17 Pro WASM 87 µs', '0.87 s run', 'on the i7-13700K line']) expect(svg).toContain(label);
+      expect(svg).toContain('clip-path=');
+    }
+    expect(FIGURES['scan-vs-volume.svg']!()).toContain('iPhone 17 Pro: 56 s SDK, 9 s WASM');
     const rate = (device: string, ms: number) => ({ device, browser: 'b', jit: 'on', engine: 'sdk', ms, count: 10000, scanMs: ms * 10000 });
-    const { shown, name } = deviceSpread('sdk', [rate('B', 2), rate('A', 1), rate('C', 3)]);
-    expect(shown.map(name)).toEqual(['A, fastest of 3', 'C, slowest of 3']);
+    const { shown, name, rank } = deviceSpread('sdk', [rate('B', 2), rate('A', 1), rate('C', 3)]);
+    expect(shown.map(d => `${name(d)}, ${rank(d)}`)).toEqual(['A, fastest of 3', 'C, slowest of 3']);
   });
 });

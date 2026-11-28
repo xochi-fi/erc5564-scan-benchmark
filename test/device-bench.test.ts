@@ -3,25 +3,29 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { html, packedFixture } from '../src/phone-bench/build.ts';
-import { detectApp } from '../src/phone-bench/detect.ts';
-import { runScan } from '../src/phone-bench/scan.ts';
+import { html, packedFixture } from '../src/device-bench/build.ts';
+import { detectApp } from '../src/device-bench/detect.ts';
+import { runScan } from '../src/device-bench/scan.ts';
 
 describe('device bench', () => {
   test('both engines find exactly the scheduled matches in the packed fixture', async () => {
-    const fixture = await packedFixture(join(await mkdtemp(join(tmpdir(), 'phone-')), 'fx'), 60, 7);
+    const fixture = await packedFixture(join(await mkdtemp(join(tmpdir(), 'device-bench-')), 'fx'), 60, 7);
     for (const engine of ['crypto', 'sdk']) {
       const r = await runScan(fixture, engine, 60, 25);
       expect(r.verified).toBe(true);
       expect(r.matches).toEqual([0, 7, 14, 21, 28, 35, 42, 49, 56]);
     }
+    // Counts above the fixture repeat it, and the oracle shifts with each pass.
+    const repeated = await runScan(fixture, 'crypto', 120, 20);
+    expect(repeated.verified).toBe(true);
+    expect(repeated.matches.slice(9, 11)).toEqual([60, 67]);
     const page = html();
     expect(page).toContain("connect-src 'none'");
     expect(page).not.toMatch(/<script[^>]+src=|<link[^>]+href=|https?:\/\//);
   });
 });
 
-import { deviceLabel, fromHints, iphoneCandidates, jitGuess, parseUserAgent } from '../src/phone-bench/detect.ts';
+import { deviceLabel, fromHints, iphoneCandidates, jitGuess, parseUserAgent } from '../src/device-bench/detect.ts';
 describe('device bench detection', () => {
   test('parses common user agents', () => {
     const ios = parseUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1');
@@ -62,32 +66,40 @@ describe('device bench detection', () => {
   });
 });
 
-import { fromIssue, validate } from '../src/phone-bench/record.ts';
-import { PAGE_VERSION, PHONE_PACKED_SHA256 } from '../src/phone-bench/build.ts';
+import { fromIssue, runsOf, validate } from '../src/device-bench/record.ts';
+import { PAGE_VERSION, BENCH_PACKED_SHA256 } from '../src/device-bench/build.ts';
 describe('device bench result validation', () => {
-  const good = {
-    kind: 'phone-bench', pageVersion: PAGE_VERSION, startedAt: '2026-11-28T01:00:00.000Z', device: 'iPhone 15', deviceClass: 'phone', os: 'iOS 18.1', browser: 'Safari 18.1', jit: 'on', notes: null,
+  const device = {
+    startedAt: '2026-11-28T01:00:00.000Z', device: 'iPhone 15', deviceClass: 'phone', os: 'iOS 18.1', browser: 'Safari 18.1', jit: 'on', notes: null,
     detected: { os: 'iOS', osVersion: '18.1', browser: 'Safari', browserVersion: '18.1', device: 'iPhone', deviceClass: 'phone', arch: null, app: null, deviceCandidates: ['iPhone 16, 15, 15 Pro, 14 Pro'], jitGuess: 'on', jitReason: 'x', uaChModel: null, uaChPlatform: null, uaChPlatformVersion: null },
-    userAgent: 'Mozilla/5.0 (iPhone)', screen: { width: 393, height: 852, devicePixelRatio: 3 }, hardwareConcurrency: 6, webAssembly: true, secureContext: true, worker: true,
-    engine: 'crypto', count: 1000, chunk: 250, seed: 'phone-bench:v1', fixtureSha256: '63ea0c665c7c8a98fe1643ccddc979c2407fc7748aad87e3addd091c8ff50444', packedSha256: PHONE_PACKED_SHA256,
-    scanMs: 1500, msPerAnnouncement: 1.5, matches: 1, expectedMatches: 1, verified: true,
+    userAgent: 'Mozilla/5.0 (iPhone)', screen: { width: 393, height: 852, devicePixelRatio: 3 }, hardwareConcurrency: 6, webAssembly: true, secureContext: true,
+    seed: 'phone-bench:v1', fixtureSha256: '63ea0c665c7c8a98fe1643ccddc979c2407fc7748aad87e3addd091c8ff50444', packedSha256: BENCH_PACKED_SHA256,
   };
-  test('accepts a well-formed result and reads it from an issue form body', () => {
+  const run = { engine: 'crypto', count: 1000, chunk: 250, worker: true, scanMs: 1500, msPerAnnouncement: 1.5, matches: 1, expectedMatches: 1, verified: true };
+  const good = { kind: 'device-bench', pageVersion: PAGE_VERSION, ...device, runs: [run, { ...run, engine: 'wasm', count: 137000, scanMs: 4110, msPerAnnouncement: 0.03, matches: 137, expectedMatches: 137 }] };
+  const legacy = { kind: 'phone-bench', pageVersion: '9', ...device, ...run };
+  test('accepts a well-formed submission and reads it from an issue form body', () => {
     expect(validate(JSON.stringify(good)).ok).toBe(true);
     const body = `### Result JSON\n\n\`\`\`json\n${JSON.stringify(good, null, 2)}\n\`\`\`\n\n### Credit\n\n- [X] Record my GitHub handle with the result`;
     const parsed = fromIssue(body);
     expect(parsed.credit).toBe(true);
     expect(validate(parsed.json).ok).toBe(true);
+    expect(runsOf(good).map(r => [r.device, r.engine, r.count])).toEqual([['iPhone 15', 'crypto', 1000], ['iPhone 15', 'wasm', 137000]]);
   });
-  test('rejects tampered or implausible results', () => {
-    for (const change of [{ jit: 'off-lockdown' }, { verified: false }, { matches: 2 }, { msPerAnnouncement: 0.5 }, { packedSha256: '0'.repeat(64) }, { count: 2000 }, { extra: 1 },
-      { scanMs: 5, msPerAnnouncement: 0.005 }, { deviceClass: undefined }, { deviceClass: 'watch' }]) {
+  test('rejects tampered or implausible submissions', () => {
+    const bad = (r: Partial<typeof run>) => ({ ...good, runs: [run, { ...run, ...r }] });
+    for (const change of [{ jit: 'off-lockdown' }, { packedSha256: '0'.repeat(64) }, { extra: 1 }, { deviceClass: undefined }, { deviceClass: 'watch' }, { kind: 'phone-bench' }, { runs: [] },
+      bad({ verified: false }), bad({ matches: 2 }), bad({ msPerAnnouncement: 0.5 }), bad({ count: 1500 }), bad({ scanMs: 5, msPerAnnouncement: 0.005 })]) {
       expect(validate(JSON.stringify({ ...good, ...change })).ok).toBe(false);
     }
   });
-  test('accepts desktop-fast runs and every recorded result', () => {
-    expect(validate(JSON.stringify({ ...good, engine: 'wasm', count: 100000, scanMs: 3000, msPerAnnouncement: 0.03, matches: 100, expectedMatches: 100, deviceClass: 'laptop/desktop' })).ok).toBe(true);
-    const dir = new URL('../data/phone-bench/', import.meta.url).pathname;
+  test('still accepts single-run results from pages v4-v9 and every recorded result', () => {
+    expect(validate(JSON.stringify(legacy)).ok).toBe(true);
+    expect(validate(JSON.stringify({ ...legacy, kind: 'device-bench' })).ok).toBe(true);
+    for (const change of [{ count: 2000 }, { deviceClass: undefined }, { engine: 'sdk', count: 100000, scanMs: 150000, msPerAnnouncement: 1.5, matches: 100, expectedMatches: 100 }]) {
+      expect(validate(JSON.stringify({ ...legacy, ...change })).ok).toBe(false);
+    }
+    const dir = new URL('../data/device-bench/', import.meta.url).pathname;
     for (const f of readdirSync(dir).filter(f => f.endsWith('.json'))) {
       const { source: _, ...r } = JSON.parse(readFileSync(dir + f, 'utf8'));
       expect(validate(JSON.stringify(r)).ok).toBe(true);

@@ -399,12 +399,12 @@ export const realTiming = (host: string) => readJson<{ host: string; timing: { c
 
 // ---- device bench ---------------------------------------------------------------
 
-/** Accepted device bench results in data/phone-bench/ (bun run phone-bench:record). */
-export function phoneResults(): Record<string, any>[] {
+/** Accepted device bench results in data/device-bench/ (bun run device-bench:record). */
+export function benchResults(): Record<string, any>[] {
   let files: string[] = [];
-  try { files = readdirSync(path('data/phone-bench')).filter(f => f.endsWith('.json')).sort(); } catch { return []; }
-  return files.map(f => readJson(`data/phone-bench/${f}`));
+  try { files = readdirSync(path('data/device-bench')).filter(f => f.endsWith('.json')).sort(); } catch { return []; }
+  return files.map(f => readJson(`data/device-bench/${f}`));
 }
-/** JavaScriptCore runs of the page's scan code outside a browser (bun run phone-bench:cli). */
-export const phoneProxies = (): Record<string, any>[] =>
-  readdirSync(path('data/phone-bench/proxy')).filter(f => f.endsWith('.json')).sort().map(f => readJson(`data/phone-bench/proxy/${f}`));
+/** JavaScriptCore runs of the page's scan code outside a browser (bun run device-bench:cli). */
+export const benchProxies = (): Record<string, any>[] =>
+  readdirSync(path('data/device-bench/proxy')).filter(f => f.endsWith('.json')).sort().map(f => readJson(`data/device-bench/proxy/${f}`));

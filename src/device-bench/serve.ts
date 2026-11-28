@@ -1,11 +1,11 @@
-// `bun run phone-bench:serve [--host IP] [--port N] [--dir DIR]`: serves the built device bench site and
+// `bun run device-bench:serve [--host IP] [--port N] [--dir DIR]`: serves the built device bench site and
 // nothing else, reading each file on every request. Default 127.0.0.1; never binds every interface.
 // Logs method, path, status, bytes and user agent to stdout.
 import { parseArgs } from 'node:util';
 
 const { values } = parseArgs({ args: Bun.argv.slice(2), options: { host: { type: 'string', default: '127.0.0.1' }, port: { type: 'string', default: '8790' }, dir: { type: 'string' } } });
 if (values.host === '0.0.0.0' || values.host === '::') throw new Error('refusing to bind every interface; pass a loopback or Tailscale IP');
-const dir = values.dir ?? new URL('../../work/phone-bench/', import.meta.url).pathname;
+const dir = values.dir ?? new URL('../../work/device-bench/', import.meta.url).pathname;
 const FILES: Record<string, string> = {
   '/': 'index.html', '/index.html': 'index.html',
   '/app.js': 'app.js', '/worker.js': 'worker.js', '/fixture.js': 'fixture.js',

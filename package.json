@@ -38,10 +38,10 @@
     "freshness": "bun run src/freshness/run.ts",
     "real-announcements:fetch": "bun run src/real-announcements/fetch.ts",
     "real-announcements:scan": "bun run src/real-announcements/scan.ts",
-    "phone-bench:build": "bun run src/phone-bench/build.ts",
-    "phone-bench:serve": "bun run src/phone-bench/serve.ts",
-    "phone-bench:record": "bun run src/phone-bench/record.ts",
-    "phone-bench:cli": "bun run src/phone-bench/cli.ts"
+    "device-bench:build": "bun run src/device-bench/build.ts",
+    "device-bench:serve": "bun run src/device-bench/serve.ts",
+    "device-bench:record": "bun run src/device-bench/record.ts",
+    "device-bench:cli": "bun run src/device-bench/cli.ts"
   },
   "dependencies": {
     "@noble/hashes": "1.8.0",

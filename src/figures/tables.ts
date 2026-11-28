@@ -6,11 +6,12 @@ import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedControls, pagedRepeat, pagedSingle, readCsv, readJson,
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
-  spamCost, omissionCause, freshness, realScan, phoneResults, phoneProxies, realTiming,
+  spamCost, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
 } from './data.ts';
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
-import { parseUserAgent } from '../phone-bench/detect.ts';
+import { parseUserAgent } from '../device-bench/detect.ts';
+import { runsOf } from '../device-bench/record.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -462,13 +463,13 @@ function pagedBatchedTable() {
 
 // ---- device bench ----------------------------------------------------------------
 
-function phoneProxyTable() {
+function benchProxyTable() {
   return table(['Host', 'Runtime', 'JIT', 'Engine', 'ms per announcement'], ['l', 'l', 'l', 'l', 'r'],
-    phoneProxies().map((r: Record<string, any>) => [r.host, r.runtime, r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)', r.engine, fixed(r.msPerAnnouncement, 2)]));
+    benchProxies().map((r: Record<string, any>) => [r.host, r.runtime, r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)', r.engine, fixed(r.msPerAnnouncement, 2)]));
 }
 
-function phoneTable() {
-  const rows = phoneResults();
+function benchTable() {
+  const rows = benchResults().flatMap(runsOf);
   const header = ['Device', 'Class', 'OS', 'Browser', 'JIT', 'Engine', 'Announcements', 'ms per announcement', 'Credit'];
   const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r', 'l'];
   if (rows.length === 0) return table(header, align, [['No results yet', '', '', '', '', '', '', '', '']]);
@@ -494,8 +495,8 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'omission-cause': ['docs/omission-cause.md', omissionTable],
   'freshness': ['docs/freshness.md', freshnessTable],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
-  'phone-bench': ['docs/phone-bench.md', phoneTable],
-  'phone-proxy': ['docs/phone-bench.md', phoneProxyTable],
+  'device-bench': ['docs/device-bench.md', benchTable],
+  'device-proxy': ['docs/device-bench.md', benchProxyTable],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   feed: ['docs/feed-format.md', feedBuildTable],

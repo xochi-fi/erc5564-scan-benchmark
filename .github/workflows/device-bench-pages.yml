@@ -1,11 +1,11 @@
 name: Device bench page
 
 # Publishes the device bench page to GitHub Pages from main. Needs Settings → Pages → Source: GitHub Actions,
-# and the repository variable PHONE_BENCH_PAGES=true; until both are set this does nothing.
+# and the repository variable DEVICE_BENCH_PAGES=true (or the older PHONE_BENCH_PAGES); until both are set this does nothing.
 on:
   push:
     branches: [main]
-    paths: ['src/phone-bench/**', 'src/shared/**', 'bun.lock']
+    paths: ['src/device-bench/**', 'src/shared/**', 'bun.lock']
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: vars.PHONE_BENCH_PAGES == 'true'
+    if: vars.DEVICE_BENCH_PAGES == 'true' || vars.PHONE_BENCH_PAGES == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -30,7 +30,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun run phone-bench:build _site/
+      - run: bun run device-bench:build _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

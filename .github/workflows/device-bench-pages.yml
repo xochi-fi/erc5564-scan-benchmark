@@ -1,11 +1,11 @@
 name: Device bench page
 
-# Publishes the device bench page to GitHub Pages from main. Needs Settings → Pages → Source: GitHub Actions,
+# Publishes the device bench page to GitHub Pages from main, again whenever a recorded result changes. Needs Settings → Pages → Source: GitHub Actions,
 # and the repository variable DEVICE_BENCH_PAGES=true (or the older PHONE_BENCH_PAGES); until both are set this does nothing.
 on:
   push:
     branches: [main]
-    paths: ['src/device-bench/**', 'src/shared/**', 'bun.lock']
+    paths: ['src/device-bench/**', 'src/shared/**', 'data/device-bench/**', 'bun.lock']
   workflow_dispatch:
 
 permissions:

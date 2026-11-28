@@ -11,7 +11,7 @@ import {
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
 import { parseUserAgent } from '../device-bench/detect.ts';
-import { runsOf } from '../device-bench/record.ts';
+import { runsOf } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -463,13 +463,10 @@ function pagedBatchedTable() {
 
 // ---- device bench ----------------------------------------------------------------
 
-function benchProxyTable() {
-  return table(['Host', 'Runtime', 'JIT', 'Engine', 'ms per announcement'], ['l', 'l', 'l', 'l', 'r'],
-    benchProxies().map((r: Record<string, any>) => [r.host, r.runtime, r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)', r.engine, fixed(r.msPerAnnouncement, 2)]));
-}
-
 function benchTable() {
-  const rows = benchResults().flatMap(runsOf);
+  // Proxy rows: the page's code in Bun on a Turing node, the stand-in for a phone without the JIT.
+  const proxies: Record<string, any>[] = benchProxies().map(r => ({ ...r, device: r.host, deviceClass: 'proxy', os: 'Linux', browser: `${r.runtime} (JavaScriptCore)`, jit: r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)' }));
+  const rows: Record<string, any>[] = [...benchResults().flatMap(runsOf), ...proxies];
   const header = ['Device', 'Class', 'OS', 'Browser', 'JIT', 'Engine', 'Announcements', 'ms per announcement', 'Credit'];
   const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r', 'l'];
   if (rows.length === 0) return table(header, align, [['No results yet', '', '', '', '', '', '', '', '']]);
@@ -496,7 +493,6 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'freshness': ['docs/freshness.md', freshnessTable],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
   'device-bench': ['docs/device-bench.md', benchTable],
-  'device-proxy': ['docs/device-bench.md', benchProxyTable],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   feed: ['docs/feed-format.md', feedBuildTable],

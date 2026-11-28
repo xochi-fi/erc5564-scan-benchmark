@@ -1,9 +1,11 @@
 // `bun run device-bench:build [OUT]`: writes the static device bench site (default work/device-bench/): index.html
 // paints with a tiny inline boot script, then loads app.js; fixture.js and worker.js load when the user taps Run.
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { hexToBytes } from 'viem';
 import { generateFixture, loadFixture } from '../shared/fixtures.ts';
+import { entries, type Entry } from './recorded.ts';
 import type { PackedFixture } from './scan.ts';
 
 export const BENCH_SEED = 'phone-bench:v1';
@@ -13,6 +15,11 @@ export const PAGE_VERSION = '10';
 /** SHA256 of the packed rows of the 10,000-announcement fixture; the record script accepts only this fixture. */
 export const BENCH_PACKED_SHA256 = '59eed706f08063ec731f66f6868376f1bef809c5fcb98151850a11badd00720d';
 const ROOT = new URL('../../', import.meta.url).pathname;
+
+/** Recorded results in data/device-bench/, built into the page so it compares without fetching anything. */
+export function recordedEntries(dir = `${ROOT}data/device-bench/`): Entry[] {
+  return entries(readdirSync(dir).filter(f => f.endsWith('.json')).sort().map(f => JSON.parse(readFileSync(dir + f, 'utf8'))));
+}
 
 export async function packedFixture(dir: string, count = BENCH_COUNT, matchEvery = BENCH_MATCH_EVERY): Promise<PackedFixture> {
   await generateFixture(dir, { seed: BENCH_SEED, count, matchEvery });
@@ -40,8 +47,8 @@ export async function packFrom(dir: string): Promise<PackedFixture> {
 }
 
 const STYLE = `
-:root { color-scheme: light dark; --fg: #1f2328; --muted: #59636e; --bg: #ffffff; --line: #d1d9e0; --accent: #2a78d6; --ok: #1a7f37; --bad: #cf222e; }
-@media (prefers-color-scheme: dark) { :root { --fg: #f0f6fc; --muted: #9198a1; --bg: #0d1117; --line: #2f353d; --accent: #3987e5; --ok: #3fb950; --bad: #f85149; } }
+:root { color-scheme: light dark; --fg: #1f2328; --muted: #59636e; --bg: #ffffff; --line: #d1d9e0; --accent: #2a78d6; --ok: #1a7f37; --bad: #cf222e; --hl: #ddf4ff; }
+@media (prefers-color-scheme: dark) { :root { --fg: #f0f6fc; --muted: #9198a1; --bg: #0d1117; --line: #2f353d; --accent: #3987e5; --ok: #3fb950; --bad: #f85149; --hl: #0c2d4b; } }
 body { font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); margin: 0 auto; max-width: 640px; padding: 16px; }
 h1 { font-size: 22px; margin: 0 0 4px; }
 label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 14px; }
@@ -49,6 +56,11 @@ input, select, button, textarea { font: inherit; width: 100%; box-sizing: border
 button { margin-top: 12px; font-weight: 600; }
 button#run, button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-size: 18px; }
 #runs { padding-left: 20px; } #runs li { margin: 4px 0; }
+h2 { font-size: 17px; margin: 20px 0 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; } th, td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+th:first-child, td:first-child { text-align: left; } td small { display: block; color: var(--muted); }
+tr.me { background: var(--hl); font-weight: 600; }
+#novelty { font-weight: 600; }
 button:disabled { opacity: 0.45; }
 textarea { height: 14em; font: 12px ui-monospace, Menlo, monospace; }
 .muted { color: var(--muted); font-size: 14px; }
@@ -89,7 +101,7 @@ const BOOT = `(function () {
   document.head.appendChild(s);
 })();`;
 
-export function html(): string {
+export function html(recorded: Entry[] = []): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; child-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'">
@@ -101,7 +113,7 @@ export function html(): string {
 <div id="statusbar" role="status" aria-live="polite"><span id="dot"></span><span id="state">Loading</span></div>
 <p id="message" class="muted">If this text stays, JavaScript did not start: read out the details line at the bottom.</p>
 <label for="device">Device</label><input id="device" autocomplete="off">
-<p id="summary" class="muted"></p><p id="candidates" class="muted"></p><p id="jit-warning" class="bad"></p>
+<p id="summary" class="muted"></p><p id="novelty"></p><p id="candidates" class="muted"></p><p id="jit-warning" class="bad"></p>
 <div class="row"><button id="run">Run full benchmark</button><button id="cancel" hidden>Cancel</button></div>
 <p id="estimate" class="muted"></p>
 <div id="progress-box" hidden><p><span id="spinner"></span><span id="count-done"></span> · <span id="elapsed"></span></p><progress id="bar" value="0" max="1"></progress></div>
@@ -112,6 +124,9 @@ export function html(): string {
 <p id="shared" class="muted"></p>
 <details><summary class="muted">Result JSON</summary><textarea id="result" readonly></textarea></details>
 </div>
+<h2>Recorded devices</h2>
+<table id="compare"><thead><tr><th>Device</th><th>sdk</th><th>crypto</th><th>wasm</th></tr></thead><tbody></tbody></table>
+<p class="muted">ms per announcement, fastest first. Updated when a submission is merged.</p>
 <details id="advanced"><summary>Advanced</summary>
 <div class="row"><div><label for="os">OS</label><input id="os" autocomplete="off"></div><div><label for="browser">Browser</label><input id="browser" autocomplete="off"></div></div>
 <div class="row"><div><label for="class">Class</label><select id="class"><option value="phone">Phone</option><option value="tablet">Tablet</option><option value="laptop/desktop">Laptop or desktop</option><option value="unknown">Unknown</option></select></div>
@@ -124,6 +139,7 @@ export function html(): string {
 </details>
 <details><summary class="muted">What this page reads</summary><p class="muted" id="signals"></p></details>
 <p class="muted" id="details" style="word-break: break-all">JavaScript has not run.</p>
+<script type="application/json" id="recorded">${JSON.stringify(recorded).replace(/</g, '\\u003c')}</script>
 <script>var PAGE_VERSION = ${JSON.stringify(PAGE_VERSION)};
 ${BOOT}</script>
 </body></html>
@@ -148,7 +164,7 @@ async function bundle(entry: string): Promise<string> {
 /** The site's files by name. */
 export async function site(fixture: PackedFixture): Promise<Record<string, string>> {
   return {
-    'index.html': html(),
+    'index.html': html(recordedEntries()),
     'app.js': await bundle('page.ts'),
     'worker.js': await bundle('worker.ts'),
     'version.js': `self.SERVED_VERSION = ${JSON.stringify(PAGE_VERSION)};\n`,

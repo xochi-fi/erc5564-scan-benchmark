@@ -66,7 +66,8 @@ describe('device bench detection', () => {
   });
 });
 
-import { fromIssue, runsOf, validate } from '../src/device-bench/record.ts';
+import { fromIssue, validate } from '../src/device-bench/record.ts';
+import { entries, models, novelty, runsOf } from '../src/device-bench/recorded.ts';
 import { PAGE_VERSION, BENCH_PACKED_SHA256 } from '../src/device-bench/build.ts';
 describe('device bench result validation', () => {
   const device = {
@@ -104,5 +105,27 @@ describe('device bench result validation', () => {
       const { source: _, ...r } = JSON.parse(readFileSync(dir + f, 'utf8'));
       expect(validate(JSON.stringify(r)).ok).toBe(true);
     }
+  });
+});
+
+describe('device bench recorded results', () => {
+  const r = (device: string, browser: string, engine: string, count: number, ms: number, jit = 'on') => ({ device, os: 'iOS 18.7', browser, jit, userAgent: '', engine, count, msPerAnnouncement: ms });
+  const recorded = entries([r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'sdk', 1000, 0.6), r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'sdk', 10000, 0.54), r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'wasm', 10000, 0.087),
+    { device: 'Pixel 8', os: 'Android 14', browser: 'Chrome 131', jit: 'on', runs: [{ engine: 'sdk', count: 3000, msPerAnnouncement: 0.9 }] }]);
+  const me = { device: 'iPhone 17 Pro', os: 'iOS 18.7', browser: 'DuckDuckGo 27.3', jit: 'on' };
+  test('keeps the longest run per engine and sorts fastest first', () => {
+    expect(recorded.map(e => [e.device, e.ms.sdk])).toEqual([['iPhone 17 Pro', 0.54], ['Pixel 8', 0.9]]);
+  });
+  test('says what is new: the device, the browser, an engine, or nothing', () => {
+    expect(novelty(recorded, { ...me, device: 'Galaxy S25' }, ['sdk']).status).toBe('new');
+    expect(novelty(recorded, { ...me, device: ' iphone  17 PRO ' }, ['sdk', 'wasm']).status).toBe('covered');
+    expect(novelty(recorded, { ...me, browser: 'Safari 18.7' }, ['sdk']).text).toContain('not in Safari');
+    expect(novelty(recorded, { ...me, jit: 'off-lockdown' }, ['sdk']).text).toContain('JIT off');
+    expect(novelty(recorded, me, ['sdk', 'crypto', 'wasm']).text).toContain('not crypto');
+    expect(novelty(recorded, { ...me, device: 'iPhone 17, 17 Pro, 16 Pro (guess: pick one)' }, ['sdk']).text).toContain('(iPhone 17 Pro)');
+    const guess = novelty(recorded, { ...me, device: 'iPhone 16, 15 (guess: pick one)' }, ['sdk']);
+    expect([guess.status, guess.text]).toEqual(['new', 'No result yet for any of: iPhone 16, iPhone 15. Yours would be the first.']);
+    expect(models('Linux PC (x86-64)')).toEqual({ names: ['Linux PC (x86-64)'], guess: false });
+    expect(runsOf({ device: 'x', runs: [{ engine: 'sdk' }, { engine: 'wasm' }] }).map(x => x.engine)).toEqual(['sdk', 'wasm']);
   });
 });

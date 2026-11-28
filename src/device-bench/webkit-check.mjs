@@ -22,6 +22,29 @@ async function waitState(page, states, ms) {
   }
 }
 
+// The "new to us" line for a new device, a recorded device in a new browser, and a recorded device and browser.
+async function novelty(context) {
+  const page = await context.newPage();
+  await page.goto(url);
+  await waitState(page, ['idle'], 30000);
+  const recorded = await page.evaluate(() => window.deviceBench.recorded());
+  check('recorded results built into the page', recorded.length > 0 && (await page.$$('#compare tbody tr')).length === recorded.length, recorded.map(e => e.device));
+  const line = async (device, browser) => {
+    await page.fill('#device', device);
+    if (browser) { await page.click('#advanced summary'); await page.fill('#browser', browser); await page.click('#advanced summary'); }
+    return { novelty: await page.textContent('#novelty'), submit: await page.textContent('#submit'), runEnabled: !(await page.isDisabled('#run')) };
+  };
+  const fresh = await line('Nokia 3310');
+  check('new device: says it would be the first', fresh.novelty.includes('Yours would be the first') && fresh.submit.includes('first for this device') && fresh.runEnabled, fresh);
+  const e = recorded[0];
+  const browserName = e.browser.replace(/\s*\d.*$/, '');
+  const covered = await line(` ${e.device.toUpperCase()} `, e.browser);
+  check('known device and browser: shows the recorded numbers', covered.novelty.startsWith('Already recorded') && /ms\.$/.test(covered.novelty) && covered.submit === 'Submit results', covered);
+  const other = await line(e.device, browserName === 'Firefox' ? 'Safari 26' : 'Firefox 140');
+  check('known device, new browser: names the new part', other.novelty.includes('but not in') && other.submit.includes('first for this browser'), other);
+  await page.close();
+}
+
 async function run(context, label, { cancel = false, once = null } = {}) {
   await context.addInitScript(() => { window.open = u => { window.opened = u; return null; }; });
   const page = await context.newPage();
@@ -55,6 +78,9 @@ async function run(context, label, { cancel = false, once = null } = {}) {
     check(`${label}: done, every run verified`, await page.evaluate(() => document.body.dataset.state) === 'done' && runs.length > 0 && runs.every(r => r.verified),
       { seconds: Math.round((Date.now() - started) / 1000), runs: runs.map(r => ({ engine: r.engine, count: r.count, scanMs: r.scanMs, ms: r.msPerAnnouncement, worker: r.worker })), notes: await page.$$eval('#runs li', l => l.map(x => x.textContent)) });
     if (!once) check(`${label}: every run lasts over 1.5 s`, runs.every(r => r.scanMs > 1500));
+    const table = await page.$$eval('#compare tbody tr', rows => rows.map(r => ({ me: r.className === 'me', sdk: r.cells[1]?.textContent, text: r.cells[0]?.textContent })));
+    const sdks = table.map(r => Number(r.sdk)).filter(Number.isFinite);
+    check(`${label}: this device highlighted among recorded, fastest first`, table.filter(r => r.me).length === 1 && table.length >= 2 && (once || sdks.every((x, i) => i === 0 || sdks[i - 1] <= x)), table);
     await page.fill('#device', `${label} (edited)`);
     await page.click('#submit');
     const opened = await page.evaluate(() => window.opened);
@@ -67,6 +93,7 @@ async function run(context, label, { cancel = false, once = null } = {}) {
   await page.close();
 }
 
+await novelty(await browser.newContext());
 await run(await browser.newContext(), 'full');
 if (engineName === 'webkit') await run(await browser.newContext({ ...devices['iPhone 15'] }), 'emulated iPhone 15');
 await run(await browser.newContext(), 'cancel', { cancel: true });

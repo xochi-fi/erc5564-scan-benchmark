@@ -65,10 +65,6 @@ const multi = z.object({
 export const resultSchema = z.union([multi, single]);
 export type BenchResult = z.infer<typeof resultSchema>;
 
-/** One row per run, device fields copied onto each, for tables. */
-export const runsOf = (r: Record<string, any>): Record<string, any>[] =>
-  Array.isArray(r.runs) ? r.runs.map((x: Record<string, any>) => ({ ...r, runs: undefined, ...x })) : [r];
-
 /** Extracts the result JSON and the credit checkbox from an issue-form body. */
 export function fromIssue(body: string): { json: string; credit: boolean } {
   const block = /```(?:json)?\s*\n([\s\S]*?)\n```/.exec(body);

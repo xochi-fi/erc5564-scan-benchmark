@@ -8,6 +8,8 @@
 
 For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance)), RPC operators ([omissions](docs/rpc-recovery.md)) and OMR researchers ([decision](docs/shared-feed.md#decision)).
 
+Run it on your device and add the result, one tap each: [xochi-fi.github.io/erc5564-scan-benchmark](https://xochi-fi.github.io/erc5564-scan-benchmark/).
+
 ## Findings
 
 1. 0.5 ms (Bazzite), 1.7 ms (Turing) per announcement with the ScopeLift SDK, 10–15× less with native libsecp256k1: scanning is cheap.

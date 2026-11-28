@@ -2,6 +2,7 @@
 // workers load only when the user taps Run, each as a visible step with a timeout. If a worker cannot start,
 // the JS engines scan on the page in small steps.
 import { detectApp, deviceLabel, fromHints, iphoneCandidates, jitGuess, parseUserAgent } from './detect.ts';
+import { novelty, sortEntries, type Entry } from './recorded.ts';
 import { runScan, type PackedFixture } from './scan.ts';
 
 declare const PAGE_VERSION: string;
@@ -74,10 +75,37 @@ input('browser').value = app ?? [parsed.browser, parsed.browserVersion].filter(B
 select('jit').value = jit.jitGuess;
 /** Lockdown Mode removes WebAssembly; picking it while WebAssembly works means Lockdown is not active here. */
 const lockdownMismatch = () => select('jit').value === 'off-lockdown' && hasWasm;
+// ---- recorded results, built into the page; this device's line and row ----
+const recorded: Entry[] = JSON.parse($('recorded').textContent || '[]');
+const mine = () => ({ device: input('device').value, os: input('os').value, browser: input('browser').value, jit: select('jit').value });
+function compare() {
+  const engines = runs.length ? [...new Set(runs.map(r => r.engine))] : ENGINES.filter(e => e !== 'wasm' || hasWasm);
+  const n = novelty(recorded, mine(), engines);
+  $('novelty').textContent = n.text;
+  $('novelty').className = n.status === 'covered' ? 'muted' : 'ok';
+  $('submit').textContent = n.status === 'covered' ? 'Submit results' : `Submit results (first for this ${({ new: 'device', 'new-browser': 'browser', 'new-engine': 'engine' } as Record<string, string>)[n.status]})`;
+  const me: Entry | null = runs.length ? { ...mine(), device: `This device: ${mine().device}`, ms: Object.fromEntries([...runs].sort((a, b) => a.count - b.count).map(r => [r.engine, r.msPerAnnouncement])) } : null;
+  const body = $('compare').querySelector('tbody')!;
+  body.textContent = '';
+  for (const e of sortEntries(me ? [...recorded, me] : recorded)) {
+    const tr = body.insertRow();
+    if (e === me) tr.className = 'me';
+    const name = tr.insertCell();
+    name.textContent = e.device;
+    const sub = document.createElement('small');
+    sub.textContent = `${e.browser}${e.jit === 'on' ? '' : ' · JIT off'}${n.matches.includes(e) ? ' · same device' : ''}`;
+    name.appendChild(sub);
+    for (const k of ['sdk', 'crypto', 'wasm']) tr.insertCell().textContent = e.ms[k] === undefined ? '-' : fmt(e.ms[k]);
+  }
+  if (!body.rows.length) body.insertRow().insertCell().textContent = 'No results recorded yet.';
+}
+function fmt(x: number) { return x.toFixed(x < 0.1 ? 3 : 2); }
+
 function summarize() {
   $('summary').textContent = `${select('class').selectedOptions[0]?.text} · ${input('os').value} · ${input('browser').value} · JIT ${select('jit').value}. Change these under Advanced.`;
   $('jit-warning').textContent = lockdownMismatch() ? 'Lockdown Mode is not active in this browser: WebAssembly still works. Results labelled this way cannot be submitted.' : '';
   if (runs.length) refreshResult();
+  compare();
 }
 for (const id of ['device', 'os', 'browser', 'class', 'jit', 'notes']) $(id).addEventListener('input', summarize);
 for (const id of ['class', 'jit']) $(id).addEventListener('change', () => { summarize(); if (document.body.dataset.state === 'done') setState('done', $('message').textContent ?? ''); });
@@ -153,7 +181,6 @@ async function openEngine(engine: string, fx: PackedFixture): Promise<{ worker: 
   } };
 }
 
-const ms = (x: number) => x.toFixed(x < 0.1 ? 3 : 2);
 function note(text: string, bad = false) {
   const li = document.createElement('li');
   li.textContent = text;
@@ -163,7 +190,7 @@ function note(text: string, bad = false) {
 
 /** Runs each engine in turn. count null: calibrate, then size the run to TARGET_MS within what is left of BUDGET_MS. */
 async function bench(engines: string[], fixedCount: number | null) {
-  cancelled = false; runs = []; $('runs').textContent = ''; $('shared').textContent = '';
+  cancelled = false; runs = []; compare(); $('runs').textContent = ''; $('shared').textContent = '';
   setState('running', 'Loading the test data…');
   const bar = $<HTMLProgressElement>('bar');
   bar.max = engines.length; bar.value = 0;
@@ -196,7 +223,7 @@ async function bench(engines: string[], fixedCount: number | null) {
       const r = await s.scan(n, d => part((fixedCount === null ? 0.1 : 0) + (fixedCount === null ? 0.9 : 1) * d / n, `${d.toLocaleString()} of ${n.toLocaleString()}`));
       const run: Run = { engine, count: n, chunk: s.chunk, worker: s.worker, scanMs: Number(r.scanMs.toFixed(1)), msPerAnnouncement: Number((r.scanMs / n).toFixed(4)), matches: r.matches, expectedMatches: r.expected, verified: r.verified };
       runs.push(run);
-      note(`${engine}: ${ms(r.scanMs / n)} ms per announcement over ${n.toLocaleString()} (${(r.scanMs / 1000).toFixed(1)} s), ${r.verified ? 'oracle ok' : 'ORACLE FAILED'}`, !r.verified);
+      note(`${engine}: ${fmt(r.scanMs / n)} ms per announcement over ${n.toLocaleString()} (${(r.scanMs / 1000).toFixed(1)} s), ${r.verified ? 'oracle ok' : 'ORACLE FAILED'}`, !r.verified);
     } catch (e) {
       if (cancelled) return;
       return fail(e instanceof Error ? e.message : String(e));
@@ -206,6 +233,7 @@ async function bench(engines: string[], fixedCount: number | null) {
   }
   stop();
   refreshResult();
+  compare();
   const ok = runs.length > 0 && runs.every(r => r.verified);
   setState('done', !runs.length ? 'No engine could run here.' : ok ? 'Submit sends every run above in one GitHub issue.' : 'An oracle check failed: do not submit.');
   boot.step('done');
@@ -227,7 +255,7 @@ const refreshResult = () => { $<HTMLTextAreaElement>('result').value = JSON.stri
 
 $('run').addEventListener('click', () => bench(ENGINES, null));
 $('run-one').addEventListener('click', () => bench([select('engine').value], Number(select('count').value)));
-$('cancel').addEventListener('click', () => { cancelled = true; stop(); runs = []; setState('idle', 'Cancelled.'); boot.step('cancelled'); });
+$('cancel').addEventListener('click', () => { cancelled = true; stop(); runs = []; compare(); setState('idle', 'Cancelled.'); boot.step('cancelled'); });
 
 // ---- sharing: nothing leaves the device unless the user clicks one of these ----
 const json = () => $<HTMLTextAreaElement>('result').value;
@@ -250,6 +278,6 @@ $('download').addEventListener('click', () => {
   a.click();
 });
 
-(window as unknown as { deviceBench: unknown }).deviceBench = { result: submission, state: () => document.body.dataset.state };
+(window as unknown as { deviceBench: unknown }).deviceBench = { recorded: () => recorded, result: submission, state: () => document.body.dataset.state };
 setState('idle', 'Tap Run and keep this tab in front until it finishes.');
 boot.ready();

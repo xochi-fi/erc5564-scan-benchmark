@@ -15,7 +15,7 @@ Three of six providers complete every run, and a saved checkpoint halves their r
 | Blockscout RPC | 0/6 | — | — | 0.115 / 0.119 | 1 / 1 | 0/2 seen before HTTP 429 on chain ID |
 <!-- /generated:browser-discovery -->
 
-Medians of three fresh and three resume runs per provider, 2026-11-26 at 19:33 UTC, revision `9ba009890e71f3509489ffe5365cbc733264bf6f`. Every completed run also finds both synthetic matches. All 204 requests get readable HTTP responses.
+Medians of three fresh and three resume runs, 2026-11-26 19:33 UTC, revision `9ba009890e71f3509489ffe5365cbc733264bf6f`. Every completed run also finds both synthetic matches. All 204 requests get readable HTTP responses.
 
 | Provider | Fresh catch-up range, s |
 | --- | --- |
@@ -36,7 +36,7 @@ A command-line OPTIONS request to Blockscout gets HTTP 403 without CORS headers.
 | Catch-up timer | Checkpoint read to final write |
 | Browser fetch timer | Fetch start to body read, preflight included |
 
-These are [browser runs](../METHODS.md#browser-runs) on port 8764.
+[Browser runs](../METHODS.md#browser-runs), port 8764.
 
 ```sh
 mkdir -p results/browser-discovery-replay
@@ -46,4 +46,4 @@ bun run browser-discovery:preflight results/browser-discovery-replay/preflight.j
 bun run browser-discovery:reference results/browser-discovery-replay/reference.json   # recapture
 ```
 
-[Sample CSV](../data/browser-discovery/samples.csv) · [Browser samples](../data/browser-discovery/samples/) · [Pinned reference](../data/browser-discovery/reference.json) · [CORS controls](../data/browser-discovery/controls.json) · [Command-line preflight](../data/browser-discovery/preflight.json)
+[Data](../data/browser-discovery/)

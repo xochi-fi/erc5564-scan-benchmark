@@ -2,7 +2,7 @@
 
 What does a wallet pay to find its payments by paging through history over JSON-RPC?
 
-On a fast link the scan dominates. On a slow link page size sets the network cost. Verification costs two round trips per payment, or one per page when a page's checks go in one JSON-RPC batch.
+On a fast link the scan dominates; on a slow link page size sets the network cost. Verification costs two round trips per payment, or one per page when batched.
 
 ## Cold rescans (median [min–max], n = 3)
 
@@ -34,10 +34,10 @@ On a fast link the scan dominates. On a slow link page size sets the network cos
 | Turing RK1 A76 (nodes 1-3) | 1,000,000 (zero-match) | none | 64 | 5.4 [5.2-5.9] | 1,821.0 [1,692.0-2,038.4] | 0.00 [0.00-0.00] | 1,883.2 [1,751.1-2,110.0] | - | 248 [248-250] | 1,882.3 |
 <!-- /generated:paged-cold -->
 
-2026-11-25/26 on the [hosts](../METHODS.md#hosts-and-software) and [link profiles](../METHODS.md#paged-discovery), under the [synthetic caveats](../METHODS.md#caveats-for-synthetic-experiments). The single-run column is Bazzite or Turing node 1. The Turing 1M fixture has no matches, so it has no verification cost.
+2026-11-25/26, [hosts](../METHODS.md#hosts-and-software), [profiles](../METHODS.md#paged-discovery), [caveats](../METHODS.md#caveats-for-synthetic-experiments). Single run: Bazzite or Turing node 1.
 
 ![Network, scan and verify time for a 1M cold rescan on Bazzite](figures/paged-breakdown.svg)
-<sub>1,000 payments. Totals also include decode and checkpoints.</sub>
+<sub>1,000 payments.</sub>
 
 ## 64-block catch-up (8,192 announcements, 8 payments; median [min–max], n = 3)
 
@@ -66,15 +66,15 @@ On a fast link the scan dominates. On a slow link page size sets the network cos
 
 ## Findings
 
-1. The scan is 94–97% of a cold rescan on `none` and 89–96% on the single-run `lan`. 1M/100k is 9.95–10.1×. Turing is 3.6–3.7× slower than Bazzite: 3.4× on node 3, up to 4.3× on the throttled node 2.
-2. From 64-block pages, the network runs at the bandwidth floor, about 1.1 kB per announcement. Network terms vary by under 1%, so the spread in totals comes from the scan.
-3. Sequential verification costs 0.2052–0.2082 s per candidate at 100 ms RTT in every setting: 23.4% of the best `public` total on Bazzite and 9.8% on Turing. [Batching](#batched-verification) a page's checks makes it one round trip per page.
-4. First match takes about one page's fetch and scan, because the first scheduled match is at index 0. A 256-block page holds 32,768 announcements, about 29 MB. History adds 11% to RSS at 256 blocks only.
-5. Catch-up cost follows the new blocks, not the history. 1-block pages scan 8% (100k) and 6% (1M) slower than 256-block pages on Bazzite, and 11% slower on Turing. The cause is not isolated.
+1. The scan is 94–97% of a cold rescan on `none` and 89–96% on the single-run `lan`. 1M/100k is 9.95–10.1×. Turing is 3.6–3.7× slower than Bazzite (node 3 3.4×, throttled node 2 up to 4.3×).
+2. From 64-block pages the network runs at the bandwidth floor, about 1.1 kB per announcement, and varies by under 1%; the spread comes from the scan.
+3. Sequential verification costs 0.2052–0.2082 s per candidate at 100 ms RTT: 23.4% of the best `public` total on Bazzite, 9.8% on Turing.
+4. First match takes one page's fetch and scan (the first match is at index 0). A 256-block page holds 32,768 announcements, about 29 MB. History adds 11% to RSS at 256 blocks only.
+5. Catch-up cost follows the new blocks, not the history; 1-block pages scan 8% (100k) and 6% (1M) slower than 256-block pages on Bazzite and 11% on Turing, cause not isolated.
 
 ## Batched verification
 
-Same receipt and balance checks, sent as one JSON-RPC batch per page (`verifyMode: batched`). Multicall3 could batch the balances on chain, but receipts still need a separate call.
+One JSON-RPC batch of receipt and balance checks per page (`verifyMode: batched`). Multicall3 could batch balances, not receipts.
 
 <!-- generated:paged-batched -->
 | Host | Size | Scenario | Page blocks | Payments | Verify s, sequential | Verify s, batched | Total s, sequential | Total s, batched | Tainted |
@@ -96,10 +96,10 @@ Same receipt and balance checks, sent as one JSON-RPC batch per page (`verifyMod
 | Turing RK1 A76 (nodes 2-3) | 100,000 | cold rescan | 256 | 100 | 20.76 [20.71-20.80] | 0.51 [0.50-0.51] | 226.6 [207.8-240.0] | 204.5 [189.2-220.6] | 0/6 |
 <!-- /generated:paged-batched -->
 
-2026-11-28, `public` profile, n = 3 per mode, median [min-max]. Verification is round-trip bound, so [tainted](#bazzite-host-activity) samples do not move it.
+2026-11-28, `public`, n = 3. [Tainted](#bazzite-host-activity) samples do not move round-trip-bound verification.
 
 ```sh
-scripts/paged-discovery.sh batched-bazzite          # turing: batched-turing; check: batched-smoke
+scripts/paged-discovery.sh batched-bazzite          # or batched-turing, batched-smoke
 bun run src/paged-discovery/repeat-report.ts --host bazzite=data/paged-discovery/batched/bazzite \
   --host turing=data/paged-discovery/batched/turing-node-2 --host turing=data/paged-discovery/batched/turing-node-3 \
   --csv data/paged-discovery/batched.csv
@@ -109,34 +109,27 @@ bun run src/paged-discovery/repeat-report.ts --host bazzite=data/paged-discovery
 
 Scan-cost crypto engine, 100k zero-match, unprofiled.
 
-| Host | Before, s | After, s | Drift | Max °C | Throttle state | Note |
+| Host | Before, s | After, s | Drift | Max °C | Throttle state | Against [scan cost](scan-cost.md) |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Bazzite | 47.584 | 47.274 | 0.7% | 84 | n/a | ~2% faster than [scan cost](scan-cost.md) and the single run |
-| Turing node 1 | 168.285 | 172.364 | 2.4% | 86.8 | 2 | Inside the scan-cost range |
-| Turing node 2 | 188.253 | 187.562 | 0.4% | 86.8 | 3 | Throttles to 1,800 MHz; above the scan-cost range |
-| Turing node 3 | 161.612 | 161.231 | 0.2% | 61.9 | 0 | Never throttles (2,256 MHz); below the scan-cost range |
-
-Cooling separates the Turing nodes by up to 17%.
+| Bazzite | 47.584 | 47.274 | 0.7% | 84 | n/a | ~2% faster, also than the single run |
+| Turing node 1 | 168.285 | 172.364 | 2.4% | 86.8 | 2 | Inside its range |
+| Turing node 2 | 188.253 | 187.562 | 0.4% | 86.8 | 3 | Above; throttles to 1,800 MHz |
+| Turing node 3 | 161.612 | 161.231 | 0.2% | 61.9 | 0 | Below; never throttles (2,256 MHz) |
 
 ## Design
 
 | Host | Setup |
 | --- | --- |
-| Bazzite | Cold 100k sparse at 1/16/64/256 blocks and 1M sparse at 1/16/256. Catch-up on both histories at 1/16/256. `none` and `public`. Three repetitions, 78 samples, 5.1 h. |
-| Turing nodes 1–3 | Cold 100k sparse at 1/16/64/256 and catch-up at 1/16/256 on both profiles, plus 1M zero-match cold at 64 blocks on `none`. One repetition per node in parallel, 45 samples, ~2.2 h. The spread mixes run and node effects. |
+| Bazzite | Three shuffled repetitions, 78 samples, 5.1 h. Host gate at start: 18.2 GiB available, 1.8 swap pages/s, PSI 0.00. |
+| Turing nodes 1–3 | One shuffled repetition per node in parallel, 45 samples, ~2.2 h, up to 281 s [cooldown](../METHODS.md#host-runner) waits. The spread mixes run and node effects. |
 
-| Check | Result |
-| --- | --- |
-| Setting order | Shuffled per repetition ([matrix](../src/paged-discovery/matrix/)) |
-| Turing temperature wait | Up to 281 s for the [`COOLDOWN_C` gate](../METHODS.md#host-runner) |
-| Bazzite [host gate](../METHODS.md#host-runner) | 18.2 GiB available, 1.8 swap pages/s, PSI 0.00 |
-| Lockfile, tests | `d17ecebb...`, 88/88 per host |
+Lockfile `d17ecebb...`, 88/88 tests per host.
 
 ## Bazzite host activity
 
-An IDE and `kwin_wayland` grow in the first hour: MemAvailable drops to 12.8 GiB, zram rises to 14.4 GiB, and load peaks at 10.9 before sample 9. Wallet RSS peaks at 750 MiB, chain servers at 46–708 MiB.
+An IDE and `kwin_wayland` grow in the first hour: MemAvailable 12.8 GiB, zram 14.4 GiB. Wallet RSS peaks at 750 MiB, chain servers at 46–708 MiB.
 
-`tainted` in [`repeat-samples.csv`](../data/paged-discovery/repeat-samples.csv) flags any 2 s interval above 100 swap pages/s or PSI avg10 1.0. The 23 flagged samples fall within −0.3% to +2.0% of their peers, except two. Both are their group's maximum, so the medians hold.
+`tainted` in [`repeat-samples.csv`](../data/paged-discovery/repeat-samples.csv) flags any 2 s interval above 100 swap pages/s or PSI avg10 1.0. 21 of the 23 flagged samples fall within −0.3% to +2.0% of their peers; the other two are their group's maximum, so the medians hold.
 
 | Sample | Setting | Condition | Flagged | Unflagged |
 | --- | --- | --- | ---: | ---: |
@@ -145,7 +138,7 @@ An IDE and `kwin_wayland` grow in the first hour: MemAvailable drops to 12.8 GiB
 
 ## Mainnet probe
 
-Turing node 1 against keyless `ethereum-rpc.publicnode.com`: blocks 26,484,827–26,494,826 return 14 announcements in 10 requests, 55–92 ms each, 1.1 kB per announcement. Older ranges hit the [archive-token error](chain-volume.md#endpoint-behavior). [`mainnet-fetch.json`](../data/paged-discovery/mainnet-probe/mainnet-fetch.json)
+Turing node 1, keyless `ethereum-rpc.publicnode.com`: blocks 26,484,827–26,494,826 return 14 announcements in 10 requests, 55–92 ms each, 1.1 kB per announcement; older ranges hit the [archive-token error](chain-volume.md#endpoint-behavior) ([data](../data/paged-discovery/mainnet-probe/mainnet-fetch.json)).
 
 ## Prior work
 
@@ -158,28 +151,26 @@ Neither handles reorgs or cross-checks providers. The 1-byte view tag skips the 
 
 ## Reproduce
 
-`FIXTURE_DIRS` lists fixture directories, `NODE` is the Turing node, and `BAZZITE_RUN` and `TURING_RUN_*` are run directories.
-
 ```sh
 bun run src/paged-discovery/prepare-fixtures.ts --output work/fixtures --fixtures 100000-zero,10000-sparse,100000-sparse,1000000-sparse
-bun run paged-discovery --fixtures work/fixtures/100000-sparse --pages 1,16,64,256 --profiles none,public --scenarios cold,catchup --control-fixture work/fixtures/100000-zero --output results/paged-discovery-my-run   # one sweep
+bun run paged-discovery --fixtures work/fixtures/100000-sparse --pages 1,16,64,256 --profiles none,public --scenarios cold,catchup --control-fixture work/fixtures/100000-zero --output results/paged-discovery-my-run
 scripts/paged-discovery.sh repeat-bazzite
 REUSE_FIXTURES="$FIXTURE_DIRS" HOST_LABEL="turing-node-$NODE" FIRST_REPETITION="$NODE" REPETITIONS=1 WALLET_CPUS=4,5,6 CHAIN_CPUS=7 CONTROL_CPUS=4-7 scripts/paged-discovery.sh repeat-turing   # per Turing node
-scripts/paged-discovery.sh repeat-smoke   # 5 min check of the repeat path
+scripts/paged-discovery.sh repeat-smoke   # 5 min
 bun run src/paged-discovery/repeat-report.ts --host "bazzite=$BAZZITE_RUN" --host "turing=$TURING_RUN_1" --host "turing=$TURING_RUN_2" --host "turing=$TURING_RUN_3" --csv summary.csv --samples-csv samples.csv --md table.md
-scripts/paged-discovery.sh bazzite   # single run, Appendix A
-REUSE_FIXTURES="$FIXTURE_DIRS" WALLET_CPUS=4,5,6 CHAIN_CPUS=7 CONTROL_CPUS=4-7 scripts/paged-discovery.sh turing   # single run, Appendix A
+scripts/paged-discovery.sh bazzite   # Appendix A
+REUSE_FIXTURES="$FIXTURE_DIRS" WALLET_CPUS=4,5,6 CHAIN_CPUS=7 CONTROL_CPUS=4-7 scripts/paged-discovery.sh turing
 bun run src/paged-discovery/report.ts --host "bazzite=$BAZZITE_RUN" --host "turing-node-1=$TURING_RUN_1" --csv single-run.csv --md table.md
-bun run paged-discovery:mainnet --rpc https://ethereum-rpc.publicnode.com --output results/mainnet-probe   # read-only, kept out of results
+bun run paged-discovery:mainnet --rpc https://ethereum-rpc.publicnode.com --output results/mainnet-probe
 ```
 
-[Per-run evidence](../data/paged-discovery/) · [Repeat statistics](../data/paged-discovery/repeat.csv) · [Samples and host state](../data/paged-discovery/repeat-samples.csv) · [Single-run CSV](../data/paged-discovery/single-run.csv)
+[Data](../data/paged-discovery/)
 
 ---
 
 # Appendix A: single run (2026-11-25, one repetition per setting)
 
-Same hosts, Turing node 1 only, fixed setting order. The repeats confirm all five findings.
+Turing node 1 only, fixed setting order. The repeats confirm all five findings.
 
 ## A. Controls
 
@@ -228,8 +219,8 @@ Drift stays inside the scan-cost runs' 7–8%.
 | Turing node 1 (100k history) | 15.1-16.8 | 15.6-17.0 | 26.8 | 18.1-18.7 |
 <!-- /generated:paged-single-catchup -->
 
-| Single-run condition | Effect on totals |
+| Condition | Effect on totals |
 | --- | --- |
-| Bazzite swap grows from 2.2 to 11.5 GiB | 1M `none` at 1 and 16 blocks: 3–5% above the repeat ranges. 1M `public` at 1 block: 3.5% below the repeat median. |
-| Turing node 1 throttles at 80–86 °C (~2.0 of 2.26 GHz) | 64–256-block totals in the slow half of the repeats |
+| Bazzite swap 2.2 → 11.5 GiB | 1M `none` at 1 and 16 blocks 3–5% above the repeat ranges; 1M `public` at 1 block 3.5% below the median |
+| Turing node 1 throttles at 80–86 °C (~2.0 of 2.26 GHz) | 64–256-block totals in the repeats' slow half |
 | 1M chain server | ~400 MiB RSS |

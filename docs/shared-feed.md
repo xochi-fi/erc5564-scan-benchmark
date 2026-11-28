@@ -18,15 +18,13 @@ Clients fetch every finalized [feed](feed-format.md) page, scan locally, resume 
 Rows are [eprint 2024/510](https://eprint.iacr.org/2024/510) Table 1 (N = 2^19, γ = γ̄ = 50, one GCP n4-standard-8, AVX512-IFMA52; revisions 2021/1256 2022-04-14, 2024/204 2024-11-21, 2024/510 2025-02-07). No DoS-resistant variant runs in production.
 
 ![CPU per day to scan announcements against real chain rates and a phone budget](figures/scan-budget.svg)
-<sub>Solid: ScopeLift SDK; dashed: the fastest engine, single-thread ([scan cost](scan-cost.md); [devices](device-bench.md) are in-browser runs of seconds). Grey dotted: OMR literature values on one cloud AVX512 core. Ticks: each chain's average daily rate.</sub>
+<sub>Engines single-thread ([scan cost](scan-cost.md), [devices](device-bench.md)); OMR: the table's literature values.</sub>
 
 | Revisit when | Assumed budget | Breaks at |
 | --- | --- | ---: |
 | Daily Turing scan time | 3 min CPU at [scan-cost](scan-cost.md) rates, SDK or native libsecp256k1 | ~100k/day or ~1M/day |
 | Daily feed bytes | 60 MB at ~620 B (2 × best format) | ~100k/day |
 | Wallets cover Umbra-scale streams | — | ~100k per chain |
-
-The budgets are assumptions. A Turing scan passes DoS-PerfOMR's 20 ms recipient time at ~12/day with the SDK and ~120/day with native libsecp256k1 ([rates](scan-cost.md)). Spam can buy these volumes cheaply ([spam cost](spam-cost.md)).
 
 ## Privacy
 
@@ -52,16 +50,16 @@ Sources: [2021/1256](https://eprint.iacr.org/2021/1256) §1, §4.2, §8.1, §9.1
 | Turing node 3 | Warm | 315.7 [282.8–906.8] | 283.1 [247.8–373.8] | 4,413 [3,989–5,141] | 20 / 39 | 12,976 / 59,401 |
 <!-- /generated:shared-feed -->
 
-Medians [min–max] of 9 runs; the README uses concurrent GETs on Bazzite, and slow raw GitHub edges make the sequential maxima ([data](../data/shared-feed/remote/)). On loopback the gap was 498× against paced RPC ([summary](../data/shared-feed/summary.json)). Injected omissions and altered payloads hold the checkpoint ([controls](../data/shared-feed/summary.json)); shared upstreams do not ([RPC recovery](rpc-recovery.md#injected-faults)).
+Medians [min–max] of 9 runs; slow raw GitHub edges make the sequential maxima ([data](../data/shared-feed/remote/)). On loopback the gap was 498× against paced RPC ([summary](../data/shared-feed/summary.json)). Injected omissions and altered payloads hold the checkpoint ([controls](../data/shared-feed/summary.json)); shared upstreams do not ([RPC recovery](rpc-recovery.md#injected-faults)).
 
-A keep/revert search over [`tune.ts`](../src/shared-feed/tune.ts) cut one feed's cold page bytes by 65.8% ([log](../data/shared-feed/autoresearch/feed-bytes.jsonl), [params](../data/shared-feed/autoresearch/feed-bytes.params.json), [figure](figures/feed-bytes.svg)); a warm-time search found nothing beyond round-to-round spread ([log](../data/shared-feed/autoresearch/warm-time.jsonl), [check](../data/shared-feed/autoresearch/confirm.txt)).
+A keep/revert search over [`tune.ts`](../src/shared-feed/tune.ts) cut one feed's cold page bytes by 65.8% ([figure](figures/feed-bytes.svg)); a warm-time search found nothing beyond round-to-round spread ([runs](../data/shared-feed/autoresearch/)).
 
 ## Method
 
-Both paths scan the [RPC-recovery windows](rpc-recovery.md#windows) in 17 pages of four; warm catch-up starts after window 32. The remote feeds are `data/shared-feed/static/`, served by raw.githubusercontent.com and jsDelivr from commit `7b78192`; the files stay in the repo because those URLs read them from a commit. A fresh process per run. RPC without pacing drops the client's [pacing](../METHODS.md#live-rpc) from the recorded samples.
+Both paths scan the [RPC-recovery windows](rpc-recovery.md#windows) in 17 pages of four, a fresh process per run; warm catch-up starts after window 32. The remote feeds are `data/shared-feed/static/` at commit `7b78192`. RPC without pacing drops the client's [pacing](../METHODS.md#live-rpc) from the recorded samples.
 
 ```sh
-bun run shared-feed results/shared-feed-replay                       # taskset -c 4-7 on a Turing node
+taskset -c 4-7 bun run shared-feed results/shared-feed-replay
 bun run shared-feed:verify data/shared-feed/evidence.json
 bun run shared-feed:static
 ROUNDS=9 bun run shared-feed:remote results/remote https://raw.githubusercontent.com/xochi-fi/erc5564-scan-benchmark/COMMIT/data/shared-feed/static/tenderly/ https://cdn.jsdelivr.net/gh/xochi-fi/erc5564-scan-benchmark@COMMIT/data/shared-feed/static/sentio/

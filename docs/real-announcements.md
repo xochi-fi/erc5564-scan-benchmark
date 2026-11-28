@@ -2,7 +2,7 @@
 
 Do the scan engines handle every real ERC-5564 announcement?
 
-Every recorded announcement decodes; some use another scheme or lack a valid key or view tag. The SDK's `getAnnouncementsForUser` scans every batch to the end: it settles each entry separately and drops the ones that throw. This repo's `crypto` engine calls `checkStealthAddress` directly and stops at the first entry that throws, so a wallet built that way needs a per-entry guard.
+The SDK's `getAnnouncementsForUser` scans every batch to the end: it settles each entry separately and drops the ones that throw. This repo's `crypto` engine calls `checkStealthAddress` directly and stops at the first entry that throws, so a wallet built that way needs a per-entry guard.
 
 <!-- generated:real-scan -->
 | Chain | Announcements | Decoded | Scheme ≠ 1 | Scheme 1, bad key | Scheme 1, no view tag | Scheme 1, 65-byte key | `crypto` engine throws | SDK batch |
@@ -17,7 +17,7 @@ Every recorded announcement decodes; some use another scheme or lack a valid key
 | All | 2,049 | 2,049 | 489 | 63 | 26 | 209 | 578 | completes |
 <!-- /generated:real-scan -->
 
-Raw logs from Tenderly (rpc.gnosischain.com for Gnosis), 2026-11-28, matching every identity in [chain volume](chain-volume.md). Scheme 1 accepts compressed (33-byte) and uncompressed (65-byte) keys. A test recipient matches none.
+Raw logs from Tenderly (rpc.gnosischain.com for Gnosis), 2026-11-28, match every [chain-volume](chain-volume.md) identity. Scheme 1 accepts compressed (33-byte) and uncompressed (65-byte) keys. A test recipient matches none.
 
 Real input costs the same as synthetic: `crypto` engine, 20 interleaved repetitions.
 

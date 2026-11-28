@@ -34,5 +34,3 @@ bun run bench --sizes 10000,100000,1000000                                  # 1M
 scripts/scan-engines.sh bazzite                                             # or turing; REUSE_FIXTURES=dir,dir
 bun run profile --fixture results/baseline-100k-1m/fixtures/100000-zero --output results/profile-100k --engine crypto --batch-size 0
 ```
-
-[`results.csv`](../data/scan-cost/results.csv) · [`engines/`](../data/scan-cost/engines/) · [`profiling-bazzite/`](../data/scan-cost/profiling-bazzite/) · [`profiling-turing/`](../data/scan-cost/profiling-turing/) · [`baseline-100k-1m/`](../data/scan-cost/baseline-100k-1m/)

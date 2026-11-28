@@ -16,7 +16,7 @@ What does a wallet fetch instead of `eth_getLogs`?
 | Sepolia | 1,040 / 1,040 | 12,226,639 / 12,226,700 | 7 of 7 | 415.8 / 204.8 | 263 / 713 | 12,226,639 |
 <!-- /generated:feed -->
 
-Built 2026-11-28. Feeds A and B use disjoint providers except Base, where both use Pocket (keyless Base full history has three providers; thirdweb answers HTTP 429). B shares no code with A, but one operator runs both.
+Built 2026-11-28. A and B share no code and no providers except Pocket on Base (keyless Base full history has three providers; thirdweb answers HTTP 429), but one operator runs both.
 
 | Item | Rule |
 | --- | --- |
@@ -27,9 +27,9 @@ Built 2026-11-28. Feeds A and B use disjoint providers except Base, where both u
 | Finality | Up to the lower `finalized` block of the producer's two sources, which must agree on its hash |
 | Publishing | Only pages both sources return identically, after one refetch; otherwise the previous manifest stays |
 | Agreement | Same `from`, `to`, `sha256`: agreed. Same `from`, lower `to` on one feed: agreed up to it if rows match. Otherwise stop, hold the checkpoint and retry later or cross-check RPC ([RPC recovery](rpc-recovery.md)) |
-| Left out | Signed page commitments ([decision](shared-feed.md#decision)), Umbra |
+| Left out | Signed page commitments, Umbra |
 
-The encoding is the [byte-optimized](../data/shared-feed/autoresearch/feed-bytes.params.json) format search result, with zero runs counted in whole bytes and 1,000,000-block pages for sparse history. The [workflow](../.github/workflows/feed.yml) rebuilds both feeds every 6 h onto the `feed` branch, seeded from [`data/feed/`](../data/feed/); it needs no repository setting.
+The encoding is the [byte-optimized](../data/shared-feed/autoresearch/feed-bytes.params.json) format search result, with zero runs in whole bytes. The [workflow](../.github/workflows/feed.yml) rebuilds both feeds every 6 h onto the `feed` branch, seeded from [`data/feed/`](../data/feed/).
 
 ## Reproduce
 

@@ -2,7 +2,7 @@
   "kind": "device-bench",
   "pageVersion": "10",
   "startedAt": "2026-11-28T17:37:54.627Z",
-  "device": "Linux PC (x86-64)",
+  "device": "i7-13700K (Bazzite)",
   "deviceClass": "laptop/desktop",
   "os": "Linux",
   "browser": "Firefox 161.0",

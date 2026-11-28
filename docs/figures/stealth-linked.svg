@@ -64,7 +64,7 @@
 <text x="186" y="172" class="small ink" text-anchor="end">Umbra ETH</text>
 <text x="196" y="172" class="small muted" text-anchor="start">run pending</text>
 <text x="20" y="204" class="label ink" text-anchor="start" font-weight="600">Base</text>
-<text x="740" y="204" class="small muted" text-anchor="end"></text>
+<text x="740" y="204" class="small muted" text-anchor="end">Umbra combined 42% [38%–46%]</text>
 <text x="186" y="228" class="small ink" text-anchor="end">ERC-5564 spends</text>
 <rect x="196" y="216" width="215.2" height="14" class="s2" rx="2"><title>Base, ERC-5564: 25 of 33 linked</title></rect>
 <rect x="411.2" y="216" width="68.8" height="14" class="band" rx="2"></rect>
@@ -75,8 +75,14 @@
 <rect x="339.4" y="240" width="140.6" height="14" class="band" rx="2"></rect>
 <line x1="339.4" y1="240" x2="339.4" y2="254" class="gap" stroke-width="2"/>
 <text x="490" y="252" class="small ink" text-anchor="start">918 of 1,818</text>
-<text x="186" y="276" class="small ink" text-anchor="end">Umbra ETH</text>
-<text x="196" y="276" class="small muted" text-anchor="start">run pending</text>
+<text x="186" y="276" class="small ink" text-anchor="end">Umbra ETH (sampled)</text>
+<rect x="196" y="264" width="111.2" height="14" class="s2" rx="2"><title>Base, Umbra ETH, sampled 343 of 6,122 addresses: 132 of 337 linked</title></rect>
+<rect x="307.2" y="264" width="172.8" height="14" class="band" rx="2"></rect>
+<line x1="307.2" y1="264" x2="307.2" y2="278" class="gap" stroke-width="2"/>
+<text x="490" y="276" class="small ink" text-anchor="start">132 of 337</text>
+<line x1="292.9" y1="271" x2="322.3" y2="271" class="axis" stroke-width="2"/>
+<line x1="292.9" y1="267" x2="292.9" y2="275" class="axis" stroke-width="2"/>
+<line x1="322.3" y1="267" x2="322.3" y2="275" class="axis" stroke-width="2"/>
 <text x="20" y="308" class="label ink" text-anchor="start" font-weight="600">Arbitrum One</text>
 <text x="740" y="308" class="small muted" text-anchor="end">Umbra combined 37% [32%–42%], 2023: 65.7%</text>
 <text x="186" y="332" class="small ink" text-anchor="end">ERC-5564 spends</text>

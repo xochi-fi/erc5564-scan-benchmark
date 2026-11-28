@@ -1,0 +1,20 @@
+{
+ "chain": "base",
+ "source": [
+  "base.api.pocket.network"
+ ],
+ "ethPayments": 6122,
+ "stealthAddresses": 6122,
+ "examined": 343,
+ "examinedShare": 0.05602744201241425,
+ "sample": "seeded random, umbra-eth-v1",
+ "requests": 6009,
+ "spent": 337,
+ "unresolved": 0,
+ "linked": 132,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

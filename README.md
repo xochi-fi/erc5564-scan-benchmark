@@ -8,7 +8,13 @@
 
 For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance)), RPC operators ([omissions](docs/rpc-recovery.md)) and OMR researchers ([decision](docs/shared-feed.md#decision)).
 
-Run it on your device and add the result, one tap each: [xochi-fi.github.io/erc5564-scan-benchmark](https://xochi-fi.github.io/erc5564-scan-benchmark/).
+Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmark/), then submit.
+
+<!-- generated:device-leaderboard -->
+| Device | Browser | SDK (ms per announcement) | WASM (ms per announcement) |
+| --- | --- | ---: | ---: |
+| iPhone 17 Pro | DuckDuckGo 27.2 | 0.54 | 0.087 |
+<!-- /generated:device-leaderboard -->
 
 ## Findings
 

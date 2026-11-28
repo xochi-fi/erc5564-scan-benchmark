@@ -11,7 +11,7 @@ import {
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
 import { parseUserAgent } from '../device-bench/detect.ts';
-import { runsOf } from '../device-bench/recorded.ts';
+import { entries, runsOf } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -475,6 +475,15 @@ function benchTable() {
     `${fixed(r.count, 0)}${r.scanMs < 2000 ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, fixed(r.msPerAnnouncement, r.msPerAnnouncement < 0.1 ? 3 : 2), r.source ?? '-']));
 }
 
+/** README view: submitted devices only, fastest first, at most 10. */
+function benchLeaderboard() {
+  const all = entries(benchResults());
+  const ms = (x?: number) => x === undefined ? '-' : fixed(x, x < 0.1 ? 3 : 2);
+  const rows = all.slice(0, 10).map(e => [e.device, `${e.browser}${e.jit === 'on' ? '' : ' (JIT off)'}`, ms(e.ms.sdk), ms(e.ms.wasm)]);
+  const more = all.length > 10 ? `\n\nTop 10 of ${all.length}; [all results](docs/device-bench.md).` : '';
+  return table(['Device', 'Browser', 'SDK (ms per announcement)', 'WASM (ms per announcement)'], ['l', 'l', 'r', 'r'], rows) + more;
+}
+
 const TABLES: Record<string, [file: string, render: () => string]> = {
   'scan-engines': ['docs/scan-cost.md', scanEnginesTable],
   'paged-cold': ['docs/paged-discovery.md', pagedColdTable],
@@ -493,6 +502,7 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'freshness': ['docs/freshness.md', freshnessTable],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
   'device-bench': ['docs/device-bench.md', benchTable],
+  'device-leaderboard': ['README.md', benchLeaderboard],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   feed: ['docs/feed-format.md', feedBuildTable],

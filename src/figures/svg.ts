@@ -1,6 +1,6 @@
 // Minimal SVG building blocks for docs/figures/. Colors are roles defined once in THEME,
 // with light values for GitHub's light theme and dark values under prefers-color-scheme.
-// Series colors are slots 1-6 of the dataviz reference palette (4-6 only for extra machines, always direct-labelled), validated against
+// Series colors are slots 1-3 of the dataviz reference palette, validated against
 // #ffffff (light) and #0d1117 (dark). Key series carry a direct label or a legend entry
 // with a second cue (hollow marks, dashes), so aqua's 2.8:1 light-mode contrast is relieved
 // by text or shape, not color alone. Text is 13px or larger; sources and caveats live in the
@@ -19,9 +19,6 @@ const THEME = `
   .s1 { fill: #2a78d6; stroke: #2a78d6; }
   .s2 { fill: #eb6834; stroke: #eb6834; }
   .s3 { fill: #1baf7a; stroke: #1baf7a; }
-  .s4 { fill: #eda100; stroke: #eda100; }
-  .s5 { fill: #e87ba4; stroke: #e87ba4; }
-  .s6 { fill: #008300; stroke: #008300; }
   .band { fill: #818b98; fill-opacity: 0.16; }
   .hollow { fill: #ffffff; }
   @media (prefers-color-scheme: dark) {
@@ -34,9 +31,6 @@ const THEME = `
     .s1 { fill: #3987e5; stroke: #3987e5; }
     .s2 { fill: #d95926; stroke: #d95926; }
     .s3 { fill: #199e70; stroke: #199e70; }
-    .s4 { fill: #c98500; stroke: #c98500; }
-    .s5 { fill: #d55181; stroke: #d55181; }
-    .s6 { fill: #0ca30c; stroke: #0ca30c; }
     .band { fill: #9198a1; fill-opacity: 0.18; }
     .hollow { fill: #0d1117; }
   }

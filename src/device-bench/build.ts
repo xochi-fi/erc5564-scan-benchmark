@@ -114,7 +114,7 @@ export function html(recorded: Entry[] = []): string {
 <div id="statusbar" role="status" aria-live="polite"><span id="dot"></span><span id="state">Loading</span></div>
 <p id="message" class="muted">If this text stays, JavaScript did not start: read out the details line at the bottom.</p>
 <label for="device" id="device-label">Device</label><input id="device" autocomplete="off" list="machines"><datalist id="machines"></datalist>
-<p id="known" class="muted"></p><label id="unknown-box" class="check" hidden><input type="checkbox" id="unknown"> I don't know</label>
+<p id="suggested" hidden><span id="suggestion"></span> <label class="check"><input type="checkbox" id="confirm"> That's right</label></p><p id="known" class="muted"></p><label id="unknown-box" class="check" hidden><input type="checkbox" id="unknown"> I don't know</label>
 <p id="summary" class="muted"></p><p id="novelty"></p><p id="candidates" class="muted"></p><p id="jit-warning" class="bad"></p>
 <div class="row"><button id="run">Run full benchmark</button><button id="cancel" hidden>Cancel</button></div>
 <p id="estimate" class="muted"></p>
@@ -139,7 +139,7 @@ export function html(recorded: Entry[] = []): string {
 <div><label for="count">Announcements</label><select id="count"><option value="1000">1,000</option><option value="10000">10,000</option><option value="100000">100,000</option></select></div></div>
 <button id="run-one">Run once</button>
 </details>
-<details><summary class="muted">What this page reads</summary><p class="muted" id="signals"></p></details>
+<details><summary class="muted">What this page reads</summary><p class="muted">To suggest a CPU or model: the user agent and its client hints (architecture, bitness, model, platform version), the WebGL renderer (GPU or Apple chip), thread count, device memory, screen size and pixel ratio. Nothing is stored or sent except the result you submit, which records these hints so a maintainer can correct a wrong label.</p><p class="muted" id="signals"></p></details>
 <p class="muted" id="details" style="word-break: break-all">JavaScript has not run.</p>
 <script type="application/json" id="recorded">${JSON.stringify(recorded).replace(/</g, '\\u003c')}</script>
 <script>var PAGE_VERSION = ${JSON.stringify(PAGE_VERSION)};

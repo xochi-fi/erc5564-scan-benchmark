@@ -92,3 +92,38 @@ export function detectApp(ua: string, brave: boolean): string | null {
   if (/iPhone|iPad/.test(ua) && /AppleWebKit/.test(ua) && !/Safari\//.test(ua)) return 'In-app browser (iOS WebView)';
   return null;
 }
+
+/** What the page reads, without prompts or permissions, to suggest a CPU or model. Recorded with the result. */
+export interface Hints { renderer: string | null; threads: number | null; memoryGiB: number | null; arch: string | null; bitness: string | null; model: string | null; platformVersion: string | null; screen: string }
+
+// Intel integrated-GPU codenames (Mesa and ANGLE report them in parentheses) and the CPU generation they ship with.
+const INTEL_GEN: [RegExp, string][] = [
+  [/RPL-S|UHD Graphics 7[67]0/, '13th/14th-gen Core desktop'], [/RPL-[PU]/, '13th-gen Core mobile'], [/ADL-S/, '12th-gen Core desktop'],
+  [/ADL-[PN]/, '12th-gen Core mobile'], [/TGL|Iris\(R\) Xe/, '11th–13th-gen Core mobile'], [/MTL|LNL|ARL/, 'Core Ultra'],
+  [/CML|CFL|KBL|UHD Graphics 6[23]0/, '8th–10th-gen Core'],
+];
+
+/**
+ * A likely CPU or model from the hints, always a guess for the user to confirm: `label` is shown, `name` fills the
+ * device field. Null when the hints carry no CPU or chip clue (a discrete GPU, Firefox or Safari coarsening).
+ */
+export function suggestModel(os: string, h: Hints): { label: string; name: string } | null {
+  if (h.model && h.model.length > 1) return { label: `${h.model} (reported by the browser)`, name: h.model };
+  const r = h.renderer ?? '';
+  const chip = /Apple (M\d+(?: (?:Pro|Max|Ultra))?)\b/.exec(r)?.[1];
+  if (chip) return { label: `Apple ${chip} (guess)`, name: `Apple ${chip}` };
+  if (os === 'macOS' && /Apple/.test(r)) return { label: 'Mac with Apple silicon (guess; this browser hides the chip)', name: 'Mac with Apple silicon' };
+  const threads = h.threads ? `${h.threads} threads` : '';
+  if (/Intel/i.test(r)) {
+    const gpu = /((?:UHD|HD|Iris|Arc)[^,()]*?Graphics(?: \d+)?|Arc [A-Z]\d+)/i.exec(r)?.[1]?.replace(/\(R\)|\(TM\)/g, '').trim() ?? 'Intel graphics';
+    const gen = INTEL_GEN.find(([re]) => re.test(r))?.[1];
+    const tier = !gen || !/desktop/.test(gen) || !h.threads ? '' : h.threads >= 24 ? ' i7/i9' : h.threads >= 16 ? ' i5/i7' : ' i3/i5';
+    const label = [`Intel`, threads, gpu].filter(Boolean).join(', ');
+    return { label: `${label} (guess: ${gen ? `${gen}${tier}` : 'Core'})`, name: gen ? `Intel ${gen}${tier}, ${threads || 'threads unknown'}` : `Intel, ${threads}` };
+  }
+  if (/AMD|Radeon/i.test(r) && /Radeon(?: \d+M| Graphics| Vega)/i.test(r)) {
+    const gpu = /(Radeon[^,()]*)/i.exec(r)![1]!.trim();
+    return { label: `AMD, ${[threads, gpu].filter(Boolean).join(', ')} (guess: Ryzen with integrated graphics)`, name: `AMD Ryzen, ${threads || 'threads unknown'}` };
+  }
+  return null;
+}

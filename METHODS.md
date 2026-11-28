@@ -250,7 +250,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Item | Rule |
 | --- | --- |
 | Full run | Each engine timed on 250 announcements, then sized to about 5 s (fixture repeated past 10,000), 3 min cap; every run checked against the fixture schedule |
-| Device name | A browser cannot see the CPU: from page v11 a detected desktop name or iPhone screen guess needs the CPU or model, or `deviceUnknown: true` |
+| Device name | A browser cannot see the CPU: from page v11 a detected desktop name or iPhone screen guess needs the CPU or model, or `deviceUnknown: true`. The page suggests one from the WebGL renderer, thread count and client hints, which the user confirms; the hints are recorded |
 | Machine | Runs group by machine name; a run named after a [host](#hosts-and-software) joins that host. Each unknown device is its own machine |
 | Validation | Schema, pinned fixture digests, each run's oracle, 0.01–2,000 ms per announcement; the floor is a third of native libsecp256k1 on one i7-13700K thread |
 

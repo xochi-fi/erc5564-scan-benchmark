@@ -18,6 +18,8 @@ const device = {
   detected: z.object({
     os: text(40), osVersion: text(40).nullable(), browser: text(40), browserVersion: text(40).nullable(), device: text(80), app: text(60).nullable(),
     deviceClass: z.enum(DEVICE_CLASSES).optional(), arch: text(20).nullable().optional(),
+    hints: z.object({ renderer: text(200).nullable(), threads: z.number().int().positive().max(1024).nullable(), memoryGiB: z.number().positive().max(1024).nullable(), arch: text(20).nullable(),
+      bitness: text(4).nullable(), model: text(80).nullable(), platformVersion: text(40).nullable(), screen: text(40) }).strict().optional(), suggestion: text(200).nullable().optional(),
     deviceCandidates: z.array(text(120)).max(10), jitGuess: z.enum(['on', 'off-lockdown', 'unknown']), jitReason: text(120),
     uaChModel: text(80).nullable(), uaChPlatform: text(40).nullable(), uaChPlatformVersion: text(40).nullable(),
   }).strict(),

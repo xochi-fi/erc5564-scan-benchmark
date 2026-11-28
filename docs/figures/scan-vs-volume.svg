@@ -10,9 +10,6 @@
   .s1 { fill: #2a78d6; stroke: #2a78d6; }
   .s2 { fill: #eb6834; stroke: #eb6834; }
   .s3 { fill: #1baf7a; stroke: #1baf7a; }
-  .s4 { fill: #eda100; stroke: #eda100; }
-  .s5 { fill: #e87ba4; stroke: #e87ba4; }
-  .s6 { fill: #008300; stroke: #008300; }
   .band { fill: #818b98; fill-opacity: 0.16; }
   .hollow { fill: #ffffff; }
   @media (prefers-color-scheme: dark) {
@@ -25,9 +22,6 @@
     .s1 { fill: #3987e5; stroke: #3987e5; }
     .s2 { fill: #d95926; stroke: #d95926; }
     .s3 { fill: #199e70; stroke: #199e70; }
-    .s4 { fill: #c98500; stroke: #c98500; }
-    .s5 { fill: #d55181; stroke: #d55181; }
-    .s6 { fill: #0ca30c; stroke: #0ca30c; }
     .band { fill: #9198a1; fill-opacity: 0.18; }
     .hollow { fill: #0d1117; }
   }
@@ -41,137 +35,119 @@
 <text x="20" y="54" class="small muted" text-anchor="start">seconds, log scale</text>
 <line x1="96" y1="66" x2="96" y2="456" class="grid"/>
 <text x="96" y="476" class="small muted" text-anchor="middle">1</text>
-<line x1="217.3" y1="66" x2="217.3" y2="456" class="grid"/>
-<text x="217.3" y="476" class="small muted" text-anchor="middle">100</text>
-<line x1="338.7" y1="66" x2="338.7" y2="456" class="grid"/>
-<text x="338.7" y="476" class="small muted" text-anchor="middle">10k</text>
-<line x1="460" y1="66" x2="460" y2="456" class="grid"/>
-<text x="460" y="476" class="small muted" text-anchor="middle">1M</text>
-<line x1="96" y1="420.5" x2="460" y2="420.5" class="grid"/>
+<line x1="222" y1="66" x2="222" y2="456" class="grid"/>
+<text x="222" y="476" class="small muted" text-anchor="middle">100</text>
+<line x1="348" y1="66" x2="348" y2="456" class="grid"/>
+<text x="348" y="476" class="small muted" text-anchor="middle">10k</text>
+<line x1="474" y1="66" x2="474" y2="456" class="grid"/>
+<text x="474" y="476" class="small muted" text-anchor="middle">1M</text>
+<line x1="96" y1="420.5" x2="474" y2="420.5" class="grid"/>
 <text x="88" y="425.5" class="small muted" text-anchor="end">0.000001</text>
-<line x1="96" y1="349.6" x2="460" y2="349.6" class="grid"/>
+<line x1="96" y1="349.6" x2="474" y2="349.6" class="grid"/>
 <text x="88" y="354.6" class="small muted" text-anchor="end">0.0001</text>
-<line x1="96" y1="278.7" x2="460" y2="278.7" class="grid"/>
+<line x1="96" y1="278.7" x2="474" y2="278.7" class="grid"/>
 <text x="88" y="283.7" class="small muted" text-anchor="end">0.01</text>
-<line x1="96" y1="207.8" x2="460" y2="207.8" class="grid"/>
+<line x1="96" y1="207.8" x2="474" y2="207.8" class="grid"/>
 <text x="88" y="212.8" class="small muted" text-anchor="end">1</text>
-<line x1="96" y1="136.9" x2="460" y2="136.9" class="grid"/>
+<line x1="96" y1="136.9" x2="474" y2="136.9" class="grid"/>
 <text x="88" y="141.9" class="small muted" text-anchor="end">100</text>
-<line x1="96" y1="66" x2="460" y2="66" class="grid"/>
+<line x1="96" y1="66" x2="474" y2="66" class="grid"/>
 <text x="88" y="71" class="small muted" text-anchor="end">10k</text>
-<line x1="96" y1="456" x2="460" y2="456" class="axis"/>
+<line x1="96" y1="456" x2="474" y2="456" class="axis"/>
 <line x1="96" y1="66" x2="96" y2="456" class="axis"/>
-<text x="460" y="496" class="small muted" text-anchor="end">announcements, log scale</text>
-<clipPath id="scan-plot"><rect x="96" y="66" width="364" height="390"/></clipPath>
+<text x="474" y="496" class="small muted" text-anchor="end">announcements, log scale</text>
+<clipPath id="scan-plot"><rect x="96" y="66" width="378" height="390"/></clipPath>
 <g clip-path="url(#scan-plot)">
-<line x1="96" y1="324.8" x2="460" y2="112.1" class="s1" stroke-width="2"/>
-<line x1="96" y1="387.7" x2="460" y2="175" class="s1" stroke-width="2" stroke-dasharray="6 4"/>
-<line x1="96" y1="305.5" x2="460" y2="92.8" class="s2" stroke-width="2"/>
-<line x1="96" y1="360.1" x2="460" y2="147.3" class="s2" stroke-width="2" stroke-dasharray="6 4"/>
-<line x1="96" y1="311.4" x2="460" y2="98.6" class="s1" stroke-width="2" stroke-dasharray="1 4" stroke-linecap="round"/>
-<line x1="96" y1="323.6" x2="460" y2="110.9" class="s3" stroke-width="2" stroke-dasharray="1 4" stroke-linecap="round"/>
-<line x1="96" y1="347.6" x2="460" y2="134.8" class="s1" stroke-width="2" stroke-dasharray="9 3 2 3"/>
-<line x1="96" y1="351.8" x2="460" y2="139.1" class="s3" stroke-width="2" stroke-dasharray="9 3 2 3"/>
-<line x1="400" y1="456" x2="400" y2="127.9" class="axis" stroke-width="1.5" stroke-dasharray="3 3"/>
+<polygon points="96,324 474,111 474,98 96,311" class="band"><title>2 submitted devices, SDK: 0.54 ms to 1.20 ms</title></polygon>
+<polygon points="96,352 474,140 474,134 96,347" class="band"><title>2 submitted devices, WASM: 87 µs to 0.11 ms</title></polygon>
+<line x1="96" y1="324.8" x2="474" y2="112.1" class="s1" stroke-width="2"/>
+<line x1="96" y1="387.7" x2="474" y2="175" class="s1" stroke-width="2" stroke-dasharray="6 4"/>
+<line x1="96" y1="305.5" x2="474" y2="92.8" class="s2" stroke-width="2"/>
+<line x1="96" y1="360.1" x2="474" y2="147.3" class="s2" stroke-width="2" stroke-dasharray="6 4"/>
+<line x1="411.7" y1="456" x2="411.7" y2="127.9" class="axis" stroke-width="1.5" stroke-dasharray="3 3"/>
 </g>
-<circle cx="399.3" cy="148" r="4.5" class="s1"><title>i7-13700K, SDK, 100k control before: 48.531 s</title></circle>
-<circle cx="399.3" cy="147" r="4.5" class="s1"><title>i7-13700K, SDK, 100k control after: 51.951 s</title></circle>
-<circle cx="460" cy="111.6" r="4.5" class="s1"><title>i7-13700K, SDK, 1M run: 519.084 s</title></circle>
-<circle cx="399.3" cy="210.3" r="4" class="s1 hollow" stroke-width="2"><title>i7-13700K, native ×4, 100k: 0.853 s</title></circle>
-<circle cx="460" cy="175.1" r="4" class="s1 hollow" stroke-width="2"><title>i7-13700K, native ×4, 1,000k: 8.364 s</title></circle>
-<circle cx="399.3" cy="128.9" r="4.5" class="s2"><title>Cortex-A76, SDK, 100k control before: 168.457 s</title></circle>
-<circle cx="399.3" cy="127.7" r="4.5" class="s2"><title>Cortex-A76, SDK, 100k control after: 181.946 s</title></circle>
-<circle cx="460" cy="92.4" r="4.5" class="s2"><title>Cortex-A76, SDK, 1M run: 1,804.305 s</title></circle>
-<circle cx="399.3" cy="183.4" r="4" class="s2 hollow" stroke-width="2"><title>Cortex-A76, native ×4, 100k: 4.894 s</title></circle>
-<circle cx="460" cy="147.2" r="4" class="s2 hollow" stroke-width="2"><title>Cortex-A76, native ×4, 1,000k: 51.206 s</title></circle>
-<rect x="310.5" y="179.7" width="8" height="8" class="s1" stroke-width="2"><title>i7-13700K Firefox, SDK, 4,000 in browser: 4.800 s</title></rect>
-<rect x="334.7" y="177.8" width="8" height="8" class="s3" stroke-width="2"><title>iPhone 17 Pro DuckDuckGo, SDK, 10,000 in browser: 5.430 s</title></rect>
-<rect x="367.7" y="182.4" width="8" height="8" class="s1 hollow" stroke-width="2"><title>i7-13700K Firefox, WASM, 35,000 in browser: 4.007 s</title></rect>
-<rect x="334.7" y="206" width="8" height="8" class="s3 hollow" stroke-width="2"><title>iPhone 17 Pro DuckDuckGo, WASM, 10,000 in browser: 0.869 s</title></rect>
-<circle cx="400" cy="147.1" r="3" class="ink"><title>i7-13700K, SDK, Umbra on Polygon PoS (102,552): 51.5 s</title></circle>
-<circle cx="400" cy="210" r="3" class="ink"><title>i7-13700K, native ×4, Umbra on Polygon PoS (102,552): 0.9 s</title></circle>
-<circle cx="400" cy="127.9" r="3" class="ink"><title>Cortex-A76, SDK, Umbra on Polygon PoS (102,552): 179.7 s</title></circle>
-<circle cx="400" cy="182.4" r="3" class="ink"><title>Cortex-A76, native ×4, Umbra on Polygon PoS (102,552): 5.2 s</title></circle>
-<circle cx="400" cy="133.7" r="3" class="ink"><title>i7-13700K Firefox, SDK, Umbra on Polygon PoS (102,552): 123.1 s</title></circle>
-<circle cx="400" cy="145.9" r="3" class="ink"><title>iPhone 17 Pro DuckDuckGo, SDK, Umbra on Polygon PoS (102,552): 55.7 s</title></circle>
-<circle cx="400" cy="169.9" r="3" class="ink"><title>i7-13700K Firefox, WASM, Umbra on Polygon PoS (102,552): 11.7 s</title></circle>
-<circle cx="400" cy="174.1" r="3" class="ink"><title>iPhone 17 Pro DuckDuckGo, WASM, Umbra on Polygon PoS (102,552): 8.9 s</title></circle>
-<line x1="462" y1="92.8" x2="470" y2="92.8" class="axis" stroke-width="1"/>
-<line x1="472" y1="92.8" x2="492" y2="92.8" class="s2" stroke-width="2"/>
-<text x="498" y="97.8" class="label ink" text-anchor="start">Cortex-A76 SDK 1.75 ms</text>
-<line x1="462" y1="98.6" x2="470" y2="111.8" class="axis" stroke-width="1"/>
-<line x1="472" y1="111.8" x2="492" y2="111.8" class="s1" stroke-width="2" stroke-dasharray="1 4" stroke-linecap="round"/>
-<text x="498" y="116.8" class="label ink" text-anchor="start">i7-13700K Firefox SDK 1.20 ms</text>
-<line x1="462" y1="110.9" x2="470" y2="130.8" class="axis" stroke-width="1"/>
-<line x1="472" y1="130.8" x2="492" y2="130.8" class="s3" stroke-width="2" stroke-dasharray="1 4" stroke-linecap="round"/>
-<text x="498" y="135.8" class="label ink" text-anchor="start">iPhone 17 Pro DuckDuckGo SDK 0.54 ms</text>
-<text x="498" y="151.8" class="small muted" text-anchor="start">on the i7-13700K line</text>
-<line x1="462" y1="112.1" x2="470" y2="165.8" class="axis" stroke-width="1"/>
-<line x1="472" y1="165.8" x2="492" y2="165.8" class="s1" stroke-width="2"/>
-<text x="498" y="170.8" class="label ink" text-anchor="start">i7-13700K SDK 0.50 ms</text>
-<line x1="462" y1="134.8" x2="470" y2="184.8" class="axis" stroke-width="1"/>
-<line x1="472" y1="184.8" x2="492" y2="184.8" class="s1" stroke-width="2" stroke-dasharray="9 3 2 3"/>
-<text x="498" y="189.8" class="label ink" text-anchor="start">i7-13700K Firefox WASM 0.11 ms</text>
-<line x1="462" y1="139.1" x2="470" y2="203.8" class="axis" stroke-width="1"/>
-<line x1="472" y1="203.8" x2="492" y2="203.8" class="s3" stroke-width="2" stroke-dasharray="9 3 2 3"/>
-<text x="498" y="208.8" class="label ink" text-anchor="start">iPhone 17 Pro DuckDuckGo WASM 87 µs</text>
-<text x="498" y="224.8" class="small muted" text-anchor="start">0.87 s run</text>
-<line x1="462" y1="147.3" x2="470" y2="238.8" class="axis" stroke-width="1"/>
-<line x1="472" y1="238.8" x2="492" y2="238.8" class="s2" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="498" y="243.8" class="label ink" text-anchor="start">Cortex-A76 native ×4 51 µs</text>
-<line x1="462" y1="175" x2="470" y2="257.8" class="axis" stroke-width="1"/>
-<line x1="472" y1="257.8" x2="492" y2="257.8" class="s1" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="498" y="262.8" class="label ink" text-anchor="start">i7-13700K native ×4 8.4 µs</text>
-<text x="472" y="297.8" class="small muted" text-anchor="start">Umbra on Polygon PoS (102,552), at the grey line:</text>
-<text x="472" y="315.8" class="small ink" text-anchor="start">i7-13700K: 52 s SDK, 0.87 s native ×4</text>
-<text x="472" y="333.8" class="small ink" text-anchor="start">Cortex-A76: 3.0 min SDK, 5 s native ×4</text>
-<text x="472" y="351.8" class="small ink" text-anchor="start">i7-13700K Firefox: 2.1 min SDK, 12 s WASM</text>
-<text x="472" y="369.8" class="small ink" text-anchor="start">iPhone 17 Pro DuckDuckGo: 56 s SDK, 9 s WASM</text>
+<circle cx="411" cy="148" r="4.5" class="s1"><title>i7-13700K, SDK, 100k control before: 48.531 s</title></circle>
+<circle cx="411" cy="147" r="4.5" class="s1"><title>i7-13700K, SDK, 100k control after: 51.951 s</title></circle>
+<circle cx="474" cy="111.6" r="4.5" class="s1"><title>i7-13700K, SDK, 1M run: 519.084 s</title></circle>
+<circle cx="411" cy="210.3" r="4" class="s1 hollow" stroke-width="2"><title>i7-13700K, native ×4, 100k: 0.853 s</title></circle>
+<circle cx="474" cy="175.1" r="4" class="s1 hollow" stroke-width="2"><title>i7-13700K, native ×4, 1,000k: 8.364 s</title></circle>
+<circle cx="411" cy="128.9" r="4.5" class="s2"><title>Cortex-A76, SDK, 100k control before: 168.457 s</title></circle>
+<circle cx="411" cy="127.7" r="4.5" class="s2"><title>Cortex-A76, SDK, 100k control after: 181.946 s</title></circle>
+<circle cx="474" cy="92.4" r="4.5" class="s2"><title>Cortex-A76, SDK, 1M run: 1,804.305 s</title></circle>
+<circle cx="411" cy="183.4" r="4" class="s2 hollow" stroke-width="2"><title>Cortex-A76, native ×4, 100k: 4.894 s</title></circle>
+<circle cx="474" cy="147.2" r="4" class="s2 hollow" stroke-width="2"><title>Cortex-A76, native ×4, 1,000k: 51.206 s</title></circle>
+<circle cx="411.7" cy="147.1" r="3" class="ink"><title>i7-13700K, SDK, Umbra on Polygon PoS (102,552): 51.5 s</title></circle>
+<circle cx="411.7" cy="210" r="3" class="ink"><title>i7-13700K, native ×4, Umbra on Polygon PoS (102,552): 0.9 s</title></circle>
+<circle cx="411.7" cy="127.9" r="3" class="ink"><title>Cortex-A76, SDK, Umbra on Polygon PoS (102,552): 179.7 s</title></circle>
+<circle cx="411.7" cy="182.4" r="3" class="ink"><title>Cortex-A76, native ×4, Umbra on Polygon PoS (102,552): 5.2 s</title></circle>
+<line x1="476" y1="92.8" x2="484" y2="92.8" class="axis" stroke-width="1"/>
+<line x1="486" y1="92.8" x2="506" y2="92.8" class="s2" stroke-width="2"/>
+<text x="512" y="97.8" class="label ink" text-anchor="start">Cortex-A76 SDK 1.75 ms</text>
+<line x1="476" y1="104.8" x2="484" y2="111.8" class="axis" stroke-width="1"/>
+<line x1="486" y1="111.8" x2="506" y2="111.8" class="axis" stroke-width="9" stroke-opacity="0.3"/>
+<text x="512" y="116.8" class="label ink" text-anchor="start">2 devices SDK 0.54–1.20 ms</text>
+<text x="512" y="132.8" class="small muted" text-anchor="start">submitted, in a browser</text>
+<line x1="476" y1="112.1" x2="484" y2="146.8" class="axis" stroke-width="1"/>
+<line x1="486" y1="146.8" x2="506" y2="146.8" class="s1" stroke-width="2"/>
+<text x="512" y="151.8" class="label ink" text-anchor="start">i7-13700K SDK 0.50 ms</text>
+<line x1="476" y1="136.9" x2="484" y2="165.8" class="axis" stroke-width="1"/>
+<line x1="486" y1="165.8" x2="506" y2="165.8" class="axis" stroke-width="9" stroke-opacity="0.3"/>
+<text x="512" y="170.8" class="label ink" text-anchor="start">2 devices WASM 87–115 µs</text>
+<text x="512" y="186.8" class="small muted" text-anchor="start">submitted, in a browser</text>
+<line x1="476" y1="147.3" x2="484" y2="200.8" class="axis" stroke-width="1"/>
+<line x1="486" y1="200.8" x2="506" y2="200.8" class="s2" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="512" y="205.8" class="label ink" text-anchor="start">Cortex-A76 native ×4 51 µs</text>
+<line x1="476" y1="175" x2="484" y2="219.8" class="axis" stroke-width="1"/>
+<line x1="486" y1="219.8" x2="506" y2="219.8" class="s1" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="512" y="224.8" class="label ink" text-anchor="start">i7-13700K native ×4 8.4 µs</text>
+<text x="486" y="259.8" class="small muted" text-anchor="start">Umbra on Polygon PoS (102,552), grey line:</text>
+<text x="486" y="277.8" class="small ink" text-anchor="start">i7-13700K: 52 s SDK, 0.87 s native ×4</text>
+<text x="486" y="295.8" class="small ink" text-anchor="start">Cortex-A76: 3.0 min SDK, 5 s native ×4</text>
 <text x="20" y="528" class="label ink" text-anchor="start">Real chains, total announcements to date</text>
 <text x="20" y="554" class="small muted" text-anchor="start">ERC-5564 Announcer</text>
-<rect x="114.3" y="585" width="164.8" height="14" class="band" rx="3"></rect>
-<line x1="114.3" y1="583" x2="63.2" y2="575" class="axis" stroke-width="1"/>
+<rect x="115" y="585" width="171.1" height="14" class="band" rx="3"></rect>
+<line x1="115" y1="583" x2="63.2" y2="575" class="axis" stroke-width="1"/>
 <text x="63.2" y="570" class="small ink" text-anchor="middle">OP Mainnet 2</text>
-<line x1="153.9" y1="583" x2="165.2" y2="575" class="axis" stroke-width="1"/>
+<line x1="156.1" y1="583" x2="165.2" y2="575" class="axis" stroke-width="1"/>
 <text x="165.2" y="570" class="small ink" text-anchor="middle">Polygon PoS 9</text>
-<line x1="246.5" y1="583" x2="267.2" y2="575" class="axis" stroke-width="1"/>
+<line x1="252.2" y1="583" x2="267.2" y2="575" class="axis" stroke-width="1"/>
 <text x="267.2" y="570" class="small ink" text-anchor="middle">Ethereum 302</text>
-<line x1="279" y1="583" x2="369.2" y2="575" class="axis" stroke-width="1"/>
+<line x1="286.1" y1="583" x2="369.2" y2="575" class="axis" stroke-width="1"/>
 <text x="369.2" y="570" class="small ink" text-anchor="middle">Sepolia 1,040</text>
-<line x1="124.9" y1="601" x2="94.1" y2="610" class="axis" stroke-width="1"/>
-<text x="94.1" y="624" class="small ink" text-anchor="middle">Gnosis 3</text>
-<line x1="173.6" y1="601" x2="188.9" y2="610" class="axis" stroke-width="1"/>
-<text x="188.9" y="624" class="small ink" text-anchor="middle">Arbitrum One 19</text>
-<line x1="268" y1="601" x2="283.7" y2="610" class="axis" stroke-width="1"/>
-<text x="283.7" y="624" class="small ink" text-anchor="middle">Base 685</text>
-<rect x="112.8" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, OP Mainnet: 2</title></rect>
-<rect x="123.4" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Gnosis: 3</title></rect>
-<rect x="152.4" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Polygon PoS: 9</title></rect>
-<rect x="172.1" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Arbitrum One: 19</title></rect>
-<rect x="245" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Ethereum: 302</title></rect>
-<rect x="266.5" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Base: 685</title></rect>
-<rect x="277.5" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Sepolia: 1,040</title></rect>
+<line x1="126.1" y1="601" x2="97.6" y2="610" class="axis" stroke-width="1"/>
+<text x="97.6" y="624" class="small ink" text-anchor="middle">Gnosis 3</text>
+<line x1="176.6" y1="601" x2="192.4" y2="610" class="axis" stroke-width="1"/>
+<text x="192.4" y="624" class="small ink" text-anchor="middle">Arbitrum One 19</text>
+<line x1="274.6" y1="601" x2="287.2" y2="610" class="axis" stroke-width="1"/>
+<text x="287.2" y="624" class="small ink" text-anchor="middle">Base 685</text>
+<rect x="113.5" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, OP Mainnet: 2</title></rect>
+<rect x="124.6" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Gnosis: 3</title></rect>
+<rect x="154.6" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Polygon PoS: 9</title></rect>
+<rect x="175.1" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Arbitrum One: 19</title></rect>
+<rect x="250.7" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Ethereum: 302</title></rect>
+<rect x="273.1" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Base: 685</title></rect>
+<rect x="284.6" y="584" width="3" height="16" class="muted"><title>ERC-5564 Announcer, Sepolia: 1,040</title></rect>
 <text x="20" y="652" class="small muted" text-anchor="start">Umbra contract</text>
-<rect x="235.9" y="683" width="164.1" height="14" class="band" rx="3"></rect>
-<line x1="235.9" y1="681" x2="174.6" y2="673" class="axis" stroke-width="1"/>
-<text x="174.6" y="668" class="small ink" text-anchor="middle">Gnosis 202</text>
-<line x1="337.8" y1="681" x2="269.4" y2="673" class="axis" stroke-width="1"/>
-<text x="269.4" y="668" class="small ink" text-anchor="middle">Sepolia 9,690</text>
-<line x1="390.8" y1="681" x2="389.4" y2="673" class="axis" stroke-width="1"/>
-<text x="389.4" y="668" class="small ink" text-anchor="middle">OP Mainnet 72,277</text>
-<line x1="400" y1="681" x2="531" y2="673" class="axis" stroke-width="1"/>
-<text x="531" y="668" class="small ink" text-anchor="middle">Polygon PoS 102,552</text>
-<line x1="332.6" y1="699" x2="251.1" y2="708" class="axis" stroke-width="1"/>
-<text x="251.1" y="722" class="small ink" text-anchor="middle">Base 7,955</text>
-<line x1="363.4" y1="699" x2="353.1" y2="708" class="axis" stroke-width="1"/>
-<text x="353.1" y="722" class="small ink" text-anchor="middle">Ethereum 25,558</text>
-<line x1="399.4" y1="699" x2="491.1" y2="708" class="axis" stroke-width="1"/>
-<text x="491.1" y="722" class="small ink" text-anchor="middle">Arbitrum One 100,196</text>
-<rect x="234.4" y="682" width="3" height="16" class="muted"><title>Umbra contract, Gnosis: 202</title></rect>
-<rect x="331.1" y="682" width="3" height="16" class="muted"><title>Umbra contract, Base: 7,955</title></rect>
-<rect x="336.3" y="682" width="3" height="16" class="muted"><title>Umbra contract, Sepolia: 9,690</title></rect>
-<rect x="361.9" y="682" width="3" height="16" class="muted"><title>Umbra contract, Ethereum: 25,558</title></rect>
-<rect x="389.3" y="682" width="3" height="16" class="muted"><title>Umbra contract, OP Mainnet: 72,277</title></rect>
-<rect x="397.9" y="682" width="3" height="16" class="muted"><title>Umbra contract, Arbitrum One: 100,196</title></rect>
-<rect x="398.5" y="682" width="3" height="16" class="ink"><title>Umbra contract, Polygon PoS: 102,552</title></rect>
+<rect x="241.2" y="683" width="170.5" height="14" class="band" rx="3"></rect>
+<line x1="241.2" y1="681" x2="184" y2="673" class="axis" stroke-width="1"/>
+<text x="184" y="668" class="small ink" text-anchor="middle">Gnosis 202</text>
+<line x1="347.1" y1="681" x2="278.8" y2="673" class="axis" stroke-width="1"/>
+<text x="278.8" y="668" class="small ink" text-anchor="middle">Sepolia 9,690</text>
+<line x1="402.1" y1="681" x2="398.8" y2="673" class="axis" stroke-width="1"/>
+<text x="398.8" y="668" class="small ink" text-anchor="middle">OP Mainnet 72,277</text>
+<line x1="411.7" y1="681" x2="540.4" y2="673" class="axis" stroke-width="1"/>
+<text x="540.4" y="668" class="small ink" text-anchor="middle">Polygon PoS 102,552</text>
+<line x1="341.7" y1="699" x2="261.5" y2="708" class="axis" stroke-width="1"/>
+<text x="261.5" y="722" class="small ink" text-anchor="middle">Base 7,955</text>
+<line x1="373.7" y1="699" x2="363.5" y2="708" class="axis" stroke-width="1"/>
+<text x="363.5" y="722" class="small ink" text-anchor="middle">Ethereum 25,558</text>
+<line x1="411.1" y1="699" x2="501.5" y2="708" class="axis" stroke-width="1"/>
+<text x="501.5" y="722" class="small ink" text-anchor="middle">Arbitrum One 100,196</text>
+<rect x="239.7" y="682" width="3" height="16" class="muted"><title>Umbra contract, Gnosis: 202</title></rect>
+<rect x="340.2" y="682" width="3" height="16" class="muted"><title>Umbra contract, Base: 7,955</title></rect>
+<rect x="345.6" y="682" width="3" height="16" class="muted"><title>Umbra contract, Sepolia: 9,690</title></rect>
+<rect x="372.2" y="682" width="3" height="16" class="muted"><title>Umbra contract, Ethereum: 25,558</title></rect>
+<rect x="400.6" y="682" width="3" height="16" class="muted"><title>Umbra contract, OP Mainnet: 72,277</title></rect>
+<rect x="409.6" y="682" width="3" height="16" class="muted"><title>Umbra contract, Arbitrum One: 100,196</title></rect>
+<rect x="410.2" y="682" width="3" height="16" class="ink"><title>Umbra contract, Polygon PoS: 102,552</title></rect>
 </svg>

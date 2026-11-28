@@ -8,7 +8,7 @@ import {
   pagedRepeat, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
 import { deviceRates, readJson, SHORT_RUN_MS, type DeviceRate } from './data.ts';
-import { HOSTS, hostOf } from '../device-bench/recorded.ts';
+import { HOSTS } from '../device-bench/recorded.ts';
 import { FAULTS } from './tables.ts';
 import { circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
@@ -71,21 +71,13 @@ function tickRow(out: string[], scale: (v: number) => number, W: number, top: nu
 
 // ---- 1. scan time against real announcement volume ----------------------------
 
-// Browser runs per engine, grouped by machine: a machine's fastest browser draws its line, its other browsers are marks.
-// Runs on a benchmark host are always drawn; of the other machines, up to two per engine, then the fastest and slowest.
+// Submitted devices per engine as one band, fastest to slowest machine (each machine at its fastest browser).
 const DEVICE_ENGINES = [['sdk', 'SDK'], ['wasm', 'WASM']] as const;
-const browserName = (d: DeviceRate) => `${d.browser.replace(/\s*\d.*$/, '')}${d.jit === 'on' ? '' : ' no-JIT'}`;
-export function deviceSpread(engine: string, rates = deviceRates()) {
-  const groups = new Map<string, DeviceRate[]>();
-  for (const d of rates.filter(d => d.engine === engine).sort((a, b) => a.ms - b.ms)) groups.set(d.machine, [...(groups.get(d.machine) ?? []), d]);
-  const machines = [...groups.values()];
-  const onHost = machines.filter(g => hostOf(g[0]!.device));
-  const all = machines.filter(g => !hostOf(g[0]!.device));
-  const shown = all.length <= 2 ? all : [all[0]!, all.at(-1)!];
-  const clip = (s: string) => s.length > 18 ? `${s.slice(0, 17)}…` : s;
-  const name = (d: DeviceRate) => `${clip(hostOf(d.device)?.short ?? d.device)} ${browserName(d)}`;
-  const rank = (g: DeviceRate[]) => all.length > 2 && !hostOf(g[0]!.device) ? `${g === all[0] ? 'fastest' : 'slowest'} of ${all.length}` : '';
-  return { all, shown: [...onHost, ...shown], name, rank };
+export function deviceBand(engine: string, rates = deviceRates()): { lo: number; hi: number; n: number } | null {
+  const best = new Map<string, number>();
+  for (const d of rates.filter(d => d.engine === engine)) best.set(d.machine, Math.min(best.get(d.machine) ?? Infinity, d.ms / 1000));
+  const all = [...best.values()];
+  return all.length ? { lo: Math.min(...all), hi: Math.max(...all), n: all.length } : null;
 }
 const perEach = (s: number) => s < 1e-4 ? `${fmt(s * 1e6, s < 1e-5 ? 1 : 0)} µs` : `${fmt(s * 1e3, 2)} ms`;
 // Lines and bands drawn since `from`, clipped to the plot frame; marks and text move above them, unclipped.
@@ -99,21 +91,17 @@ function clipSeries(out: string[], from: number, id: string, L: number, T: numbe
 // One encoding for both scan figures: colour per machine, solid for the ScopeLift SDK as shipped, dashed for the
 // fastest engine measured on that machine. Marks are measured runs; lines extend them per announcement.
 const FASTEST_DASH = ' stroke-dasharray="6 4"';
-// In-browser lines: dotted for the SDK, dash-dot for WASM, with square marks.
-const BROWSER_DASH: Record<string, string> = { SDK: ' stroke-dasharray="1 4" stroke-linecap="round"', WASM: ' stroke-dasharray="9 3 2 3"' };
-const MACHINE_SLOTS = ['s3', 's4', 's5', 's6'];
 const HALO = ' stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
-interface RateLine { machine: string; engine: string; rate: number; cls: string; fastest: boolean; browser?: boolean; note: string[]; marks: [n: number, seconds: number, tip: string][] }
-const styleOf = (l: RateLine) => ` stroke-width="2"${l.browser ? BROWSER_DASH[l.engine] : l.fastest ? FASTEST_DASH : ''}`;
+interface RateLine { machine: string; engine: string; rate: number; cls: string; fastest: boolean; note: string[]; marks: [n: number, seconds: number, tip: string][] }
+const styleOf = (l: RateLine) => ` stroke-width="2"${l.fastest ? FASTEST_DASH : ''}`;
+type Band = { engine: string; lo: number; hi: number; n: number };
 /** Wall time per announcement (scan-vs-volume) or single-thread CPU time (scan-budget: threads cut wall time, not CPU). */
-function machineLines(cpu: boolean): { lines: RateLine[]; bands: [cls: string, fastest: boolean, lo: number, hi: number][] } {
+function machineLines(cpu: boolean): { lines: RateLine[]; bands: Band[] } {
   const engines = scanEngines();
   const lines: RateLine[] = [];
-  const hostCls: Record<string, string> = {};
   scanCost().forEach((h, i) => {
     const host = engineHeadlines()[i]!;
     const machine = HOSTS.find(x => x.label === host.host)!.short, cls = i === 0 ? 's1' : 's2';
-    hostCls[machine] = cls;
     lines.push({ machine, engine: 'SDK', rate: (h.before + h.after) / 2 / 1e5, cls, fastest: false, note: [],
       marks: [[1e5, h.before, '100k control before'], [1e5, h.after, '100k control after'], [1e6, h.million, '1M run']] });
     const { engine, threads } = cpu ? { engine: 'native', threads: 1 } : host.best;
@@ -122,31 +110,23 @@ function machineLines(cpu: boolean): { lines: RateLine[]; bands: [cls: string, f
       rate: cpu ? perAnnouncement(engines, host.host, engine, threads, true)! : host.best.seconds,
       marks: [[1e5, point(1e5), `${kilo(1e5)}`], [1e6, point(1e6), `${kilo(1e6)}`]] });
   });
-  const hosts = [...lines];
-  const bands: [string, boolean, number, number][] = [];
-  // Colour follows the machine across engines: a benchmark host keeps its colour, other machines take the next slots.
-  const others = [...new Set(deviceSpread('sdk').shown.concat(deviceSpread('wasm').shown).map(g => g[0]!).filter(d => !hostOf(d.device)).map(d => d.machine))];
-  for (const [engine, engineName] of DEVICE_ENGINES) {
-    const { all, shown, name, rank } = deviceSpread(engine);
-    const fastest = engine !== 'sdk';
-    if (all.length > 2) bands.push(['band', fastest, all[0]![0]!.ms / 1000, all.at(-1)![0]!.ms / 1000]);
-    for (const g of shown) {
-      const d = g[0]!, rate = d.ms / 1000, host = hostOf(d.device);
-      const on = host ? undefined : hosts.find(h => h.fastest === fastest && Math.abs(Math.log(rate / h.rate)) < Math.log(1.25));
-      lines.push({ machine: name(d), engine: engineName, rate, cls: host ? hostCls[host.short] ?? 's3' : MACHINE_SLOTS[others.indexOf(d.machine) % MACHINE_SLOTS.length]!, fastest, browser: true,
-        marks: g.map(r => [r.count, r.scanMs / 1000, `${r === d ? '' : `${browserName(r)}, `}${fmt(r.count)} in browser`] as [number, number, string]),
-        note: [...(rank(g) ? [rank(g)] : []), ...(g.length > 1 ? [`fastest of ${g.length} browsers`] : []), ...(d.scanMs < SHORT_RUN_MS ? [`${fmt(d.scanMs / 1000, 2)} s run`] : []), ...(on ? [`on the ${on.machine} line`] : [])] });
-    }
-  }
+  const bands = DEVICE_ENGINES.flatMap(([engine, name]) => { const b = deviceBand(engine); return b ? [{ engine: name, ...b }] : []; });
   return { lines, bands };
 }
 /** Bands and lines across [lo, hi] announcements; returns the right-end labels. Call between plotStart and clipSeries. */
-function drawRates(out: string[], lines: RateLine[], bands: [string, boolean, number, number][], x: (v: number) => number, y: (v: number) => number, lo: number, hi: number) {
-  for (const [, , a, b] of bands) {
-    out.push(`<polygon points="${[[lo, a], [hi, a], [hi, b], [lo, b]].map(([n, r]) => `${Math.round(x(n!))},${Math.round(y(n! * r!))}`).join(' ')}" class="band"/>`);
+function drawRates(out: string[], lines: RateLine[], bands: Band[], x: (v: number) => number, y: (v: number) => number, lo: number, hi: number) {
+  // A single device still shows as a thin band.
+  const edge = (b: Band) => [b.lo / 1.04, b.hi * 1.04];
+  for (const b of bands) {
+    const [a, c] = edge(b);
+    out.push(`<polygon points="${[[lo, a], [hi, a], [hi, c], [lo, c]].map(([n, r]) => `${Math.round(x(n!))},${Math.round(y(n! * r!))}`).join(' ')}" class="band"><title>${b.n} submitted ${b.n === 1 ? 'device' : 'devices'}, ${b.engine}: ${perEach(b.lo)} to ${perEach(b.hi)}</title></polygon>`);
   }
   for (const l of lines) out.push(line(x(lo), y(lo * l.rate), x(hi), y(hi * l.rate), l.cls, styleOf(l)));
-  return lines.map(l => [y(hi * l.rate), `${l.machine} ${l.engine} ${perEach(l.rate)}`, 'label ink', l.cls, styleOf(l), l.note.join(', ') || undefined] as EndLabel);
+  const range = (b: Band) => b.n === 1 ? perEach(b.lo) : b.hi < 1e-3 ? `${fmt(b.lo * 1e6)}–${fmt(b.hi * 1e6)} µs` : `${fmt(b.lo * 1e3, 2)}–${fmt(b.hi * 1e3, 2)} ms`;
+  return [
+    ...lines.map(l => [y(hi * l.rate), `${l.machine} ${l.engine} ${perEach(l.rate)}`, 'label ink', l.cls, styleOf(l), l.note.join(', ') || undefined] as EndLabel),
+    ...bands.map(b => [y(hi * Math.sqrt(b.lo * b.hi)), `${b.n} ${b.n === 1 ? 'device' : 'devices'} ${b.engine} ${range(b)}`, 'label ink', 'axis', ' stroke-width="9" stroke-opacity="0.3"', 'submitted, in a browser'] as EndLabel),
+  ];
 }
 type EndLabel = [y: number, label: string, cls: string, key: string, style: string, note?: string | undefined];
 const endLabelWidth = (ends: EndLabel[]) => 38 + Math.max(...ends.flatMap(([, label, , , , note]) => [label.length * 7.6, (note ?? '').length * 7]));
@@ -175,7 +155,8 @@ function scanVsVolume(): string {
   const largest = chains.find(c => CHAIN_LABELS[c.chain] === LARGEST)!.umbra!;
   const duration = (s: number) => (s < 1 ? `${fmt(s, 2)} s` : s < 120 ? `${fmt(s)} s` : `${fmt(s / 60, 1)} min`);
   const rows = [...new Set(lines.map(l => l.machine))].map(m => `${m}: ${lines.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${l.engine}`).join(', ')}`);
-  const R = W - 20 - Math.max(endLabelWidth(ends0), 12 + Math.max(...rows.map(r => r.length * 7)));
+  const readoutHead = `Umbra on ${LARGEST} (${fmt(largest)}), grey line:`;
+  const R = W - 20 - Math.max(endLabelWidth(ends0), 12 + Math.max(...[readoutHead, ...rows].map(r => r.length * 7)));
   const x = logScale(1, 1e6, L, R);
   const y = logScale(1e-7, 1e4, B, T);
   const out: string[] = [
@@ -196,8 +177,7 @@ function scanVsVolume(): string {
   const ends = drawRates(out, lines, bands, x.scale, y.scale, 1, 1e6);
   for (const l of lines) for (const [n, s, what] of l.marks) {
     const tip = `${l.machine}, ${l.engine}, ${what}: ${fmt(s, 3)} s`;
-    if (l.browser) out.push(rect(x.scale(n) - 4, y.scale(s) - 4, 8, 8, l.fastest ? `${l.cls} hollow` : l.cls, tip, ' stroke-width="2"'));
-    else out.push(l.fastest ? circle(x.scale(n), y.scale(s), 4, `${l.cls} hollow`, tip, ' stroke-width="2"') : circle(x.scale(n), y.scale(s), 4.5, l.cls, tip));
+    out.push(l.fastest ? circle(x.scale(n), y.scale(s), 4, `${l.cls} hollow`, tip, ' stroke-width="2"') : circle(x.scale(n), y.scale(s), 4.5, l.cls, tip));
   }
 
   const lx = x.scale(largest);
@@ -205,7 +185,7 @@ function scanVsVolume(): string {
   for (const l of lines) out.push(circle(lx, y.scale(largest * l.rate), 3, 'ink', `${l.machine}, ${l.engine}, Umbra on ${LARGEST} (${fmt(largest)}): ${fmt(largest * l.rate, 1)} s`));
   clipSeries(out, plotStart, 'scan-plot', L, T, R, B);
   const below = endLabels(out, ends, R, T) + 40;
-  [`Umbra on ${LARGEST} (${fmt(largest)}), at the grey line:`, ...rows].forEach((row, i) =>
+  [readoutHead, ...rows].forEach((row, i) =>
     out.push(text(R + 12, below + i * 18, row, i === 0 ? 'small muted' : 'small ink')));
 
   // Ticks: each real chain's full announcement history, read against the x-axis as a full-history scan.
@@ -614,7 +594,7 @@ function scanBudget(): string {
   out.push(line(x.scale(1e-3), y.scale(OMR_CLIENT_S), x.scale(1e7), y.scale(OMR_CLIENT_S), 'axis', OMR_STYLE));
   const ends = [...drawRates(out, lines, bands, x.scale, y.scale, 1e-3, 1e7), ...omrEnds(y.scale)];
   // Where the A76 lines pass DoS-PerfOMR's recipient time.
-  const [a76, a76Fast] = lines.filter(l => l.machine === 'Cortex-A76' && !l.browser);
+  const [a76, a76Fast] = lines.filter(l => l.machine === 'Cortex-A76');
   for (const [l, dx, dy, anchor] of [[a76!, -8, -10, 'end'], [a76Fast!, 10, 20, 'start']] as const) {
     const cross = OMR_CLIENT_S / l.rate;
     out.push(l.fastest

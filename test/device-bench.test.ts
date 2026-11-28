@@ -25,7 +25,7 @@ describe('device bench', () => {
   });
 });
 
-import { deviceLabel, fromHints, iphoneCandidates, jitGuess, parseUserAgent } from '../src/device-bench/detect.ts';
+import { deviceLabel, fromHints, iphoneCandidates, jitGuess, parseUserAgent, suggestModel } from '../src/device-bench/detect.ts';
 describe('device bench detection', () => {
   test('parses common user agents', () => {
     const ios = parseUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1');
@@ -33,6 +33,16 @@ describe('device bench detection', () => {
     const android = parseUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36');
     expect(android).toMatchObject({ os: 'Android', osVersion: '14', browser: 'Chrome', device: 'Pixel 8', deviceClass: 'phone' });
     expect(parseUserAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15')).toMatchObject({ os: 'Linux', browser: 'Safari', arch: 'x86-64', deviceClass: 'laptop/desktop' });
+  });
+  test('suggests a likely CPU or model from browser hints, as a guess', () => {
+    const h = (renderer: string | null, extra = {}) => ({ renderer, threads: 24, memoryGiB: 8, arch: 'x86-64', bitness: '64', model: null, platformVersion: null, screen: '2560x1440@1', ...extra });
+    expect(suggestModel('macOS', h('ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)'))).toEqual({ label: 'Apple M2 Pro (guess)', name: 'Apple M2 Pro' });
+    expect(suggestModel('macOS', h('Apple GPU'))?.name).toBe('Mac with Apple silicon');
+    expect(suggestModel('Linux', h('Mesa Intel(R) Graphics (RPL-S)'))).toEqual({ label: 'Intel, 24 threads, Intel graphics (guess: 13th/14th-gen Core desktop i7/i9)', name: 'Intel 13th/14th-gen Core desktop i7/i9, 24 threads' });
+    expect(suggestModel('Windows', h('ANGLE (Intel, Intel(R) UHD Graphics 770 Direct3D11 vs_5_0 ps_5_0, D3D11)'))?.label).toBe('Intel, 24 threads, UHD Graphics 770 (guess: 13th/14th-gen Core desktop i7/i9)');
+    expect(suggestModel('Linux', h('AMD Radeon Graphics (radeonsi, rembrandt, LLVM 17.0.6, DRM 3.54, 6.8.0)', { threads: 16 }))?.name).toBe('AMD Ryzen, 16 threads');
+    expect(suggestModel('Android', h(null, { model: 'Pixel 8' }))?.name).toBe('Pixel 8');
+    for (const r of ['NVIDIA GeForce RTX 4090/PCIe/SSE2', 'AMD Radeon RX 6800 XT', 'llvmpipe (LLVM 17.0.6, 256 bits)', null]) expect(suggestModel('Linux', h(r))).toBeNull();
   });
   test('labels desktops and tablets, with the CPU only where it is real', () => {
     const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';

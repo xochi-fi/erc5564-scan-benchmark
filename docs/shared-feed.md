@@ -20,7 +20,7 @@ Clients fetch every finalized [feed](feed-format.md) page, scan locally, and ret
 <!-- /generated:omr-schemes -->
 
 ![CPU per day to scan announcements against real chain rates and a phone budget](figures/scan-budget.svg)
-<sub>Engines single-thread ([scan cost](scan-cost.md), [devices](device-bench.md)), colour per machine, dotted and dash-dot in a browser; OMR: the table's literature values.</sub>
+<sub>Engines single-thread ([scan cost](scan-cost.md), [devices](device-bench.md)); OMR: the table's literature values.</sub>
 
 ## Privacy
 

@@ -3,11 +3,15 @@
 
 export interface Entry { device: string; os: string; browser: string; jit: string; ms: Record<string, number>; unknown?: boolean }
 
-/** The benchmark hosts in METHODS.md "Hosts and software", by the name a browser run on them is recorded under. */
+/**
+ * The machines in METHODS.md "Hosts and software", by the name a browser run on them is recorded under. `reference`
+ * machines are drawn in the scan figures: pinned Bun hosts, and a phone whose rates come from its device-bench runs.
+ */
 export const HOSTS = [
-  { label: 'bazzite', name: 'i7-13700K (Bazzite)', short: 'i7-13700K' },
-  { label: 'turing', name: 'Cortex-A76 (Turing RK1)', short: 'Cortex-A76' },
-  { label: 'Apple M1', name: 'Apple M1 (MacBook)', short: 'Apple M1' },
+  { label: 'bazzite', name: 'i7-13700K (Bazzite)', short: 'i7-13700K', reference: true, browser: false },
+  { label: 'turing', name: 'Cortex-A76 (Turing RK1)', short: 'Cortex-A76', reference: true, browser: false },
+  { label: 'iphone-17-pro', name: 'iPhone 17 Pro', short: 'iPhone 17 Pro', reference: true, browser: true },
+  { label: 'Apple M1', name: 'Apple M1 (MacBook)', short: 'Apple M1', reference: false, browser: false },
 ];
 /** The one name a host goes by, from its data label: 'turing-node-3' is 'Cortex-A76 (Turing RK1) node 3' ('Cortex-A76 node 3' short). */
 export const hostByLabel = (label: string) => HOSTS.find(h => label === h.label || label.startsWith(`${h.label}-`));

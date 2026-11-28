@@ -40,6 +40,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `bazzite` | i7-13700K (Bazzite): desktop, Intel i7-13700K, 32 GB RAM, Bazzite 45 | Wallet on P-core threads 0,2,4,6; paged-discovery chain server on 8,10 | Scan-cost controls and profiles, all later experiments |
 | `turing-node-1..3` | Cortex-A76 (Turing RK1): Turing Pi RK1 modules (Rockchip RK3588, Cortex-A76 cores 4–7), 8 GB (node 1) / 16 GB (nodes 2–3); kernels 5.10.160-rockchip (node 1), 6.1.0-1012-rockchip (node 2), 6.1.0-1025-rockchip (node 3) | `taskset -c 4-7`; paged-discovery wallet on 4–6, server on 7 | Scan cost (node 1), paged discovery, shared feed |
+| `iPhone 17 Pro` (device bench) | iPhone 17 Pro: iOS 18.7, DuckDuckGo 27.2, in-browser runs of seconds | none | Device bench; the phone in the scan figures |
 | Apple M1 | Apple M1 (MacBook): 8 GiB RAM | none | Scan-cost initial sweep and retained-set control |
 | Software | Bun 1.4.4, unmodified [`@scopelift/stealth-address-sdk`](https://github.com/ScopeLift/stealth-address-sdk) 1.0.0-beta.5 ([`88bcc27c`](https://github.com/ScopeLift/stealth-address-sdk/tree/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2)); browser runs in Chromium 150.0.7871.250, Orca Electron 43.8.10 | | |
 

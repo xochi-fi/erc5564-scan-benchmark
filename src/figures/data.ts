@@ -406,6 +406,14 @@ export function benchResults(): Record<string, any>[] {
   try { files = readdirSync(path('data/device-bench')).filter(f => f.endsWith('.json')).sort(); } catch { return []; }
   return files.map(f => readJson(`data/device-bench/${f}`));
 }
+/** A device's longest run per engine in its submissions: the rates a browser-run reference machine is drawn with. */
+export function deviceRuns(device: string): Record<string, { ms: number; count: number; scanMs: number; browser: string }> {
+  const out: Record<string, { ms: number; count: number; scanMs: number; browser: string }> = {};
+  for (const r of benchResults().flatMap(runsOf).filter(r => norm(r.device) === norm(device))) {
+    if ((out[r.engine]?.count ?? 0) < r.count) out[r.engine] = { ms: r.msPerAnnouncement, count: r.count, scanMs: r.scanMs, browser: r.browser };
+  }
+  return out;
+}
 /** JavaScriptCore runs of the page's scan code outside a browser (bun run device-bench:cli). */
 export const benchProxies = (): Record<string, any>[] =>
   readdirSync(path('data/device-bench/proxy')).filter(f => f.endsWith('.json')).sort().map(f => readJson(`data/device-bench/proxy/${f}`));

@@ -7,8 +7,8 @@ import {
   CHAIN_LABELS, ROOT, STRATEGIES, bestRetrieval, chainLatest, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
   pagedRepeat, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
-import { readJson } from './data.ts';
-import { hostByLabel } from '../device-bench/recorded.ts';
+import { deviceRuns, readJson, SHORT_RUN_MS } from './data.ts';
+import { HOSTS, hostByLabel } from '../device-bench/recorded.ts';
 import { FAULTS } from './tables.ts';
 import { circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
@@ -84,8 +84,9 @@ function clipSeries(out: string[], from: number, id: string, L: number, T: numbe
 // fastest engine measured on that machine. Marks are measured runs; lines extend them per announcement.
 const FASTEST_DASH = ' stroke-dasharray="6 4"';
 const HALO = ' stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
-interface RateLine { machine: string; engine: string; rate: number; cls: string; fastest: boolean; note: string[]; marks: [n: number, seconds: number, tip: string][] }
-const styleOf = (l: RateLine) => ` stroke-width="2"${l.fastest ? FASTEST_DASH : ''}`;
+interface RateLine { machine: string; engine: string; rate: number; cls: string; fastest: boolean; under?: boolean; note: string[]; marks: [n: number, seconds: number, tip: string][] }
+// A line that can coincide with a host's is drawn wider and underneath, so both stay visible.
+const styleOf = (l: RateLine) => ` stroke-width="${l.under ? 4.5 : 2}"${l.fastest ? FASTEST_DASH : ''}`;
 /** Wall time per announcement (scan-vs-volume) or single-thread CPU time (scan-budget: threads cut wall time, not CPU). */
 function machineLines(cpu: boolean): RateLine[] {
   const engines = scanEngines();
@@ -101,6 +102,19 @@ function machineLines(cpu: boolean): RateLine[] {
       rate: cpu ? perAnnouncement(engines, host.host, engine, threads, true)! : host.best.seconds,
       marks: [[1e5, point(1e5), `${kilo(1e5)}`], [1e6, point(1e6), `${kilo(1e6)}`]] });
   });
+  // Browser-run reference machines: SDK solid, WASM (their fastest engine) dashed, each mark the run actually made.
+  // A browser scan is one thread, so its wall time is also its CPU time.
+  for (const h of HOSTS.filter(x => x.reference && x.browser)) {
+    const runs = deviceRuns(h.name);
+    const near = (rate: number, fastest: boolean) => lines.find(l => l.fastest === fastest && Math.abs(Math.log(rate / l.rate)) < Math.log(1.25));
+    for (const [engine, label, fastest] of [['sdk', 'SDK', false], ['wasm', 'WASM', true]] as const) {
+      const run = runs[engine];
+      if (!run) continue;
+      const rate = run.ms / 1000, on = near(rate, fastest);
+      lines.unshift({ machine: h.short, engine: label, rate, cls: 's3', fastest, under: true, marks: [[run.count, run.scanMs / 1000, `${fmt(run.count)} in ${run.browser}`]],
+        note: [`in-browser run, ${run.browser.replace(/\s*\d.*$/, '')}`, ...(run.scanMs < SHORT_RUN_MS ? [`${fmt(run.scanMs / 1000, 2)} s`] : []), ...(on ? [`on the ${on.machine} line`] : [])] });
+    }
+  }
   return lines;
 }
 /** Bands and lines across [lo, hi] announcements; returns the right-end labels. Call between plotStart and clipSeries. */
@@ -134,7 +148,8 @@ function scanVsVolume(): string {
   const chains = chainVolume();
   const largest = chains.find(c => CHAIN_LABELS[c.chain] === LARGEST)!.umbra!;
   const duration = (s: number) => (s < 1 ? `${fmt(s, 2)} s` : s < 120 ? `${fmt(s)} s` : `${fmt(s / 60, 1)} min`);
-  const rows = [...new Set(lines.map(l => l.machine))].map(m => `${m}: ${lines.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${l.engine}`).join(', ')}`);
+  const byHost = [...lines.filter(l => !l.under), ...lines.filter(l => l.under).sort((a, b) => Number(a.fastest) - Number(b.fastest))];
+  const rows = [...new Set(byHost.map(l => l.machine))].map(m => `${m}: ${byHost.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${l.engine}`).join(', ')}`);
   const readoutHead = `Umbra on ${LARGEST} (${fmt(largest)}), grey line:`;
   const R = W - 20 - Math.max(endLabelWidth(ends0), 12 + Math.max(...[readoutHead, ...rows].map(r => r.length * 7)));
   const x = logScale(1, 1e6, L, R);

@@ -80,12 +80,18 @@ export function deviceSpread(engine: string, rates = deviceRates()) {
   return { all, shown, name };
 }
 const msEach = (ms: number) => fmt(ms, ms < 0.1 ? 3 : 2);
-const halo = ' stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
+// Lines and bands drawn since `from`, clipped to the plot frame; marks and text move above them, unclipped.
+function clipSeries(out: string[], from: number, id: string, L: number, T: number, R: number, B: number) {
+  const drawn = out.splice(from);
+  const series = (s: string) => s.startsWith('<line') || s.startsWith('<polygon');
+  out.push(`<clipPath id="${id}"><rect x="${L}" y="${T}" width="${R - L}" height="${B - T}"/></clipPath>`,
+    `<g clip-path="url(#${id})">`, ...drawn.filter(series), '</g>', ...drawn.filter(s => !series(s)));
+}
 
 function scanVsVolume(): string {
-  const W = 760, L = 96, R = 730, T = 66, B = 420;
+  const W = 760, L = 96, R = 730, T = 66, B = 491;
   const x = logScale(1, 1e6, L, R);
-  const y = logScale(1e-6, 1e4, B, T);
+  const y = logScale(1e-6, 1e6, B, T);
   const hosts = scanCost();
   const chains = chainVolume();
   const engines = scanEngines();
@@ -108,6 +114,7 @@ function scanVsVolume(): string {
   }
   out.push(line(L, B, R, B, 'axis'), line(L, T, L, B, 'axis'));
   out.push(text(R, B + 40, 'announcements, log scale', 'small muted', 'end'));
+  const plotStart = out.length;
 
   const series: [string, string][] = [['s1', 'i7-13700K'], ['s2', 'Cortex-A76']];
   hosts.forEach((h, i) => {
@@ -140,10 +147,28 @@ function scanVsVolume(): string {
     }
     keys.push([cls, ' stroke-width="1.5" stroke-dasharray="2 3"', `${label}, libsecp256k1 ${engine} × ${threads} threads: ${fmt(h.best.seconds * 1e6, 1)} µs each`]);
   });
+  // Recorded devices: one in-browser run each, marked at its count and time; filled SDK, hollow WASM, as on the host lines.
+  const mark = (engine: string, cx: number, cy: number, tip?: string) => engine === 'sdk'
+    ? circle(cx, cy, 5, 's3', tip) : circle(cx, cy, 4.5, 's3 hollow', tip, ' stroke-width="2.5"');
+  const deviceKeys: [engine: string, label: string][] = [];
+  for (const [engine, engineName] of DEVICE_ENGINES) {
+    const { all, shown, name } = deviceSpread(engine);
+    for (const d of all) {
+      out.push(mark(engine, x.scale(d.count), y.scale(d.scanMs / 1000),
+        `${d.device}, ${d.browser}, JIT ${d.jit}, ${engineName}: ${msEach(d.ms)} ms each, ${fmt(d.count)} in ${fmt(d.scanMs / 1000, 2)} s`));
+      if (shown.includes(d)) deviceKeys.push([engine, `${name(d)} in browser, ${engineName}: ${msEach(d.ms)} ms each${d.scanMs < SHORT_RUN_MS ? `, ${fmt(d.scanMs / 1000, 2)} s run` : ''}`]);
+    }
+  }
+  clipSeries(out, plotStart, 'scan-plot', L, T, R, B);
   // Key in the empty upper-left corner: the lines are parallel, so inline labels would cross them.
   [...keys].reverse().forEach(([cls, style, label], k) => {
     const ky = T + 22 + k * 22;
     out.push(line(L + 14, ky - 5, L + 44, ky - 5, cls, style));
+    out.push(text(L + 52, ky, label, 'label ink'));
+  });
+  deviceKeys.forEach(([engine, label], k) => {
+    const ky = T + 22 + (keys.length + k) * 22;
+    out.push(mark(engine, L + 29, ky - 5));
     out.push(text(L + 52, ky, label, 'label ink'));
   });
 
@@ -170,22 +195,6 @@ function scanVsVolume(): string {
   out.push(text(lx - 8, B - 46, `${fmt(largest)} announcements`, 'small muted', 'end'));
   hosts.forEach((_, i) => out.push(text(lx - 8, B - 28 + i * 18,
     `${series[i]![1]}: ${duration(times[i]!)} SDK, ${duration(largest * headlines[i]!.best.seconds)} ${headlines[i]!.best.engine}`, 'small ink', 'end')));
-  // Recorded devices: one in-browser run each, marked at its count and time; filled SDK, hollow WASM, as on the host lines.
-  const labels: [lx: number, ly: number, label: string][] = [];
-  for (const [engine, engineName] of DEVICE_ENGINES) {
-    const { all, shown, name } = deviceSpread(engine);
-    for (const d of all) {
-      const px = x.scale(d.count), py = y.scale(d.scanMs / 1000);
-      const tip = `${d.device}, ${d.browser}, JIT ${d.jit}, ${engineName}: ${msEach(d.ms)} ms each, ${fmt(d.count)} in ${fmt(d.scanMs / 1000, 2)} s`;
-      out.push(engine === 'sdk' ? circle(px, py, 5, 's3', tip) : circle(px, py, 4.5, 's3 hollow', tip, ' stroke-width="2.5"'));
-      if (shown.includes(d)) labels.push([px - 10, py + 5, `${name(d)}, ${engineName} ${msEach(d.ms)} ms each${d.scanMs < SHORT_RUN_MS ? `, ${fmt(d.scanMs / 1000, 2)} s run` : ''}`]);
-    }
-  }
-  let lastLabel = -Infinity;
-  for (const [lx, ly, label] of labels.sort((a, b) => a[1] - b[1])) {
-    lastLabel = Math.max(ly, lastLabel + 18);
-    out.push(text(lx, lastLabel, label, 'small ink gap', 'end', halo));
-  }
   return svg(W, B + 276, 'Scan time against announcement count, log-log, with each real chain\'s full history', out);
 }
 
@@ -564,7 +573,7 @@ const PERFOMR2_DETECTOR_S_PER_MESSAGE = 0.0215;
 
 function scanBudget(): string {
   let W = 800;
-  const L = 96, R = 590, T = 66, B = 320;
+  const L = 96, R = 570, T = 66, B = 320;
   const x = logScale(1e-3, 1e7, L, R);
   const y = logScale(1e-5, 1e6, B, T);
   const hosts = scanCost();
@@ -582,19 +591,24 @@ function scanBudget(): string {
   }
   out.push(line(L, B, R, B, 'axis'), line(L, T, L, B, 'axis'));
   out.push(text(R, B + 40, 'announcements per day, log scale', 'small muted', 'end'));
+  const plotStart = out.length;
   const clipLine = (perAnnouncement: number, cls: string, extra = '') => {
     const x1 = Math.min(1e7, 1e6 / perAnnouncement);
     out.push(line(x.scale(1e-3), y.scale(1e-3 * perAnnouncement), x.scale(x1), y.scale(x1 * perAnnouncement), cls, ` stroke-width="2"${extra}`));
   };
-  // Every line runs to the right edge; its label sits there, spread so labels never overlap.
-  const ends: [y: number, label: string, cls: string][] = [];
+  // Every line runs to the right edge; its label sits there with a sample of the line, spread so labels never overlap.
+  const ends: [y: number, label: string, cls: string, key: string, style: string, note?: string | undefined][] = [];
   const labels: [string, string][] = [['s1', 'i7-13700K, SDK'], ['s2', 'Cortex-A76, SDK']];
   const rates = hosts.map(h => (h.before + h.after) / 2 / 1e5);
   hosts.forEach((_, i) => {
     clipLine(rates[i]!, labels[i]![0]);
-    ends.push([y.scale(1e7 * rates[i]!), labels[i]![1], 'label ink']);
+    ends.push([y.scale(1e7 * rates[i]!), labels[i]![1], 'label ink', labels[i]![0], ' stroke-width="2"']);
   });
+  // Best measured engine on the A76: single-thread libsecp256k1 CPU time (threads cut wall time, not CPU).
+  const fast = perAnnouncement(scanEngines(), 'turing-node-1', 'native', 1, true)!;
+  const hostLines: [rate: number, label: string][] = [[rates[0]!, labels[0]![1]], [rates[1]!, labels[1]![1]], [fast, 'Cortex-A76, libsecp256k1']];
   // Recorded devices at their in-browser rate; with more than two per engine, a band spans the fastest to the slowest.
+  // A device within 25% of a host line draws on top of it, so its label names that line.
   for (const [engine, engineName] of DEVICE_ENGINES) {
     const { all, shown, name } = deviceSpread(engine);
     if (all.length > 2) {
@@ -604,37 +618,41 @@ function scanBudget(): string {
       out.push(`<polygon points="${pts.join(' ')}" class="band"/>`);
     }
     for (const d of shown) {
-      clipLine(d.ms / 1000, 's3', engine === 'sdk' ? ' stroke-dasharray="8 6"' : ' stroke-dasharray="2 3"');
-      ends.push([y.scale(1e7 * d.ms / 1000), `${name(d)}, ${engineName}`, 'label ink']);
+      const dash = engine === 'sdk' ? ' stroke-dasharray="8 6"' : ' stroke-dasharray="2 3"';
+      clipLine(d.ms / 1000, 's3', dash);
+      const on = hostLines.find(([rate]) => Math.abs(Math.log(d.ms / 1000 / rate)) < Math.log(1.25));
+      ends.push([y.scale(1e7 * d.ms / 1000), `${name(d)}, ${engineName}`, 'label ink', 's3', ` stroke-width="2"${dash}`, on && `on the ${on[1]} line`]);
     }
   }
   // Cited OMR costs for comparison (literature, not measured here).
   out.push(line(x.scale(1e-3), y.scale(OMR_CLIENT_S), x.scale(1e7), y.scale(OMR_CLIENT_S), 'axis', ' stroke-width="1.5" stroke-dasharray="6 4"'));
-  ends.push([y.scale(OMR_CLIENT_S), 'DoS-PerfOMR recipient', 'small muted']);
+  ends.push([y.scale(OMR_CLIENT_S), 'DoS-PerfOMR recipient', 'small muted', 'axis', ' stroke-width="1.5" stroke-dasharray="6 4"']);
   const a76 = rates[1]!;
   const cross = OMR_CLIENT_S / a76;
   out.push(circle(x.scale(cross), y.scale(OMR_CLIENT_S), 4, 's2', `A76 SDK scan passes DoS-PerfOMR recipient runtime at ${fmt(cross, 1)} announcements`));
-  out.push(text(x.scale(cross) - 8, y.scale(OMR_CLIENT_S) - 10, `~${fmt(Math.ceil(cross))}/day`, 'small ink', 'end'));
-  // Best measured engine on the A76: single-thread libsecp256k1 CPU time (threads cut wall time, not CPU).
-  const fast = perAnnouncement(scanEngines(), 'turing-node-1', 'native', 1, true)!;
+  out.push(text(x.scale(cross) - 8, y.scale(OMR_CLIENT_S) - 10, `~${fmt(Math.ceil(cross))}/day`, 'small ink gap', 'end', ' stroke-width="4" paint-order="stroke" stroke-linejoin="round"'));
   clipLine(fast, 's2', ' stroke-dasharray="2 3"');
-  ends.push([y.scale(1e7 * fast), 'Cortex-A76, libsecp256k1', 'label ink']);
+  ends.push([y.scale(1e7 * fast), 'Cortex-A76, libsecp256k1', 'label ink', 's2', ' stroke-width="2" stroke-dasharray="2 3"']);
   const fastCross = OMR_CLIENT_S / fast;
   out.push(circle(x.scale(fastCross), y.scale(OMR_CLIENT_S), 4, 's2 hollow', `A76 libsecp256k1 scan passes DoS-PerfOMR recipient runtime at ${fmt(fastCross, 1)} announcements`, ' stroke-width="2"'));
   out.push(text(x.scale(fastCross) + 10, y.scale(OMR_CLIENT_S) + 20, `~${fmt(Math.ceil(fastCross))}/day`, 'small ink', 'start'));
   const detector = (perMessage: number, dash: string, label: string) => {
     const end = Math.min(1e7, 1e6 / perMessage);
     out.push(line(x.scale(1e-3), y.scale(1e-3 * perMessage), x.scale(end), y.scale(end * perMessage), 'axis', ` stroke-width="1.5" stroke-dasharray="${dash}"`));
-    ends.push([y.scale(end * perMessage), label, 'small muted']);
+    ends.push([y.scale(end * perMessage), label, 'small muted', 'axis', ` stroke-width="1.5" stroke-dasharray="${dash}"`]);
   };
   detector(PERFOMR2_DETECTOR_S_PER_MESSAGE, '2 3', 'PerfOMR2 detector');
   detector(DOS_PERFOMR_DETECTOR_S_PER_MESSAGE, '8 3', 'DoS-PerfOMR detector');
-  W = Math.max(W, Math.ceil(R + 20 + Math.max(...ends.map(([, label]) => label.length * 7.6))));
+  clipSeries(out, plotStart, 'budget-plot', L, T, R, B);
+  W = Math.max(W, Math.ceil(R + 46 + Math.max(...ends.flatMap(([, label, , , , note]) => [label.length * 7.6, (note ?? '').length * 7]))));
   let lastY = -Infinity;
-  for (const [endY, label, cls] of ends.sort((a, b) => a[0] - b[0])) {
+  for (const [endY, label, cls, key, style, note] of ends.sort((a, b) => a[0] - b[0])) {
     const ly = Math.max(endY, lastY + 19);
-    out.push(text(R + 10, ly + 5, label, cls));
-    lastY = ly;
+    out.push(line(R + 2, endY, R + 10, ly, 'axis', ' stroke-width="1"'));
+    out.push(line(R + 12, ly, R + 32, ly, key, style));
+    out.push(text(R + 38, ly + 5, label, cls));
+    if (note) out.push(text(R + 38, ly + 21, note, 'small muted'));
+    lastY = ly + (note ? 16 : 0);
   }
   // Budget line (an assumption, not a measurement).
   const bx = x.scale(PHONE_BUDGET_PER_DAY);

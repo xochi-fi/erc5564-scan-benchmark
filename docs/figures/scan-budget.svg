@@ -35,77 +35,97 @@
 <text x="20" y="54" class="small muted" text-anchor="start">CPU seconds per day, log scale</text>
 <line x1="96" y1="66" x2="96" y2="320" class="grid"/>
 <text x="96" y="340" class="small muted" text-anchor="middle">0.001</text>
-<line x1="194.8" y1="66" x2="194.8" y2="320" class="grid"/>
-<text x="194.8" y="340" class="small muted" text-anchor="middle">0.1</text>
-<line x1="293.6" y1="66" x2="293.6" y2="320" class="grid"/>
-<text x="293.6" y="340" class="small muted" text-anchor="middle">10</text>
-<line x1="392.4" y1="66" x2="392.4" y2="320" class="grid"/>
-<text x="392.4" y="340" class="small muted" text-anchor="middle">1k</text>
-<line x1="491.2" y1="66" x2="491.2" y2="320" class="grid"/>
-<text x="491.2" y="340" class="small muted" text-anchor="middle">100k</text>
-<line x1="590" y1="66" x2="590" y2="320" class="grid"/>
-<text x="590" y="340" class="small muted" text-anchor="middle">10M</text>
-<line x1="96" y1="296.9" x2="590" y2="296.9" class="grid"/>
+<line x1="190.8" y1="66" x2="190.8" y2="320" class="grid"/>
+<text x="190.8" y="340" class="small muted" text-anchor="middle">0.1</text>
+<line x1="285.6" y1="66" x2="285.6" y2="320" class="grid"/>
+<text x="285.6" y="340" class="small muted" text-anchor="middle">10</text>
+<line x1="380.4" y1="66" x2="380.4" y2="320" class="grid"/>
+<text x="380.4" y="340" class="small muted" text-anchor="middle">1k</text>
+<line x1="475.2" y1="66" x2="475.2" y2="320" class="grid"/>
+<text x="475.2" y="340" class="small muted" text-anchor="middle">100k</text>
+<line x1="570" y1="66" x2="570" y2="320" class="grid"/>
+<text x="570" y="340" class="small muted" text-anchor="middle">10M</text>
+<line x1="96" y1="296.9" x2="570" y2="296.9" class="grid"/>
 <text x="88" y="301.9" class="small muted" text-anchor="end">0.0001</text>
-<line x1="96" y1="250.7" x2="590" y2="250.7" class="grid"/>
+<line x1="96" y1="250.7" x2="570" y2="250.7" class="grid"/>
 <text x="88" y="255.7" class="small muted" text-anchor="end">0.01</text>
-<line x1="96" y1="204.5" x2="590" y2="204.5" class="grid"/>
+<line x1="96" y1="204.5" x2="570" y2="204.5" class="grid"/>
 <text x="88" y="209.5" class="small muted" text-anchor="end">1</text>
-<line x1="96" y1="158.4" x2="590" y2="158.4" class="grid"/>
+<line x1="96" y1="158.4" x2="570" y2="158.4" class="grid"/>
 <text x="88" y="163.4" class="small muted" text-anchor="end">100</text>
-<line x1="96" y1="112.2" x2="590" y2="112.2" class="grid"/>
+<line x1="96" y1="112.2" x2="570" y2="112.2" class="grid"/>
 <text x="88" y="117.2" class="small muted" text-anchor="end">10k</text>
-<line x1="96" y1="66" x2="590" y2="66" class="grid"/>
+<line x1="96" y1="66" x2="570" y2="66" class="grid"/>
 <text x="88" y="71" class="small muted" text-anchor="end">1M</text>
-<line x1="96" y1="320" x2="590" y2="320" class="axis"/>
+<line x1="96" y1="320" x2="570" y2="320" class="axis"/>
 <line x1="96" y1="66" x2="96" y2="320" class="axis"/>
-<text x="590" y="360" class="small muted" text-anchor="end">announcements per day, log scale</text>
-<line x1="96" y1="350" x2="590" y2="119.1" class="s1" stroke-width="2"/>
-<line x1="96" y1="337.5" x2="590" y2="106.6" class="s2" stroke-width="2"/>
-<line x1="96" y1="349.2" x2="590" y2="118.3" class="s3" stroke-width="2" stroke-dasharray="8 6"/>
-<line x1="96" y1="367.6" x2="590" y2="136.7" class="s3" stroke-width="2" stroke-dasharray="2 3"/>
-<line x1="96" y1="243.8" x2="590" y2="243.8" class="axis" stroke-width="1.5" stroke-dasharray="6 4"/>
-<circle cx="296.4" cy="243.8" r="4" class="s2"><title>A76 SDK scan passes DoS-PerfOMR recipient runtime at 11.4 announcements</title></circle>
-<text x="288.4" y="233.8" class="small ink" text-anchor="end">~12/day</text>
-<line x1="96" y1="361" x2="590" y2="130.1" class="s2" stroke-width="2" stroke-dasharray="2 3"/>
-<circle cx="346.8" cy="243.8" r="4" class="s2 hollow" stroke-width="2"><title>A76 libsecp256k1 scan passes DoS-PerfOMR recipient runtime at 119.1 announcements</title></circle>
-<text x="356.8" y="263.8" class="small ink" text-anchor="start">~120/day</text>
-<line x1="96" y1="312.3" x2="590" y2="81.4" class="axis" stroke-width="1.5" stroke-dasharray="2 3"/>
-<line x1="96" y1="327.2" x2="590" y2="96.2" class="axis" stroke-width="1.5" stroke-dasharray="8 3"/>
-<text x="600" y="86.4" class="small muted" text-anchor="start">PerfOMR2 detector</text>
-<text x="600" y="105.4" class="small muted" text-anchor="start">DoS-PerfOMR detector</text>
-<text x="600" y="124.4" class="label ink" text-anchor="start">Cortex-A76, SDK</text>
-<text x="600" y="143.4" class="label ink" text-anchor="start">iPhone 17 Pro, SDK</text>
-<text x="600" y="162.4" class="label ink" text-anchor="start">i7-13700K, SDK</text>
-<text x="600" y="181.4" class="label ink" text-anchor="start">Cortex-A76, libsecp256k1</text>
-<text x="600" y="200.4" class="label ink" text-anchor="start">iPhone 17 Pro, WASM</text>
-<text x="600" y="248.8" class="small muted" text-anchor="start">DoS-PerfOMR recipient</text>
-<line x1="491.2" y1="66" x2="491.2" y2="320" class="axis" stroke-width="1.5" stroke-dasharray="4 3"/>
-<text x="483.2" y="82" class="small ink" text-anchor="end">~100k/day budget (assumed)</text>
-<circle cx="540.6" cy="129.6" r="4" class="s2"><title>1M/day on the A76, SDK: 29 min CPU</title></circle>
-<circle cx="540.6" cy="153.2" r="4" class="s2 hollow" stroke-width="2"><title>1M/day on the A76, libsecp256k1: 2.8 min CPU</title></circle>
+<text x="570" y="360" class="small muted" text-anchor="end">announcements per day, log scale</text>
+<clipPath id="budget-plot"><rect x="96" y="66" width="474" height="254"/></clipPath>
+<g clip-path="url(#budget-plot)">
+<line x1="96" y1="350" x2="570" y2="119.1" class="s1" stroke-width="2"/>
+<line x1="96" y1="337.5" x2="570" y2="106.6" class="s2" stroke-width="2"/>
+<line x1="96" y1="349.2" x2="570" y2="118.3" class="s3" stroke-width="2" stroke-dasharray="8 6"/>
+<line x1="96" y1="367.6" x2="570" y2="136.7" class="s3" stroke-width="2" stroke-dasharray="2 3"/>
+<line x1="96" y1="243.8" x2="570" y2="243.8" class="axis" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="96" y1="361" x2="570" y2="130.1" class="s2" stroke-width="2" stroke-dasharray="2 3"/>
+<line x1="96" y1="312.3" x2="570" y2="81.4" class="axis" stroke-width="1.5" stroke-dasharray="2 3"/>
+<line x1="96" y1="327.2" x2="570" y2="96.2" class="axis" stroke-width="1.5" stroke-dasharray="8 3"/>
+</g>
+<circle cx="288.3" cy="243.8" r="4" class="s2"><title>A76 SDK scan passes DoS-PerfOMR recipient runtime at 11.4 announcements</title></circle>
+<text x="280.3" y="233.8" class="small ink gap" text-anchor="end" stroke-width="4" paint-order="stroke" stroke-linejoin="round">~12/day</text>
+<circle cx="336.6" cy="243.8" r="4" class="s2 hollow" stroke-width="2"><title>A76 libsecp256k1 scan passes DoS-PerfOMR recipient runtime at 119.1 announcements</title></circle>
+<text x="346.6" y="263.8" class="small ink" text-anchor="start">~120/day</text>
+<line x1="572" y1="81.4" x2="580" y2="81.4" class="axis" stroke-width="1"/>
+<line x1="582" y1="81.4" x2="602" y2="81.4" class="axis" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="608" y="86.4" class="small muted" text-anchor="start">PerfOMR2 detector</text>
+<line x1="572" y1="96.2" x2="580" y2="100.4" class="axis" stroke-width="1"/>
+<line x1="582" y1="100.4" x2="602" y2="100.4" class="axis" stroke-width="1.5" stroke-dasharray="8 3"/>
+<text x="608" y="105.4" class="small muted" text-anchor="start">DoS-PerfOMR detector</text>
+<line x1="572" y1="106.6" x2="580" y2="119.4" class="axis" stroke-width="1"/>
+<line x1="582" y1="119.4" x2="602" y2="119.4" class="s2" stroke-width="2"/>
+<text x="608" y="124.4" class="label ink" text-anchor="start">Cortex-A76, SDK</text>
+<line x1="572" y1="118.3" x2="580" y2="138.4" class="axis" stroke-width="1"/>
+<line x1="582" y1="138.4" x2="602" y2="138.4" class="s3" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="608" y="143.4" class="label ink" text-anchor="start">iPhone 17 Pro, SDK</text>
+<text x="608" y="159.4" class="small muted" text-anchor="start">on the i7-13700K, SDK line</text>
+<line x1="572" y1="119.1" x2="580" y2="173.4" class="axis" stroke-width="1"/>
+<line x1="582" y1="173.4" x2="602" y2="173.4" class="s1" stroke-width="2"/>
+<text x="608" y="178.4" class="label ink" text-anchor="start">i7-13700K, SDK</text>
+<line x1="572" y1="130.1" x2="580" y2="192.4" class="axis" stroke-width="1"/>
+<line x1="582" y1="192.4" x2="602" y2="192.4" class="s2" stroke-width="2" stroke-dasharray="2 3"/>
+<text x="608" y="197.4" class="label ink" text-anchor="start">Cortex-A76, libsecp256k1</text>
+<line x1="572" y1="136.7" x2="580" y2="211.4" class="axis" stroke-width="1"/>
+<line x1="582" y1="211.4" x2="602" y2="211.4" class="s3" stroke-width="2" stroke-dasharray="2 3"/>
+<text x="608" y="216.4" class="label ink" text-anchor="start">iPhone 17 Pro, WASM</text>
+<line x1="572" y1="243.8" x2="580" y2="243.8" class="axis" stroke-width="1"/>
+<line x1="582" y1="243.8" x2="602" y2="243.8" class="axis" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="608" y="248.8" class="small muted" text-anchor="start">DoS-PerfOMR recipient</text>
+<line x1="475.2" y1="66" x2="475.2" y2="320" class="axis" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="467.2" y="82" class="small ink" text-anchor="end">~100k/day budget (assumed)</text>
+<circle cx="522.6" cy="129.6" r="4" class="s2"><title>1M/day on the A76, SDK: 29 min CPU</title></circle>
+<circle cx="522.6" cy="153.2" r="4" class="s2 hollow" stroke-width="2"><title>1M/day on the A76, libsecp256k1: 2.8 min CPU</title></circle>
 <text x="20" y="392" class="label ink" text-anchor="start">Real chains, average announcements per day to date</text>
 <text x="20" y="418" class="small muted" text-anchor="start">ERC-5564 Announcer</text>
-<rect x="134.1" y="449" width="113.7" height="14" class="band" rx="3"></rect>
-<line x1="134.1" y1="447" x2="63.2" y2="439" class="axis" stroke-width="1"/>
+<rect x="132.6" y="449" width="109.1" height="14" class="band" rx="3"></rect>
+<line x1="132.6" y1="447" x2="63.2" y2="439" class="axis" stroke-width="1"/>
 <text x="63.2" y="434" class="small ink" text-anchor="middle">Gnosis 0.006</text>
-<line x1="176.1" y1="447" x2="179.6" y2="439" class="axis" stroke-width="1"/>
+<line x1="172.9" y1="447" x2="179.6" y2="439" class="axis" stroke-width="1"/>
 <text x="179.6" y="434" class="small ink" text-anchor="middle">Polygon PoS 0.042</text>
-<line x1="224.4" y1="447" x2="299.6" y2="439" class="axis" stroke-width="1"/>
+<line x1="219.2" y1="447" x2="299.6" y2="439" class="axis" stroke-width="1"/>
 <text x="299.6" y="434" class="small ink" text-anchor="middle">Ethereum 0.40</text>
-<line x1="247.9" y1="447" x2="401.6" y2="439" class="axis" stroke-width="1"/>
+<line x1="241.7" y1="447" x2="401.6" y2="439" class="axis" stroke-width="1"/>
 <text x="401.6" y="434" class="small ink" text-anchor="middle">Sepolia 1.19</text>
-<line x1="154.3" y1="465" x2="77.6" y2="474" class="axis" stroke-width="1"/>
+<line x1="152" y1="465" x2="77.6" y2="474" class="axis" stroke-width="1"/>
 <text x="77.6" y="488" class="small ink" text-anchor="middle">OP Mainnet 0.015</text>
-<line x1="186.6" y1="465" x2="212" y2="474" class="axis" stroke-width="1"/>
+<line x1="183" y1="465" x2="212" y2="474" class="axis" stroke-width="1"/>
 <text x="212" y="488" class="small ink" text-anchor="middle">Arbitrum One 0.068</text>
-<line x1="238.8" y1="465" x2="321.2" y2="474" class="axis" stroke-width="1"/>
+<line x1="233.1" y1="465" x2="321.2" y2="474" class="axis" stroke-width="1"/>
 <text x="321.2" y="488" class="small ink" text-anchor="middle">Base 0.78</text>
-<rect x="132.6" y="448" width="3" height="16" class="muted"><title>Gnosis: 0.006 announcements/day; A76 CPU 0.0 ms/day</title></rect>
-<rect x="152.8" y="448" width="3" height="16" class="muted"><title>OP Mainnet: 0.015 announcements/day; A76 CPU 0.0 ms/day</title></rect>
-<rect x="174.6" y="448" width="3" height="16" class="muted"><title>Polygon PoS: 0.042 announcements/day; A76 CPU 0.1 ms/day</title></rect>
-<rect x="185.1" y="448" width="3" height="16" class="muted"><title>Arbitrum One: 0.068 announcements/day; A76 CPU 0.1 ms/day</title></rect>
-<rect x="222.9" y="448" width="3" height="16" class="muted"><title>Ethereum: 0.398 announcements/day; A76 CPU 0.7 ms/day</title></rect>
-<rect x="237.3" y="448" width="3" height="16" class="muted"><title>Base: 0.779 announcements/day; A76 CPU 1.4 ms/day</title></rect>
-<rect x="246.4" y="448" width="3" height="16" class="muted"><title>Sepolia: 1.187 announcements/day; A76 CPU 2.1 ms/day</title></rect>
+<rect x="131.1" y="448" width="3" height="16" class="muted"><title>Gnosis: 0.006 announcements/day; A76 CPU 0.0 ms/day</title></rect>
+<rect x="150.5" y="448" width="3" height="16" class="muted"><title>OP Mainnet: 0.015 announcements/day; A76 CPU 0.0 ms/day</title></rect>
+<rect x="171.4" y="448" width="3" height="16" class="muted"><title>Polygon PoS: 0.042 announcements/day; A76 CPU 0.1 ms/day</title></rect>
+<rect x="181.5" y="448" width="3" height="16" class="muted"><title>Arbitrum One: 0.068 announcements/day; A76 CPU 0.1 ms/day</title></rect>
+<rect x="217.7" y="448" width="3" height="16" class="muted"><title>Ethereum: 0.398 announcements/day; A76 CPU 0.7 ms/day</title></rect>
+<rect x="231.6" y="448" width="3" height="16" class="muted"><title>Base: 0.779 announcements/day; A76 CPU 1.4 ms/day</title></rect>
+<rect x="240.2" y="448" width="3" height="16" class="muted"><title>Sepolia: 1.187 announcements/day; A76 CPU 2.1 ms/day</title></rect>
 </svg>

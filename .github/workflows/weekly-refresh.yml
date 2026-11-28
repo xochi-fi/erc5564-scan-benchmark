@@ -39,6 +39,10 @@ jobs:
         # Writes data/chain-volume/refresh/<date>.json; disagreements and failures go to the report, not the counts.
         run: bun run chain-volume:refresh --report "$RUNNER_TEMP/refresh-report.md"
 
+      - name: Refresh ERC-6538 registrations
+        # Same pacing and endpoint sets; appends only when both sets agree.
+        run: bun run sender-lookup --stage refresh
+
       - name: Regenerate tables and figures
         run: |
           bun run tables
@@ -66,7 +70,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B "$BRANCH"
-          git add data/chain-volume/refresh docs
+          git add data/chain-volume/refresh data/sender-lookup docs
           git commit -m "Weekly refresh, $date"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
           if [ -n "$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[].number')" ]; then

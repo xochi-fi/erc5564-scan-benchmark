@@ -2,6 +2,7 @@
 // Everything here reads committed files only; nothing touches the network.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readRecorded } from '../sender-lookup/record.ts';
 import { median } from '../shared/stats.ts';
 import { chainState, loadBaseline, loadSnapshots, type ChainState, type RefreshSnapshot } from '../chain-volume/refresh-state.ts';
 import { entries, norm, runsOf } from '../device-bench/recorded.ts';
@@ -419,3 +420,6 @@ export const benchProxies = (): Record<string, any>[] =>
   readdirSync(path('data/device-bench/proxy')).filter(f => f.endsWith('.json')).sort().map(f => readJson(`data/device-bench/proxy/${f}`));
 /** Runs shorter than this carry their length: timer resolution and JIT warm-up weigh more there. */
 export const SHORT_RUN_MS = 2000;
+// ---- sender lookup --------------------------------------------------------------
+
+export const senderLookup = () => readRecorded(path('data/sender-lookup'));

@@ -41,7 +41,8 @@
     "device-bench:build": "bun run src/device-bench/build.ts",
     "device-bench:serve": "bun run src/device-bench/serve.ts",
     "device-bench:record": "bun run src/device-bench/record.ts",
-    "device-bench:cli": "bun run src/device-bench/cli.ts"
+    "device-bench:cli": "bun run src/device-bench/cli.ts",
+    "sender-lookup": "bun run src/sender-lookup/run.ts"
   },
   "dependencies": {
     "@noble/hashes": "1.8.0",

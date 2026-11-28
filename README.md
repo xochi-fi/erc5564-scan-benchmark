@@ -10,7 +10,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 
 ## Findings
 
-1. 0.5 ms (i7-13700K), 1.7 ms (Cortex-A76) per announcement with the ScopeLift SDK, 10–15× less with native libsecp256k1: scanning is cheap.
+1. 0.5 ms (i7-13700K), 0.54 ms (iPhone 17 Pro), 1.7 ms (Cortex-A76) per announcement with the ScopeLift SDK, 6–15× less with WASM or native libsecp256k1: scanning is cheap.
 2. 28 min, 16,296 requests: keyless Base backfill. Other chains take seconds.
 3. 0 of 48: Base announcements Daybreak returns, without error. Two providers recover all.
 4. 0.34 s vs 6.9 s: cold rescan, two remote feeds vs live RPC without pacing.
@@ -21,7 +21,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ![Requests against announcements found](docs/figures/cost-frontier.svg)
 
 ![Scan time against announcements](docs/figures/scan-vs-volume.svg)
-<sub>Marks: measured runs, pinned Bun on the hosts; lines extend them.</sub>
+<sub>Marks: measured runs, pinned Bun on the hosts, a browser on the iPhone; lines extend them.</sub>
 
 [Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Methods](METHODS.md) · [Data](data/README.md)
 

@@ -33,15 +33,15 @@ describe('figures and tables', () => {
     expect(FIGURES['scan-budget.svg']!()).toContain('Real chains, average announcements per day to date');
   });
 
-  test('scan figures draw the benchmark hosts only', () => {
+  test('scan figures draw the reference machines only: two pinned hosts and the iPhone in a browser', () => {
     for (const name of ['scan-vs-volume.svg', 'scan-budget.svg']) {
       const svg = FIGURES[name]!();
-      for (const label of ['i7-13700K SDK 0.50 ms', 'Cortex-A76 SDK 1.75 ms', 'clip-path=']) expect(svg).toContain(label);
-      for (const absent of ['iPhone', 'device', '<polygon']) expect(svg).not.toContain(absent);
+      for (const label of ['i7-13700K SDK 0.50 ms', 'Cortex-A76 SDK 1.75 ms', 'iPhone 17 Pro SDK 0.54 ms', 'iPhone 17 Pro WASM 87 µs', 'in-browser run, DuckDuckGo, on the i7-13700K line', 'clip-path=']) expect(svg).toContain(label);
+      for (const absent of ['Firefox', '<polygon']) expect(svg).not.toContain(absent);
     }
-    for (const row of ['>i7-13700K: 52 s SDK, 0.87 s native ×4<', '>Cortex-A76: 3.0 min SDK, 5 s native ×4<']) expect(FIGURES['scan-vs-volume.svg']!()).toContain(row);
+    for (const row of ['>i7-13700K: 52 s SDK, 0.87 s native ×4<', '>Cortex-A76: 3.0 min SDK, 5 s native ×4<', '>iPhone 17 Pro: 56 s SDK, 9 s WASM<']) expect(FIGURES['scan-vs-volume.svg']!()).toContain(row);
+    expect(HOSTS.filter(h => h.reference).map(h => h.short)).toEqual(['i7-13700K', 'Cortex-A76', 'iPhone 17 Pro']);
   });
-
 
   test('hosts go by one name: generated from HOSTS, and hand-written prose uses the same forms', () => {
     const files = ['README.md', 'METHODS.md', 'data/README.md', ...readdirSync('docs').filter(f => f.endsWith('.md')).map(f => `docs/${f}`)];

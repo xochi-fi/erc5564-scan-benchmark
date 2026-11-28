@@ -55,6 +55,7 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 | Feed builds | ≤4 requests/s per host |
 | RPC recovery | ≥270 ms between request starts |
 | Other live runs | ≥275 ms between request starts |
+| Stealth gas | ≥275 ms between request starts; retries after 2–64 s on HTTP 429 or 5xx |
 | Weekly refresh | ≤4 requests/s per provider, hostnames of one operator together; ≤6,000 requests per endpoint set per chain |
 
 ### Weekly refresh
@@ -258,6 +259,24 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Device name | A browser cannot see the CPU: from page v11 a detected desktop name or iPhone screen guess needs the CPU or model, or `deviceUnknown: true`. The page suggests one from the WebGL renderer, thread count and client hints, which the user confirms; the hints are recorded |
 | Machine | Runs group by machine name; a run named after a [host](#hosts-and-software) joins that host. Each unknown device is its own machine |
 | Validation | Schema, pinned fixture digests, each run's oracle, 0.01–2,000 ms per announcement; the floor is a third of native libsecp256k1 on one i7-13700K thread |
+
+## Stealth gas
+
+| Item | Rule |
+| --- | --- |
+| Gas | `eth_simulateV1` `gasUsed` at one block; state overrides give the test stealth address ([terms](#terms-and-units)) 100 USDC (Gnosis: bridged USDC). Nothing is sent |
+| Baseline | The stealth address sending the USDC to an empty address; funding is one 1-wei ETH transfer |
+| Relayers | Umbra `withdrawTokenOnBehalf`; ERC-2612 `permit` naming the relayer, then two `transferFrom`, gas summed |
+| ERC-4337 | Simple7702Account, EntryPoint v0.8, EIP-7702 authorization on first use; Circle Paymaster v0.8 on its real state with a USDC permit and its 10% surcharge; a bundle counts only if `UserOperationEvent` reports success |
+| L1 fee, fee per gas | OP Stack `getL1Fee`, Arbitrum `NodeInterface.gasEstimateL1Component`, per transaction; fees and price from [spam cost](#spam-cost) |
+| ERC-5564 sample | Every scheme-1 announcement in feed A on six mainnets; paid if its transaction moves a token to the stealth address or leaves it ETH; spend and funding blocks by bisecting nonce and balances |
+| Umbra sample | 20 latest `TokenWithdrawal` logs per mainnet; relayed when the sender is not the stealth address |
+| Umbra history | Every `TokenWithdrawal` log, newest first, ≤6,000 requests per chain, resumable |
+| Umbra ETH | `Announcement` logs with the native-asset marker; each stealth address's first outgoing transaction. Ethereum and Gnosis: every address (Ethereum: a nonce check, then Routescan `txlist`). Elsewhere a seeded random sample (`umbra-eth-v1`) by nonce bisection on archive RPC, ≤6,000 requests; spends before Arbitrum Nitro or OP Bedrock are unresolved. Keyless Blockscout answered HTTP 429. Intervals: Wilson 95%; the combined rate scales the sample to all ETH payments |
+| Linked | Kovács and Seres 6.1 (destination registered in ERC-6538 or Umbra's registry; Umbra history: Umbra's only), 6.2 (destination is the payer), the payer submitting the spend, or a funder that is the destination, registered, or funds two; 6.3 (shared destination) counts as clustered |
+| Verification | Every recorded spend, and 50 random Umbra history rows per chain, re-read from another provider |
+| Live Sepolia | Throwaway keys outside the repository; every write checks chain id 11155111. Pimlico's and Candide's public bundlers; Umbra's relayer API; a self-run permit relayer. Gas by phase from Pocket's `debug_traceTransaction`; the stub paymaster replay is the control |
+
 
 ## Commands
 

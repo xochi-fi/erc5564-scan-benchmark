@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
-  spamCost, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
+  spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
@@ -353,6 +353,42 @@ function spamTable() {
       c.blockShareAt1M === null ? '—' : `${fixed(100 * c.blockShareAt1M, 1)}%`]));
 }
 
+// ---- stealth gas ------------------------------------------------------------------
+
+const STEALTH_ROWS = [
+  { option: 'Fund from another address (ERC-20)', key: 'fund', later: null, live: null, learns: 'Everyone, from the public funding transfer', seen: ['funded'], umbraSeen: ['funded'] },
+  { option: 'Umbra relayer (tokens paid through Umbra)', key: 'umbra', later: null, live: 'umbra', learns: 'Relayer: IP, timing, destination', seen: null, umbraSeen: ['relayed'] },
+  { option: 'Permit relayer (ERC-2612; Permit2 needs ETH first)', key: 'permit', later: null, live: 'permit', learns: 'Relayer: IP, timing, destination', seen: ['relayed'], umbraSeen: null },
+  { option: 'EIP-7702 + Circle paymaster, fee in USDC', key: 'aaCircle', later: 'aaCircleLater', live: '4337', learns: 'Bundler, paymaster; delegate names the wallet', seen: ['4337', '7702'], umbraSeen: null },
+  { option: 'Spend received ETH (ETH only)', key: null, later: null, live: null, learns: 'An exchange, if sent there', seen: ['own-eth'], umbraSeen: null },
+] as const;
+const cents = (value: number) => (value === 0 ? '$0' : value >= 0.01 ? `$${fixed(value, 2)}` : `$${value.toPrecision(2)}`);
+const tx = (label: string, hash: string) => `[${label}](https://sepolia.etherscan.io/tx/${hash})`;
+const usdc = (units: string | number, digits: number) => `${fixed(Number(units) / 1e6, digits)} USDC`;
+function stealthGasTable() {
+  const eth = stealthGas().find(c => c.chain === 'ethereum')!;
+  const spends = stealthSpends().filter(r => r.route !== 'unspent');
+  const count = (kind: string, label: string, routes: readonly string[] | null) => {
+    if (!routes) return null;
+    const of = spends.filter(r => r.kind === kind), hit = of.filter(r => routes.includes(r.route));
+    return `${label} ${hit.length} of ${of.length}, ${hit.filter(r => r.link).length} linked`;
+  };
+  const live = (test: string) => readJson(`data/stealth-gas/sepolia-${test}.json`);
+  const liveCell: Record<string, () => string> = {
+    umbra: () => { const u = live('umbra'); return `${usdc(u.sponsorFee, 4)}, ${tx('tx', u.tx)}`; },
+    permit: () => { const p = live('permit'); return `${usdc(p.usdcFee, 2)}, self-run, ${tx('tx', p.relayed[0].hash)}`; },
+    '4337': () => { const a = live('4337'), c = live('4337-network-fee-candide');
+      return `${usdc(a.usdcFee, 2)} via Pimlico ${tx('tx', a.tx)}; ${usdc(c.usdcFee, 6)} via Candide ${tx('tx', c.tx)}`; },
+  };
+  return table(['Option', 'Extra gas, fee on Ethereum', 'Live on Sepolia', 'Who learns the link (inferred)', 'Seen on chain'], ['l', 'r', 'l', 'l', 'l'],
+    STEALTH_ROWS.map(row => {
+      const extra = (key: string | null) => (key ? eth.extra[key as keyof typeof eth.extra]! : { gas: 0, usd: 0 });
+      const gas = `${fixed(extra(row.key).gas, 0)}${row.later ? ` (${fixed(extra(row.later).gas, 0)} later)` : ''}, ${cents(extra(row.key).usd!)}`;
+      const seen = [count('erc5564', 'ERC-5564', row.seen), count('umbra', 'Umbra', row.umbraSeen)].filter(Boolean).join('; ');
+      return [row.option, gas, row.live ? liveCell[row.live]!() : '-', row.learns, seen || '-'];
+    }));
+}
+
 // ---- omission cause -------------------------------------------------------------
 
 const OMISSION_CLASS: Record<string, string> = {
@@ -524,6 +560,7 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   privacy: ['docs/shared-feed.md', privacyTable],
   'shared-feed': ['docs/shared-feed.md', feedTable],
   'spam-cost': ['docs/spam-cost.md', spamTable],
+  'stealth-gas': ['docs/stealth-gas.md', stealthGasTable],
   'omission-cause': ['docs/omission-cause.md', omissionTable],
   'freshness': ['docs/freshness.md', freshnessTable],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],

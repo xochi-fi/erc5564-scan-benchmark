@@ -1,0 +1,22 @@
+{
+ "chain": "arbitrum",
+ "source": "arbitrum.gateway.tenderly.co",
+ "secondProviders": [
+  "arb1.arbitrum.io",
+  "arb-one.api.pocket.network"
+ ],
+ "deployBlock": 7285883,
+ "head": 528332392,
+ "scannedFrom": 7285883,
+ "historyShare": 1,
+ "complete": true,
+ "requests": 11,
+ "withdrawals": 10975,
+ "acceptors": 3844,
+ "linked": 5557,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

@@ -1,0 +1,158 @@
+{
+ "test": "4337",
+ "chainId": 11155111,
+ "stealth": "0xFF400EedA6383Db6EA67e45424D05D3b19d5E4f4",
+ "implementation": "0xe6Cae83BdE06E4c305530e199D7217f42808555B",
+ "entryPoint": "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
+ "paymaster": "0x3BA9A96eE3eFf3A69E2B18886AcF52027EFF8966",
+ "steps": {
+  "payment": {
+   "hash": "0xd3561c4e9fe09e352e5db142f125fe7b44477d37bd3ca1825058a2b5a3c0b57a"
+  },
+  "announce": {
+   "hash": "0xfcaea59e1082bacbcdf8299ce6c32c22a4d4ae34193084f7eb212c11fe0eb883"
+  },
+  "topUp": {
+   "hash": "0xa1353b4c61b7ac281eb61078c9aed206a0dbd5b2cbff576ff1fc5ee699fdb969",
+   "gasUsed": 53847,
+   "effectiveGasPrice": 15
+  }
+ },
+ "userOpHash": "0x2ba24a0934d4b979f28736166e6573623530e8f44bd0e6151e2965d909557b1a",
+ "tx": "0xca410de23cab54fdb5af172e37a402ea31ced9b6933146ed9b29f2cfa26b1ecf",
+ "bundlerEoa": "0x433745b82ba9b8f426bd0f15cfc508cb347a1979",
+ "success": true,
+ "gasUsed": 852110,
+ "effectiveGasPrice": 1517627021,
+ "actualGasUsed": 894835,
+ "actualGasCostWei": "1033534422315495",
+ "usdcFee": "3179824",
+ "ethSpentWei": "0",
+ "seen": [
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_chainId",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "pimlico_getUserOperationGasPrice",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_estimateUserOperationGas",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [
+    "callData",
+    "callGasLimit",
+    "eip7702Auth",
+    "factory",
+    "factoryData",
+    "maxFeePerGas",
+    "maxPriorityFeePerGas",
+    "nonce",
+    "paymaster",
+    "paymasterData",
+    "paymasterPostOpGasLimit",
+    "paymasterVerificationGasLimit",
+    "preVerificationGas",
+    "sender",
+    "signature",
+    "verificationGasLimit"
+   ],
+   "sender": "0xFF400EedA6383Db6EA67e45424D05D3b19d5E4f4"
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_sendUserOperation",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [
+    "callData",
+    "callGasLimit",
+    "eip7702Auth",
+    "factory",
+    "factoryData",
+    "maxFeePerGas",
+    "maxPriorityFeePerGas",
+    "nonce",
+    "paymaster",
+    "paymasterData",
+    "paymasterPostOpGasLimit",
+    "paymasterVerificationGasLimit",
+    "preVerificationGas",
+    "sender",
+    "signature",
+    "verificationGasLimit"
+   ],
+   "sender": "0xFF400EedA6383Db6EA67e45424D05D3b19d5E4f4"
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_getUserOperationReceipt",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_getUserOperationReceipt",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  },
+  {
+   "service": "Pimlico public bundler",
+   "method": "eth_getUserOperationReceipt",
+   "url": "https://public.pimlico.io/v2/11155111/rpc",
+   "headers": [
+    "content-type"
+   ],
+   "fields": [],
+   "sender": null
+  }
+ ],
+ "simulated": {
+  "block": 12230920,
+  "replay": 852110,
+  "stub": 557466,
+  "otherImplementation": 852110
+ },
+ "trace": {
+  "source": "debug_traceTransaction callTracer, eth-sepolia-testnet.api.pocket.network",
+  "gasUsed": 852110,
+  "executionGas": 241640,
+  "stateGas": 610470,
+  "refund": 0,
+  "accountValidation": 4344,
+  "paymasterValidation": 304713,
+  "permit": 247159,
+  "prefundTransfer": 30428,
+  "callAndPostOp": 134063,
+  "call": 116298,
+  "postOp": 10842,
+  "rest": 408990
+ }
+}

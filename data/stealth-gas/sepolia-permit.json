@@ -1,0 +1,45 @@
+{
+ "test": "permit-self-run-relayer",
+ "chainId": 11155111,
+ "stealth": "0x665301024f03fC6302d6F852593BE28D1efe27F2",
+ "relayer": "0x293664c14994df06972AC85A2597BF63fD46f82D",
+ "steps": {
+  "payment": {
+   "hash": "0xab2e0d5ec7342a4007790739c5b9bbbb9d53c71688afb37bfed2d39120ff9b15"
+  },
+  "announce": {
+   "hash": "0x087de6db28340b9192602a3d6a5c0291e166cf6e1463057ce5a49143c6ee1ef3"
+  },
+  "relayerGas": {
+   "hash": "0xa8115d5e9841fe8273056dbeb56cb4ea0653ea09147599d0554521991fc10ac9"
+  }
+ },
+ "relayed": [
+  {
+   "hash": "0x6687cad921ecdf569d8fa27a029abd4021e98f2566ae904980456e375cd5dd6c",
+   "gasUsed": 264767,
+   "effectiveGasPrice": 10017
+  },
+  {
+   "hash": "0x398969953fefb4a7b6822477fb25e0f798b8e0e1a1dee9239ec0eeac2d7b18cd",
+   "gasUsed": 167212,
+   "effectiveGasPrice": 10017
+  },
+  {
+   "hash": "0x9df8f0f4c2e9a705abfb19c78250737fdfcd7ca6b474612e9d8714701a6476ce",
+   "gasUsed": 141968,
+   "effectiveGasPrice": 10017
+  }
+ ],
+ "gasUsed": 573947,
+ "usdcFee": "10000",
+ "received": [
+  "acceptor",
+  "deadline",
+  "fee",
+  "signature",
+  "stealthAddr",
+  "token",
+  "value"
+ ]
+}

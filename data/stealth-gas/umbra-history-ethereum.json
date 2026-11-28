@@ -1,0 +1,22 @@
+{
+ "chain": "ethereum",
+ "source": "gateway.tenderly.co",
+ "secondProviders": [
+  "ethereum-rpc.publicnode.com",
+  "ethereum-mainnet.gateway.tatum.io"
+ ],
+ "deployBlock": 12343914,
+ "head": 26515028,
+ "scannedFrom": 12343914,
+ "historyShare": 1,
+ "complete": true,
+ "requests": 15,
+ "withdrawals": 1754,
+ "acceptors": 943,
+ "linked": 790,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

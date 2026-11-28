@@ -1,0 +1,36 @@
+{
+ "chain": "optimism",
+ "chainId": 10,
+ "url": "https://mainnet.optimism.io",
+ "measuredAt": "2026-11-28T16:35:51.553Z",
+ "block": 160142487,
+ "token": "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
+ "tokenName": "USD Coin",
+ "slots": {
+  "balance": 9,
+  "umbra": 4,
+  "deposit": 0
+ },
+ "gasUsed": {
+  "ethTransfer": 21000,
+  "erc20Transfer": 57155,
+  "permitRelay": 204895,
+  "umbraRelay": 82211,
+  "aaSponsoredFirstUse": 152535,
+  "aaSponsored": 130035,
+  "aaCircleFirstUse": 280401,
+  "aaCircle": 257901
+ },
+ "l1": {
+  "unit": "wei",
+  "ethTransfer": 589748075,
+  "erc20Transfer": 589748075,
+  "permitRelay": 2408765268,
+  "umbraRelay": 1189359097,
+  "aaSponsoredFirstUse": 2299338693,
+  "aaSponsored": 1820814156,
+  "aaCircleFirstUse": 2787729715,
+  "aaCircle": 2309205178
+ },
+ "attempts": []
+}

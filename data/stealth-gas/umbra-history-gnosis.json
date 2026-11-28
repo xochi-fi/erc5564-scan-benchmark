@@ -1,0 +1,23 @@
+{
+ "chain": "gnosis",
+ "source": "rpc.gnosischain.com",
+ "secondProviders": [
+  "gnosis-rpc.publicnode.com",
+  "gnosis.api.pocket.network",
+  "rpc.gnosis.gateway.fm"
+ ],
+ "deployBlock": 28237950,
+ "head": 49515947,
+ "scannedFrom": 28237950,
+ "historyShare": 1,
+ "complete": true,
+ "requests": 3,
+ "withdrawals": 16,
+ "acceptors": 10,
+ "linked": 11,
+ "verified": {
+  "checked": 16,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

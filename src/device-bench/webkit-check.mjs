@@ -45,6 +45,74 @@ async function novelty(context) {
   await page.close();
 }
 
+// A desktop or a guessed iPhone names no model: Submit waits for one, or for an explicit "I don't know".
+async function generic(context) {
+  await context.addInitScript(() => { window.open = u => { window.opened = u; return null; }; });
+  const page = await context.newPage();
+  await page.goto(url);
+  await waitState(page, ['idle'], 30000);
+  await sleep(300);
+  const options = await page.$$eval('#machines option', o => o.map(x => x.value));
+  check('generic: asks for the CPU or model, suggests hosts and recorded machines', await page.isVisible('#unknown-box') && (await page.textContent('#device-label')).startsWith('CPU or model')
+    && options.includes('i7-13700K (Bazzite)') && options.includes('Apple M1 (MacBook)') && (await page.textContent('#known')).includes('threads'), { options, known: await page.textContent('#known'), novelty: await page.textContent('#novelty') });
+  await page.click('#advanced summary');
+  await page.selectOption('#engine', 'wasm');
+  await page.selectOption('#count', '1000');
+  await page.click('#run-one');
+  await waitState(page, ['done'], 120000);
+  const blocked = { disabled: await page.isDisabled('#submit'), need: await page.textContent('#need-model') };
+  await page.fill('#device', 'Linux PC');
+  check('generic: Submit waits for a model, a generic name is not one', blocked.disabled && blocked.need.includes("I don't know") && await page.isDisabled('#submit'), blocked);
+  await page.check('#unknown');
+  const unknown = await page.evaluate(() => window.deviceBench.result());
+  check('generic: "I don\'t know" records the detected name as unknown', !(await page.isDisabled('#submit')) && unknown.deviceUnknown === true && /PC|Mac|iPhone/.test(unknown.device), { device: unknown.device, deviceUnknown: unknown.deviceUnknown, hints: unknown.detected.hints, suggestion: unknown.detected.suggestion });
+  await page.click('#submit');
+  const sent = JSON.parse(new URL(await page.evaluate(() => window.opened)).searchParams.get('result'));
+  if (issues) writeFileSync(`${issues}/${engineName}-unknown.md`, `### Result JSON\n\n\`\`\`json\n${JSON.stringify(sent, null, 2)}\n\`\`\`\n`);
+  await page.uncheck('#unknown');
+  await page.fill('#device', 'i7-13700K (Bazzite)');
+  const known = { novelty: await page.textContent('#novelty'), result: await page.evaluate(() => window.deviceBench.result()) };
+  const firefox = engineName === 'firefox';
+  check(`generic: a known machine is recognised (${firefox ? 'same browser' : 'new browser'})`, !(await page.isDisabled('#submit')) && known.result.deviceUnknown === false
+    && known.novelty.startsWith(firefox ? 'Already recorded for this machine' : 'Known machine, new browser'), known.novelty);
+  const rows = await page.$$eval('#compare tbody tr', r => r.map(x => ({ me: x.className === 'me', text: x.cells[0].textContent })));
+  check('generic: this run sits with its machine in the table', Math.abs(rows.findIndex(r => r.me) - rows.findIndex(r => r.text.startsWith('i7-13700K (Bazzite)'))) === 1, rows);
+  await page.close();
+}
+
+// A WebGL renderer naming a chip or GPU prefills a guess that Submit waits on until the user confirms it.
+async function suggested(context, renderer, expectName) {
+  await context.addInitScript(r => {
+    const real = WebGLRenderingContext.prototype.getParameter;
+    WebGLRenderingContext.prototype.getParameter = function (p) { return p === 0x9246 || p === 0x1F01 ? r : real.call(this, p); };
+  }, renderer);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(url);
+  await waitState(page, ['idle'], 30000);
+  await sleep(500);
+  const shown = { device: await page.inputValue('#device'), suggestion: await page.textContent('#suggestion') };
+  if (!(await page.isVisible('#suggested'))) {
+    // Headless browsers without WebGL have no renderer to read: the page must simply ask, without errors.
+    const webgl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl'));
+    check(`suggested: no WebGL here (${!webgl}), so no guess and no error`, !webgl && shown.device === '' && errors.length === 0, { shown, webgl, errors });
+    return page.close();
+  }
+  await page.click('#advanced summary');
+  await page.selectOption('#engine', 'wasm');
+  await page.selectOption('#count', '1000');
+  await page.click('#run-one');
+  await waitState(page, ['done'], 120000);
+  const waiting = { disabled: await page.isDisabled('#submit'), need: await page.textContent('#need-model') };
+  await page.check('#confirm');
+  const result = await page.evaluate(() => window.deviceBench.result());
+  check(`suggested: ${expectName} prefilled as a guess, confirmed before Submit, hints recorded`, shown.device.startsWith(expectName) && shown.suggestion.includes('guess')
+    && waiting.disabled && waiting.need.includes('Confirm') && !(await page.isDisabled('#submit')) && result.device.startsWith(expectName)
+    && result.detected.hints.renderer === renderer && result.detected.suggestion.includes('guess') && errors.length === 0, { shown, waiting, hints: result.detected.hints, errors });
+  await page.close();
+}
+
 async function run(context, label, { cancel = false, once = null } = {}) {
   await context.addInitScript(() => { window.open = u => { window.opened = u; return null; }; });
   const page = await context.newPage();
@@ -54,7 +122,8 @@ async function run(context, label, { cancel = false, once = null } = {}) {
   await waitState(page, ['idle', 'error'], 30000);
   await sleep(300);
   check(`${label}: idle on load, estimate shown`, await page.textContent('#state') === 'Ready' && (await page.textContent('#estimate')).includes('min at most'), await page.textContent('#estimate'));
-  check(`${label}: device prefilled`, (await page.inputValue('#device')).length > 0, { device: await page.inputValue('#device'), summary: await page.textContent('#summary') });
+  const asks = await page.isVisible('#unknown-box');
+  check(`${label}: device prefilled, or the model asked for`, asks || (await page.inputValue('#device')).length > 0, { device: await page.inputValue('#device'), asks, label: await page.textContent('#device-label') });
   if (once) {
     await page.click('#advanced summary');
     await page.selectOption('#engine', once.engine);
@@ -94,6 +163,9 @@ async function run(context, label, { cancel = false, once = null } = {}) {
 }
 
 await novelty(await browser.newContext());
+await suggested(await browser.newContext(), engineName === 'webkit' ? 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)' : 'Mesa Intel(R) Graphics (RPL-S)', engineName === 'webkit' ? 'Apple M2' : 'Intel 13th/14th-gen Core desktop');
+if (engineName !== 'webkit') await generic(await browser.newContext());
+else await generic(await browser.newContext({ ...devices['iPhone 15'] }));
 await run(await browser.newContext(), 'full');
 if (engineName === 'webkit') await run(await browser.newContext({ ...devices['iPhone 15'] }), 'emulated iPhone 15');
 await run(await browser.newContext(), 'cancel', { cancel: true });

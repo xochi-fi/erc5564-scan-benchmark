@@ -2,18 +2,20 @@
 
 How fast does a phone, tablet or computer browser scan announcements?
 
-An iPhone 17 Pro in a browser scans about as fast as the Bazzite desktop in Bun ([scan cost](scan-cost.md)): the SDK within 12%, libsecp256k1 WASM faster ([submitted devices](../METHODS.md#submitted-devices)). No phone has run without the JIT yet; the table runs the page's code in Bun on a Turing node with JavaScriptCore's JIT on and off.
+An iPhone 17 Pro in a browser scans about as fast as the i7-13700K desktop in Bun ([scan cost](scan-cost.md)): the SDK within 12%, libsecp256k1 WASM faster ([hardware](../README.md#hardware)). No phone has run without the JIT yet; the table runs the page's code in Bun on a Cortex-A76 node with JavaScriptCore's JIT on and off.
 
 <!-- generated:device-bench -->
 | Host | Runtime | JIT | Engine | Announcements | ms per announcement |
 | --- | --- | --- | --- | ---: | ---: |
-| turing-node-3 | bun 1.4.4 (JavaScriptCore) | on | crypto | 1,000 (1.75 s run) | 1.75 |
-| turing-node-3 | bun 1.4.4 (JavaScriptCore) | off (`BUN_JSC_useJIT=0`) | crypto | 1,000 | 10.86 |
-| turing-node-3 | bun 1.4.4 (JavaScriptCore) | on | sdk | 1,000 (1.68 s run) | 1.68 |
-| turing-node-3 | bun 1.4.4 (JavaScriptCore) | off (`BUN_JSC_useJIT=0`) | sdk | 1,000 | 11.04 |
+| Cortex-A76 (Turing RK1) node 3 | bun 1.4.4 (JavaScriptCore) | on | crypto | 1,000 (1.75 s run) | 1.75 |
+| Cortex-A76 (Turing RK1) node 3 | bun 1.4.4 (JavaScriptCore) | off (`BUN_JSC_useJIT=0`) | crypto | 1,000 | 10.86 |
+| Cortex-A76 (Turing RK1) node 3 | bun 1.4.4 (JavaScriptCore) | on | sdk | 1,000 (1.68 s run) | 1.68 |
+| Cortex-A76 (Turing RK1) node 3 | bun 1.4.4 (JavaScriptCore) | off (`BUN_JSC_useJIT=0`) | sdk | 1,000 | 11.04 |
 <!-- /generated:device-bench -->
 
 The [page](https://xochi-fi.github.io/erc5564-scan-benchmark/) runs every engine in one tap and submits them as one issue; a [workflow](../.github/workflows/device-bench.yml) checks it with [`record.ts`](../src/device-bench/record.ts) and opens a pull request. Timings that pass those checks could still be fabricated.
+
+A browser cannot see the CPU, so desktops name it ([method](../METHODS.md#device-bench)).
 
 ```sh
 bun run device-bench:build && bun run device-bench:serve     # http://127.0.0.1:8790/; --host takes a tailnet IP

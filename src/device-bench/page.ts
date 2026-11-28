@@ -1,8 +1,8 @@
 // Device bench app, loaded as app.js after the static page has painted. The fixture (fixture.js) and the
 // workers load only when the user taps Run, each as a visible step with a timeout. If a worker cannot start,
 // the JS engines scan on the page in small steps.
-import { detectApp, deviceLabel, fromHints, iphoneCandidates, jitGuess, parseUserAgent } from './detect.ts';
-import { novelty, sortEntries, type Entry } from './recorded.ts';
+import { detectApp, deviceLabel, fromHints, iphoneCandidates, jitGuess, parseUserAgent, suggestModel, type Hints } from './detect.ts';
+import { byMachine, HOSTS, isGeneric, machineName, models, novelty, type Entry } from './recorded.ts';
 import { runScan, type PackedFixture } from './scan.ts';
 
 declare const PAGE_VERSION: string;
@@ -41,7 +41,12 @@ function setState(state: State, message = '') {
   show('cancel', state === 'running');
   show('progress-box', state === 'running');
   show('share', state !== 'running' && runs.length > 0);
-  $<HTMLButtonElement>('submit').disabled = state !== 'done' || !runs.length || !runs.every(r => r.verified) || lockdownMismatch();
+  updateSubmit();
+}
+function updateSubmit() {
+  const done = document.body.dataset.state === 'done';
+  $<HTMLButtonElement>('submit').disabled = !done || !runs.length || !runs.every(r => r.verified) || lockdownMismatch() || !modelOk();
+  $('need-model').textContent = !done || !runs.length || modelOk() ? '' : awaitingConfirm() ? 'Confirm the suggested CPU or model, or correct it.' : 'Name the CPU or model above, or tick "I don\'t know".';
 }
 
 let worker: Worker | null = null;
@@ -67,7 +72,49 @@ const hasWasm = typeof WebAssembly === 'object';
 const candidates = parsed.device === 'iPhone' ? iphoneCandidates(screen.width, screen.height, devicePixelRatio) : [];
 const jit = jitGuess(parsed.os, hasWasm);
 const detected: Record<string, unknown> = { ...parsed, app, deviceCandidates: candidates, ...jit, uaChModel: null, uaChPlatform: null, uaChPlatformVersion: null };
-input('device').value = candidates.length ? `${candidates.length === 1 ? candidates[0] : candidates.join(' or ')} (guess: pick one)` : deviceLabel(parsed.device, parsed.arch);
+// A browser cannot see the CPU: desktops detect as "Linux PC (x86-64)" or "Mac", iPhones as a screen-size guess.
+// Those ask for the model, suggesting known machines; leaving it unnamed takes an explicit "I don't know".
+let fallback = deviceLabel(parsed.device, parsed.arch);
+const guess = candidates.length ? `${candidates.join(' or ')} (guess: pick one)` : '';
+const needsModel = candidates.length > 0 || isGeneric(fallback);
+const unknown = () => needsModel && input('unknown').checked;
+const deviceName = () => unknown() ? fallback : input('device').value.trim();
+// A suggestion from the browser's hints needs the user's confirmation; a typed name is its own confirmation.
+function webglRenderer(): string | null {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    if (!gl) return null;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) || null;
+  } catch { return null; }
+}
+const hintData: Hints = { renderer: needsModel ? webglRenderer() : null, threads: navigator.hardwareConcurrency ?? null, memoryGiB: (navigator as { deviceMemory?: number }).deviceMemory ?? null,
+  arch: parsed.arch, bitness: null, model: null, platformVersion: null, screen: `${screen.width}x${screen.height}@${devicePixelRatio}` };
+let suggestion: { label: string; name: string } | null = null;
+function applySuggestion() {
+  const before = suggestion?.name;
+  suggestion = needsModel ? suggestModel(parsed.os, hintData) : null;
+  Object.assign(detected, { hints: hintData, suggestion: suggestion?.label ?? null });
+  const field = input('device');
+  if (suggestion && (field.value === '' || field.value === before)) field.value = suggestion.name;
+  show('suggested', !!suggestion);
+  $('suggestion').textContent = suggestion ? `Suggested from this browser: ${suggestion.label}.` : '';
+}
+const awaitingConfirm = () => !!suggestion && !unknown() && deviceName() === suggestion.name && !input('confirm').checked;
+const modelOk = () => unknown() || (deviceName() !== '' && !(needsModel && isGeneric(deviceName())) && !awaitingConfirm());
+if (needsModel) {
+  input('device').placeholder = 'e.g. i7-13700K, M2 MacBook Air, Ryzen 7 5800X';
+  $('device-label').textContent = 'CPU or model (a browser cannot see it)';
+  show('unknown-box', true);
+} else input('device').value = fallback;
+function suggest() {
+  const names = [...(guess ? models(guess).names : []), ...HOSTS.map(h => h.name), ...recorded.filter(e => !e.unknown).map(e => e.device)];
+  $('machines').textContent = '';
+  for (const name of new Set(names)) $('machines').appendChild(Object.assign(document.createElement('option'), { value: name }));
+  $('known').textContent = needsModel ? `Known: ${[input('os').value, detected.arch, navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} threads` : ''].filter(Boolean).join(', ')}. Pick a suggestion if this machine is listed.` : '';
+}
+input('unknown').addEventListener('change', () => { input('device').disabled = input('unknown').checked; summarize(); });
+input('confirm').addEventListener('change', () => summarize());
 input('os').value = [parsed.os, parsed.osVersion].filter(Boolean).join(' ');
 select('class').value = parsed.deviceClass;
 const prefilled = { device: input('device').value, os: input('os').value };
@@ -77,23 +124,24 @@ select('jit').value = jit.jitGuess;
 const lockdownMismatch = () => select('jit').value === 'off-lockdown' && hasWasm;
 // ---- recorded results, built into the page; this device's line and row ----
 const recorded: Entry[] = JSON.parse($('recorded').textContent || '[]');
-const mine = () => ({ device: input('device').value, os: input('os').value, browser: input('browser').value, jit: select('jit').value });
+const mine = () => ({ device: unknown() ? fallback : input('device').value.trim() || guess || fallback, os: input('os').value, browser: input('browser').value, jit: select('jit').value });
 function compare() {
   const engines = runs.length ? [...new Set(runs.map(r => r.engine))] : ENGINES.filter(e => e !== 'wasm' || hasWasm);
   const n = novelty(recorded, mine(), engines);
-  $('novelty').textContent = n.text;
+  const unnamed = needsModel && !unknown() && !input('device').value.trim() && !guess;
+  $('novelty').textContent = unnamed ? 'Name the CPU or model to see whether we have this machine.' : n.text;
   $('novelty').className = n.status === 'covered' ? 'muted' : 'ok';
   $('submit').textContent = n.status === 'covered' ? 'Submit results' : `Submit results (first for this ${({ new: 'device', 'new-browser': 'browser', 'new-engine': 'engine' } as Record<string, string>)[n.status]})`;
-  const me: Entry | null = runs.length ? { ...mine(), device: `This device: ${mine().device}`, ms: Object.fromEntries([...runs].sort((a, b) => a.count - b.count).map(r => [r.engine, r.msPerAnnouncement])) } : null;
+  const me: Entry | null = runs.length ? { ...mine(), ms: Object.fromEntries([...runs].sort((a, b) => a.count - b.count).map(r => [r.engine, r.msPerAnnouncement])) } : null;
   const body = $('compare').querySelector('tbody')!;
   body.textContent = '';
-  for (const e of sortEntries(me ? [...recorded, me] : recorded)) {
+  for (const e of byMachine(me ? [...recorded, me] : recorded)) {
     const tr = body.insertRow();
     if (e === me) tr.className = 'me';
     const name = tr.insertCell();
-    name.textContent = e.device;
+    name.textContent = e === me ? `This device: ${machineName(e)}` : machineName(e);
     const sub = document.createElement('small');
-    sub.textContent = `${e.browser}${e.jit === 'on' ? '' : ' · JIT off'}${n.matches.includes(e) ? ' · same device' : ''}`;
+    sub.textContent = `${e.browser}${e.jit === 'on' ? '' : ' · JIT off'}${n.matches.includes(e) ? ' · same machine' : ''}`;
     name.appendChild(sub);
     for (const k of ['sdk', 'crypto', 'wasm']) tr.insertCell().textContent = e.ms[k] === undefined ? '-' : fmt(e.ms[k]);
   }
@@ -105,23 +153,28 @@ function summarize() {
   $('summary').textContent = `${select('class').selectedOptions[0]?.text} · ${input('os').value} · ${input('browser').value} · JIT ${select('jit').value}. Change these under Advanced.`;
   $('jit-warning').textContent = lockdownMismatch() ? 'Lockdown Mode is not active in this browser: WebAssembly still works. Results labelled this way cannot be submitted.' : '';
   if (runs.length) refreshResult();
+  suggest();
   compare();
+  updateSubmit();
 }
 for (const id of ['device', 'os', 'browser', 'class', 'jit', 'notes']) $(id).addEventListener('input', summarize);
 for (const id of ['class', 'jit']) $(id).addEventListener('change', () => { summarize(); if (document.body.dataset.state === 'done') setState('done', $('message').textContent ?? ''); });
 $('jit-reason').textContent = `Prefilled: ${jit.jitReason}.`;
-$('candidates').textContent = candidates.length ? 'iPhones do not report their model; these share your screen size. Edit it to yours.' : '';
+$('candidates').textContent = candidates.length ? 'iPhones do not report their model; the suggestions share your screen size.' : '';
 const hints = (navigator as unknown as { userAgentData?: { getHighEntropyValues(k: string[]): Promise<Record<string, string>> } }).userAgentData;
 hints?.getHighEntropyValues(['model', 'platform', 'platformVersion', 'architecture', 'bitness']).then(v => {
   detected.uaChModel = v.model || null; detected.uaChPlatform = v.platform || null; detected.uaChPlatformVersion = v.platformVersion || null;
   const h = fromHints(parsed.os, v);
-  if (h.arch) detected.arch = h.arch;
+  if (h.arch) { detected.arch = h.arch; fallback = deviceLabel(parsed.device, h.arch); }
   // Overwrite only what the user has not edited yet.
   const device = input('device'), os = input('os');
-  if (device.value === prefilled.device && !candidates.length) device.value = v.model || deviceLabel(parsed.device, h.arch ?? parsed.arch);
+  if (!needsModel && device.value === prefilled.device) device.value = v.model || fallback;
+  Object.assign(hintData, { arch: h.arch ?? hintData.arch, bitness: v.bitness || null, model: v.model || null, platformVersion: v.platformVersion || null });
+  applySuggestion();
   if (h.osVersion && os.value === prefilled.os) os.value = `${parsed.os} ${h.osVersion}`;
   summarize();
 }).catch(() => {});
+applySuggestion();
 summarize();
 $('signals').textContent = `${ua} · screen ${screen.width}×${screen.height} @${devicePixelRatio}x · ${navigator.hardwareConcurrency ?? '?'} cores · WebAssembly ${hasWasm ? 'yes' : 'no'}`;
 $('estimate').textContent = `Runs ${hasWasm ? 'sdk, crypto and wasm' : 'sdk and crypto'} for about ${TARGET_MS / 1000} s each: under ${hasWasm ? 30 : 20} s on most devices, ${BUDGET_MS / 60_000} min at most.`;
@@ -244,7 +297,7 @@ function submission(): Record<string, unknown> | null {
   if (!runs.length || !fixture) return null;
   return {
     kind: 'device-bench', pageVersion: PAGE_VERSION, startedAt,
-    device: input('device').value.trim(), deviceClass: select('class').value, os: input('os').value.trim(), browser: input('browser').value.trim(),
+    device: deviceName(), deviceUnknown: unknown(), deviceClass: select('class').value, os: input('os').value.trim(), browser: input('browser').value.trim(),
     jit: select('jit').value, notes: input('notes').value.trim() || null,
     detected, userAgent: ua, screen: { width: screen.width, height: screen.height, devicePixelRatio },
     hardwareConcurrency: navigator.hardwareConcurrency ?? null, webAssembly: hasWasm, secureContext: window.isSecureContext,

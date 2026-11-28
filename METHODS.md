@@ -38,19 +38,12 @@ flowchart LR
 
 | Label in data | Hardware and OS | Pinning | Used for |
 | --- | --- | --- | --- |
-| `bazzite` | Desktop, Intel i7-13700K, 32 GB RAM, Bazzite 45 | Wallet on P-core threads 0,2,4,6; paged-discovery chain server on 8,10 | Scan-cost controls and profiles, all later experiments |
-| `turing-node-1..3` | Turing Pi RK1 modules (Rockchip RK3588, Cortex-A76 cores 4–7), 8 GB (node 1) / 16 GB (nodes 2–3); kernels 5.10.160-rockchip (node 1), 6.1.0-1012-rockchip (node 2), 6.1.0-1025-rockchip (node 3) | `taskset -c 4-7`; paged-discovery wallet on 4–6, server on 7 | Scan cost (node 1), paged discovery, shared feed |
-| Apple M1 | MacBook, Apple M1, 8 GiB RAM | none | Scan-cost initial sweep and retained-set control |
+| `bazzite` | i7-13700K (Bazzite): desktop, Intel i7-13700K, 32 GB RAM, Bazzite 45 | Wallet on P-core threads 0,2,4,6; paged-discovery chain server on 8,10 | Scan-cost controls and profiles, all later experiments |
+| `turing-node-1..3` | Cortex-A76 (Turing RK1): Turing Pi RK1 modules (Rockchip RK3588, Cortex-A76 cores 4–7), 8 GB (node 1) / 16 GB (nodes 2–3); kernels 5.10.160-rockchip (node 1), 6.1.0-1012-rockchip (node 2), 6.1.0-1025-rockchip (node 3) | `taskset -c 4-7`; paged-discovery wallet on 4–6, server on 7 | Scan cost (node 1), paged discovery, shared feed |
+| Apple M1 | Apple M1 (MacBook): 8 GiB RAM | none | Scan-cost initial sweep and retained-set control |
 | Software | Bun 1.4.4, unmodified [`@scopelift/stealth-address-sdk`](https://github.com/ScopeLift/stealth-address-sdk) 1.0.0-beta.5 ([`88bcc27c`](https://github.com/ScopeLift/stealth-address-sdk/tree/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2)); browser runs in Chromium 150.0.7871.250, Orca Electron 43.8.10 | | |
 
-### Submitted devices
-
-<!-- generated:device-bench-devices -->
-| Device | OS | Browser | JIT | SDK, ms per announcement | crypto, ms per announcement | WASM, ms per announcement |
-| --- | --- | --- | --- | ---: | ---: | ---: |
-| iPhone 17 Pro | iOS 18.7 | DuckDuckGo 27.2 | on | 0.54 | 0.54 | 0.087 |
-| i7-13700K (Bazzite) | Linux | Firefox 161.0 | on | 1.20 | 1.20 | 0.11 |
-<!-- /generated:device-bench-devices -->
+Submitted devices and host rates: [README hardware table](README.md#hardware).
 
 ## Live RPC
 
@@ -182,7 +175,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | --- | --- |
 | `scripts/paged-discovery.sh PLAN` | Check, tests, fixtures, sweep, archive; PLAN is `bazzite`, `turing`, `smoke` or a [repeat plan](src/paged-discovery/matrix/) |
 | `REUSE_NODE_MODULES`, `REUSE_FIXTURES`, `BUN`, `REPETITIONS`, `FIRST_REPETITION`, `SEED` | Reuse and repeat options |
-| `HOST_LABEL`, `WALLET_CPUS`, `CHAIN_CPUS`, `CONTROL_CPUS` | `bazzite*` plans default to the [Bazzite pinning](#hosts-and-software); others to the hostname, unpinned |
+| `HOST_LABEL`, `WALLET_CPUS`, `CHAIN_CPUS`, `CONTROL_CPUS` | `bazzite*` plans default to the [i7-13700K pinning](#hosts-and-software); others to the hostname, unpinned |
 | `COOLDOWN_C` | Max thermal zone before each sample; 70 °C for `repeat-turing` |
 | `HOST_GATE`, `ALLOW_BUSY_HOST`, `GATE_*` | Gate, default for `repeat-bazzite*`: 8 GiB available, 100 swap pages/s, PSI some avg60 1.0 |
 
@@ -226,7 +219,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 
 | Revisit when | Assumed budget | Breaks at |
 | --- | --- | ---: |
-| Daily Turing scan time | 3 min CPU at [scan-cost](docs/scan-cost.md) rates, SDK or native libsecp256k1 | ~100k/day or ~1M/day |
+| Daily Cortex-A76 scan time | 3 min CPU at [scan-cost](docs/scan-cost.md) rates, SDK or native libsecp256k1 | ~100k/day or ~1M/day |
 | Daily feed bytes | 60 MB at ~620 B (2 × best format) | ~100k/day |
 | Wallets cover Umbra-scale streams | — | ~100k per chain |
 
@@ -244,6 +237,15 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Agreement | Same `from`, `to`, `sha256`: agreed. Same `from`, lower `to` on one feed: agreed up to it if rows match. Otherwise stop, hold the checkpoint and retry later or cross-check RPC ([RPC recovery](docs/rpc-recovery.md)) |
 | Two sources | Nodes drop logs silently too ([Erigon #16364, Nethermind #9178](https://docs.envio.dev/blog/nodes-silently-miss-events)) |
 | Left out | Signed page commitments, until log indexes have proofs (drafts [EIP-7745](https://eips.ethereum.org/EIPS/eip-7745), [EIP-8304](https://eips.ethereum.org/EIPS/eip-8304), EIP-7792); Umbra |
+
+## Device bench
+
+| Item | Rule |
+| --- | --- |
+| Full run | Each engine timed on 250 announcements, then sized to about 5 s (fixture repeated past 10,000), 3 min cap; every run checked against the fixture schedule |
+| Device name | A browser cannot see the CPU: from page v11 a detected desktop name or iPhone screen guess needs the CPU or model, or `deviceUnknown: true`. The page suggests one from the WebGL renderer, thread count and client hints, which the user confirms; the hints are recorded |
+| Machine | Runs group by machine name; a run named after a [host](#hosts-and-software) joins that host. Each unknown device is its own machine |
+| Validation | Schema, pinned fixture digests, each run's oracle, 0.01–2,000 ms per announcement; the floor is a third of native libsecp256k1 on one i7-13700K thread |
 
 ## Commands
 

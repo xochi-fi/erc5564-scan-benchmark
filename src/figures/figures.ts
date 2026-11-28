@@ -7,7 +7,8 @@ import {
   CHAIN_LABELS, ROOT, STRATEGIES, bestRetrieval, chainLatest, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
   pagedRepeat, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
-import { deviceRates, readJson, SHORT_RUN_MS, type DeviceRate } from './data.ts';
+import { readJson } from './data.ts';
+import { hostByLabel } from '../device-bench/recorded.ts';
 import { FAULTS } from './tables.ts';
 import { circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
@@ -70,16 +71,6 @@ function tickRow(out: string[], scale: (v: number) => number, W: number, top: nu
 
 // ---- 1. scan time against real announcement volume ----------------------------
 
-// Recorded devices per engine. Up to two per engine carry labels; beyond that, the fastest and slowest, with the count.
-const DEVICE_ENGINES = [['sdk', 'SDK'], ['wasm', 'WASM']] as const;
-export function deviceSpread(engine: string, rates = deviceRates()) {
-  const all = rates.filter(d => d.engine === engine).sort((a, b) => a.ms - b.ms);
-  const shown = all.length <= 2 ? all : [all[0]!, all.at(-1)!];
-  const clip = (s: string) => s.length > 22 ? `${s.slice(0, 21)}…` : s;
-  const name = (d: DeviceRate) => `${clip(d.device)} in ${d.browser.replace(/\s*\d.*$/, '')}${d.jit === 'on' ? '' : ' (JIT off)'}`;
-  const rank = (d: DeviceRate) => all.length > 2 ? `${d === all[0] ? 'fastest' : 'slowest'} of ${all.length}` : '';
-  return { all, shown, name, rank };
-}
 const perEach = (s: number) => s < 1e-4 ? `${fmt(s * 1e6, s < 1e-5 ? 1 : 0)} µs` : `${fmt(s * 1e3, 2)} ms`;
 // Lines and bands drawn since `from`, clipped to the plot frame; marks and text move above them, unclipped.
 function clipSeries(out: string[], from: number, id: string, L: number, T: number, R: number, B: number) {
@@ -94,14 +85,14 @@ function clipSeries(out: string[], from: number, id: string, L: number, T: numbe
 const FASTEST_DASH = ' stroke-dasharray="6 4"';
 const HALO = ' stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
 interface RateLine { machine: string; engine: string; rate: number; cls: string; fastest: boolean; note: string[]; marks: [n: number, seconds: number, tip: string][] }
+const styleOf = (l: RateLine) => ` stroke-width="2"${l.fastest ? FASTEST_DASH : ''}`;
 /** Wall time per announcement (scan-vs-volume) or single-thread CPU time (scan-budget: threads cut wall time, not CPU). */
-function machineLines(cpu: boolean): { lines: RateLine[]; bands: [cls: string, fastest: boolean, lo: number, hi: number][] } {
+function machineLines(cpu: boolean): RateLine[] {
   const engines = scanEngines();
   const lines: RateLine[] = [];
-  const names: Record<string, string> = { bazzite: 'i7-13700K', 'turing-node-1': 'Cortex-A76' };
   scanCost().forEach((h, i) => {
     const host = engineHeadlines()[i]!;
-    const machine = names[host.host]!, cls = i === 0 ? 's1' : 's2';
+    const machine = hostByLabel(host.host)!.short, cls = i === 0 ? 's1' : 's2';
     lines.push({ machine, engine: 'SDK', rate: (h.before + h.after) / 2 / 1e5, cls, fastest: false, note: [],
       marks: [[1e5, h.before, '100k control before'], [1e5, h.after, '100k control after'], [1e6, h.million, '1M run']] });
     const { engine, threads } = cpu ? { engine: 'native', threads: 1 } : host.best;
@@ -110,28 +101,12 @@ function machineLines(cpu: boolean): { lines: RateLine[]; bands: [cls: string, f
       rate: cpu ? perAnnouncement(engines, host.host, engine, threads, true)! : host.best.seconds,
       marks: [[1e5, point(1e5), `${kilo(1e5)}`], [1e6, point(1e6), `${kilo(1e6)}`]] });
   });
-  const hosts = [...lines];
-  const bands: [string, boolean, number, number][] = [];
-  for (const [engine, engineName] of DEVICE_ENGINES) {
-    const { all, shown, name, rank } = deviceSpread(engine);
-    const fastest = engine !== 'sdk';
-    if (all.length > 2) bands.push(['s3', fastest, all[0]!.ms / 1000, all.at(-1)!.ms / 1000]);
-    for (const d of shown) {
-      const rate = d.ms / 1000;
-      const on = hosts.find(h => h.fastest === fastest && Math.abs(Math.log(rate / h.rate)) < Math.log(1.25));
-      lines.push({ machine: name(d), engine: engineName, rate, cls: 's3', fastest, marks: [[d.count, d.scanMs / 1000, `${fmt(d.count)} in browser`]],
-        note: [...(rank(d) ? [rank(d)] : []), ...(d.scanMs < SHORT_RUN_MS ? [`${fmt(d.scanMs / 1000, 2)} s run`] : []), ...(on ? [`on the ${on.machine} line`] : [])] });
-    }
-  }
-  return { lines, bands };
+  return lines;
 }
 /** Bands and lines across [lo, hi] announcements; returns the right-end labels. Call between plotStart and clipSeries. */
-function drawRates(out: string[], lines: RateLine[], bands: [string, boolean, number, number][], x: (v: number) => number, y: (v: number) => number, lo: number, hi: number) {
-  for (const [, , a, b] of bands) {
-    out.push(`<polygon points="${[[lo, a], [hi, a], [hi, b], [lo, b]].map(([n, r]) => `${Math.round(x(n!))},${Math.round(y(n! * r!))}`).join(' ')}" class="band"/>`);
-  }
-  for (const l of lines) out.push(line(x(lo), y(lo * l.rate), x(hi), y(hi * l.rate), l.cls, ` stroke-width="2"${l.fastest ? FASTEST_DASH : ''}`));
-  return lines.map(l => [y(hi * l.rate), `${l.machine}${l.cls === 's3' ? ',' : ''} ${l.engine} ${perEach(l.rate)}`, 'label ink', l.cls, ` stroke-width="2"${l.fastest ? FASTEST_DASH : ''}`, l.note.join(', ') || undefined] as EndLabel);
+function drawRates(out: string[], lines: RateLine[], x: (v: number) => number, y: (v: number) => number, lo: number, hi: number) {
+  for (const l of lines) out.push(line(x(lo), y(lo * l.rate), x(hi), y(hi * l.rate), l.cls, styleOf(l)));
+  return lines.map(l => [y(hi * l.rate), `${l.machine} ${l.engine} ${perEach(l.rate)}`, 'label ink', l.cls, styleOf(l), l.note.join(', ') || undefined] as EndLabel);
 }
 type EndLabel = [y: number, label: string, cls: string, key: string, style: string, note?: string | undefined];
 const endLabelWidth = (ends: EndLabel[]) => 38 + Math.max(...ends.flatMap(([, label, , , , note]) => [label.length * 7.6, (note ?? '').length * 7]));
@@ -147,16 +122,23 @@ function endLabels(out: string[], ends: EndLabel[], R: number, T: number) {
     if (note) out.push(text(R + 38, ly + 21, note, 'small muted'));
     lastY = ly + (note ? 16 : 0);
   }
+  return lastY;
 }
 
 function scanVsVolume(): string {
-  const { lines, bands } = machineLines(false);
+  const lines = machineLines(false);
   const W = 800, L = 96, T = 66, B = 456;
-  const ends0 = drawRates([], lines, bands, v => v, v => v, 1, 1e6);
-  const R = W - 20 - endLabelWidth(ends0);
+  const ends0 = drawRates([], lines, v => v, v => v, 1, 1e6);
+  // The largest real history, Umbra on Polygon PoS, read off each line; listed under the line labels, off the plot.
+  const LARGEST = 'Polygon PoS';
+  const chains = chainVolume();
+  const largest = chains.find(c => CHAIN_LABELS[c.chain] === LARGEST)!.umbra!;
+  const duration = (s: number) => (s < 1 ? `${fmt(s, 2)} s` : s < 120 ? `${fmt(s)} s` : `${fmt(s / 60, 1)} min`);
+  const rows = [...new Set(lines.map(l => l.machine))].map(m => `${m}: ${lines.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${l.engine}`).join(', ')}`);
+  const readoutHead = `Umbra on ${LARGEST} (${fmt(largest)}), grey line:`;
+  const R = W - 20 - Math.max(endLabelWidth(ends0), 12 + Math.max(...[readoutHead, ...rows].map(r => r.length * 7)));
   const x = logScale(1, 1e6, L, R);
   const y = logScale(1e-7, 1e4, B, T);
-  const chains = chainVolume();
   const out: string[] = [
     text(20, 30, 'Scan time vs announcements', 'title ink'),
     text(20, 54, 'seconds, log scale', 'small muted'),
@@ -172,29 +154,19 @@ function scanVsVolume(): string {
   out.push(line(L, B, R, B, 'axis'), line(L, T, L, B, 'axis'));
   out.push(text(R, B + 40, 'announcements, log scale', 'small muted', 'end'));
   const plotStart = out.length;
-  const ends = drawRates(out, lines, bands, x.scale, y.scale, 1, 1e6);
+  const ends = drawRates(out, lines, x.scale, y.scale, 1, 1e6);
   for (const l of lines) for (const [n, s, what] of l.marks) {
     const tip = `${l.machine}, ${l.engine}, ${what}: ${fmt(s, 3)} s`;
     out.push(l.fastest ? circle(x.scale(n), y.scale(s), 4, `${l.cls} hollow`, tip, ' stroke-width="2"') : circle(x.scale(n), y.scale(s), 4.5, l.cls, tip));
   }
 
-  // The largest real history, Umbra on Polygon PoS, read off each line.
-  const LARGEST = 'Polygon PoS';
-  const largest = chains.find(c => CHAIN_LABELS[c.chain] === LARGEST)!.umbra!;
   const lx = x.scale(largest);
   out.push(line(lx, B, lx, y.scale(largest * Math.max(...lines.map(l => l.rate))), 'axis', ' stroke-width="1.5" stroke-dasharray="3 3"'));
   for (const l of lines) out.push(circle(lx, y.scale(largest * l.rate), 3, 'ink', `${l.machine}, ${l.engine}, Umbra on ${LARGEST} (${fmt(largest)}): ${fmt(largest * l.rate, 1)} s`));
   clipSeries(out, plotStart, 'scan-plot', L, T, R, B);
-  endLabels(out, ends, R, T);
-  const duration = (s: number) => (s < 1 ? `${fmt(s, 2)} s` : s < 120 ? `${fmt(s)} s` : `${fmt(s / 60, 1)} min`);
-  const machines = [...new Set(lines.map(l => l.machine))];
-  // A row too wide for the space left of the marker splits after the machine name, clear of the y-axis ticks.
-  const rows = machines.flatMap(m => {
-    const values = lines.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${l.engine}`).join(', ');
-    return (m.length + values.length + 2) * 6 > lx - L - 16 ? [`${m}:`, values] : [`${m}: ${values}`];
-  });
-  [`Umbra on ${LARGEST}`, `${fmt(largest)} announcements`, ...rows].forEach((row, i, all) =>
-    out.push(text(lx - 8, B - 10 - (all.length - 1 - i) * 18, row, `${i === 0 ? 'label ink' : i === 1 ? 'small muted' : 'small ink'} gap`, 'end', HALO)));
+  const below = endLabels(out, ends, R, T) + 40;
+  [readoutHead, ...rows].forEach((row, i) =>
+    out.push(text(R + 12, below + i * 18, row, i === 0 ? 'small muted' : 'small ink')));
 
   // Ticks: each real chain's full announcement history, read against the x-axis as a full-history scan.
   out.push(text(20, B + 72, 'Real chains, total announcements to date', 'label ink'));
@@ -572,14 +544,14 @@ const PERFOMR2_DETECTOR_S_PER_MESSAGE = OMR['PerfOMR2']!.detectorMs[0]! / 1000;
 
 
 function scanBudget(): string {
-  const { lines, bands } = machineLines(true);
+  const lines = machineLines(true);
   const W = 800, L = 96, T = 66, B = 320;
   const omr: [rate: number, label: string][] = [[PERFOMR2_DETECTOR_S_PER_MESSAGE, 'PerfOMR2 detector'], [DOS_PERFOMR_DETECTOR_S_PER_MESSAGE, 'DoS-PerfOMR detector']];
   const OMR_STYLE = ' stroke-width="1.5" stroke-dasharray="2 3"';
   const omrEnds = (y: (v: number) => number): EndLabel[] => [
     ...omr.map(([rate, label]) => [y(1e7 * rate), label, 'small muted', 'axis', OMR_STYLE] as EndLabel),
     [y(OMR_CLIENT_S), 'DoS-PerfOMR recipient', 'small muted', 'axis', OMR_STYLE]];
-  const R = W - 20 - endLabelWidth([...drawRates([], lines, bands, v => v, v => v, 1, 1), ...omrEnds(v => v)]);
+  const R = W - 20 - endLabelWidth([...drawRates([], lines, v => v, v => v, 1, 1), ...omrEnds(v => v)]);
   const x = logScale(1e-3, 1e7, L, R);
   const y = logScale(1e-5, 1e6, B, T);
   const out: string[] = [
@@ -600,7 +572,7 @@ function scanBudget(): string {
   // Cited OMR costs for comparison (literature, not measured here), grey and dotted.
   for (const [rate] of omr) out.push(line(x.scale(1e-3), y.scale(1e-3 * rate), x.scale(1e7), y.scale(1e7 * rate), 'axis', OMR_STYLE));
   out.push(line(x.scale(1e-3), y.scale(OMR_CLIENT_S), x.scale(1e7), y.scale(OMR_CLIENT_S), 'axis', OMR_STYLE));
-  const ends = [...drawRates(out, lines, bands, x.scale, y.scale, 1e-3, 1e7), ...omrEnds(y.scale)];
+  const ends = [...drawRates(out, lines, x.scale, y.scale, 1e-3, 1e7), ...omrEnds(y.scale)];
   // Where the A76 lines pass DoS-PerfOMR's recipient time.
   const [a76, a76Fast] = lines.filter(l => l.machine === 'Cortex-A76');
   for (const [l, dx, dy, anchor] of [[a76!, -8, -10, 'end'], [a76Fast!, 10, 20, 'start']] as const) {

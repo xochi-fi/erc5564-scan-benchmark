@@ -5,13 +5,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
-  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
+  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
   spamCost, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
-import { entries } from '../device-bench/recorded.ts';
+import { byMachine, entries, hostByLabel, hostName, machineName, norm, type Entry } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -55,12 +55,12 @@ function scanEnginesTable() {
         ...each.flatMap((value, i) => [fixed(value! * 1e6, 1), `${fixed(sdk[i]! / value!, 1)}×`])]);
     }
   }
-  return table(['Engine', 'Threads', 'Bazzite, µs', 'Speed-up', 'Turing node 1, µs', 'Speed-up'], ['l', 'r', 'r', 'r', 'r', 'r'], out);
+  return table(['Engine', 'Threads', `${hostName(hosts[0]!, 'short')}, µs`, 'Speed-up', `${hostName(hosts[1]!, 'short')}, µs`, 'Speed-up'], ['l', 'r', 'r', 'r', 'r', 'r'], out);
 }
 
 // ---- paged discovery ----------------------------------------------------------
 
-const PAGED_HOST_LABELS: Record<string, string> = { bazzite: 'Bazzite i7-13700K', turing: 'Turing RK1 A76 (nodes 1-3)' };
+const PAGED_HOST_LABELS: Record<string, string> = { bazzite: hostName('bazzite'), turing: `${hostName('turing')} nodes 1-3` };
 const SINGLE_HOST: Record<string, string> = { bazzite: 'bazzite', turing: 'turing-node-1' };
 const repeatSpread = (row: Row, metric: string, digits: number) => {
   const median = num(row[`${metric}Median`]);
@@ -272,7 +272,7 @@ const feedSpread = (values: number[]) => {
   const { median, min, max } = spreadOf(values);
   return `${ms(median)} [${ms(min)}–${ms(max)}]`;
 };
-const REMOTE_LABEL: Record<string, [label: string, rpcDir: string]> = { bazzite: ['Bazzite', ''], 'turing-node-3': ['Turing node 3', 'turing-node-3'] };
+const REMOTE_LABEL: Record<string, [label: string, rpcDir: string]> = { bazzite: [hostName('bazzite'), ''], 'turing-node-3': [hostName('turing-node-3'), 'turing-node-3'] };
 /** Remote feed (sequential and concurrent GETs) against live RPC without its pacing wait, per host and mode. */
 function feedTable() {
   const rows: string[][] = [];
@@ -394,9 +394,9 @@ function realTimingTable() {
   const t = realTiming('turing-node-3').timing;
   const each = (ms: number[], n: number) => { const s = spreadOf(ms.map(v => v / n)); return `${fixed(s.median, 3)} [${fixed(s.min, 3)}-${fixed(s.max, 3)}]`; };
   return table(['Host', 'Input', 'Announcements', 'ms each, median [min-max]'], ['l', 'l', 'r', 'r'], [
-    ['Turing node 3', 'Real, scheme 1 without defects', fixed(t.clean, 0), each(t.cleanMs, t.clean)],
-    ['Turing node 3', 'Synthetic, same count', fixed(t.clean, 0), each(t.syntheticMs, t.clean)],
-    ['Turing node 3', 'Real, all (defects throw early)', fixed(t.all, 0), each(t.allMs, t.all)],
+    [hostName('turing-node-3'), 'Real, scheme 1 without defects', fixed(t.clean, 0), each(t.cleanMs, t.clean)],
+    [hostName('turing-node-3'), 'Synthetic, same count', fixed(t.clean, 0), each(t.syntheticMs, t.clean)],
+    [hostName('turing-node-3'), 'Real, all (defects throw early)', fixed(t.all, 0), each(t.allMs, t.all)],
   ]);
 }
 
@@ -413,7 +413,7 @@ function pagedBatchedTable() {
     [...groups.values()].map(g => {
       const seq = g.find(r => r.verifyMode === 'sequential'), bat = g.find(r => r.verifyMode === 'batched');
       const r = (seq ?? bat)!;
-      return [({ bazzite: 'Bazzite i7-13700K', turing: 'Turing RK1 A76 (nodes 2-3)' } as Record<string, string>)[r.host!] ?? r.host!, fixed(Number(r.count), 0), r.scenario === 'cold' ? 'cold rescan' : '64-block catch-up', r.pageBlocks!, r.matches!,
+      return [({ bazzite: hostName('bazzite'), turing: `${hostName('turing')} nodes 2-3` } as Record<string, string>)[r.host!] ?? r.host!, fixed(Number(r.count), 0), r.scenario === 'cold' ? 'cold rescan' : '64-block catch-up', r.pageBlocks!, r.matches!,
         cell(seq, 'verifyS', 2), cell(bat, 'verifyS', 2), cell(seq, 'totalS', 1), cell(bat, 'totalS', 1), `${Number(seq?.tainted ?? 0) + Number(bat?.tainted ?? 0)}/${Number(seq?.n ?? 0) + Number(bat?.n ?? 0)}`];
     }));
 }
@@ -422,23 +422,31 @@ function pagedBatchedTable() {
 
 const benchMs = (x: number) => fixed(x, x < 0.1 ? 3 : 2);
 
-/** Proxy runs: the page's code in Bun on a Turing node, the stand-in for a phone without the JIT. */
+/** Proxy runs: the page's code in Bun on a Cortex-A76 node, the stand-in for a phone without the JIT. */
 function benchTable() {
   const rows = benchProxies();
   return table(['Host', 'Runtime', 'JIT', 'Engine', 'Announcements', 'ms per announcement'], ['l', 'l', 'l', 'l', 'r', 'r'],
-    rows.map(r => [r.host, `${r.runtime} (JavaScriptCore)`, r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)', r.engine,
+    rows.map(r => [hostName(r.host), `${r.runtime} (JavaScriptCore)`, r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)', r.engine,
       `${fixed(r.count, 0)}${r.scanMs < SHORT_RUN_MS ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, benchMs(r.msPerAnnouncement)]));
 }
 
-const BENCH_ENGINES: [engine: string, label: string][] = [['sdk', 'SDK'], ['crypto', 'crypto'], ['wasm', 'WASM']];
-/** METHODS.md hardware view: one row per submitted device, browser and JIT; each engine's longest run. */
-function benchDevicesTable() {
-  const all = entries(benchResults());
-  const header = ['Device', 'OS', 'Browser', 'JIT', ...BENCH_ENGINES.map(([, label]) => `${label}, ms per announcement`)];
-  const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', ...BENCH_ENGINES.map(() => 'r' as const)];
-  if (all.length === 0) return table(header, align, [['No results yet', '', '', '', ...BENCH_ENGINES.map(() => '')]]);
-  return table(header, align, all.map(e => [e.device, e.os, e.browser, e.jit,
-    ...BENCH_ENGINES.map(([engine]) => e.ms[engine] === undefined ? '-' : benchMs(e.ms[engine]!))]));
+const HARDWARE_ENGINES: [engine: string, label: string][] = [['sdk', 'SDK'], ['wasm', 'WASM'], ['native', 'native']];
+const HARDWARE_ROWS = 10;
+/** How much faster the row's best engine is than its SDK. */
+const speedUp = (ms: Record<string, number>) => {
+  const best = Math.min(...HARDWARE_ENGINES.map(([engine]) => ms[engine] ?? Infinity));
+  return ms.sdk === undefined || !Number.isFinite(best) ? '-' : `${fixed(ms.sdk / best, 1)}×`;
+};
+/** README hardware view: the benchmark hosts (pinned Bun) and submitted devices, grouped by machine, fastest machine first. */
+function hardwareTable() {
+  const hosts: Entry[] = engineHeadlines().map(h => ({ device: hostByLabel(h.host)!.name, os: '', browser: 'Bun (pinned)', jit: 'on',
+    ms: { sdk: h.sdk * 1e3, wasm: h.wasm * 1e3, native: h.native * 1e3 } }));
+  const all = byMachine([...hosts, ...entries(benchResults())]);
+  const shown = all.slice(0, HARDWARE_ROWS);
+  const rows = shown.map((e, i) => [i > 0 && !e.unknown && !shown[i - 1]!.unknown && norm(shown[i - 1]!.device) === norm(e.device) ? '' : machineName(e),
+    `${e.browser}${e.jit === 'on' ? '' : ', JIT off'}`, ...HARDWARE_ENGINES.map(([engine]) => e.ms[engine] === undefined ? '-' : benchMs(e.ms[engine]!)), speedUp(e.ms)]);
+  const more = all.length > HARDWARE_ROWS ? ` Top ${HARDWARE_ROWS} of ${all.length} rows; all submissions are in [data/device-bench](data/device-bench/).` : '';
+  return `${table(['Machine', 'Runtime', ...HARDWARE_ENGINES.map(([, label]) => `${label}, ms`), 'Speed-up'], ['l', 'l', 'r', 'r', 'r', 'r'], rows)}${more ? `\n\n${more.trim()}` : ''}`;
 }
 
 // ---- umbra -----------------------------------------------------------------------
@@ -488,7 +496,7 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'freshness': ['docs/freshness.md', freshnessTable],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
   'device-bench': ['docs/device-bench.md', benchTable],
-  'device-bench-devices': ['METHODS.md', benchDevicesTable],
+  hardware: ['README.md', hardwareTable],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   feed: ['docs/feed-format.md', feedBuildTable],

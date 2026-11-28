@@ -3,15 +3,15 @@
   "chain": "ethereum",
   "chainId": 1,
   "finalized": [
-   26513717,
-   26513717
+   26517008,
+   26517008
   ],
   "announcements": [
-   302,
-   302
+   303,
+   303
   ],
-  "agreedTo": 26513717,
-  "agreedAnnouncements": 302,
+  "agreedTo": 26517008,
+  "agreedAnnouncements": 303,
   "disagreement": null,
   "pending": false
  },
@@ -19,14 +19,14 @@
   "chain": "base",
   "chainId": 8453,
   "finalized": [
-   63389864,
-   63391707
+   63587449,
+   63587449
   ],
   "announcements": [
    693,
    693
   ],
-  "agreedTo": 63389864,
+  "agreedTo": 63587449,
   "agreedAnnouncements": 693,
   "disagreement": null,
   "pending": false
@@ -35,14 +35,14 @@
   "chain": "arbitrum",
   "chainId": 42161,
   "finalized": [
-   528279494,
-   528279494
+   528399759,
+   528399759
   ],
   "announcements": [
    19,
    19
   ],
-  "agreedTo": 528279494,
+  "agreedTo": 528399759,
   "agreedAnnouncements": 19,
   "disagreement": null,
   "pending": false
@@ -51,14 +51,14 @@
   "chain": "optimism",
   "chainId": 10,
   "finalized": [
-   160134792,
-   160134976
+   160154558,
+   160154732
   ],
   "announcements": [
    2,
    2
   ],
-  "agreedTo": 160134792,
+  "agreedTo": 160154558,
   "agreedAnnouncements": 2,
   "disagreement": null,
   "pending": false
@@ -67,14 +67,14 @@
   "chain": "gnosis",
   "chainId": 100,
   "finalized": [
-   49512901,
-   49512901
+   49520660,
+   49520660
   ],
   "announcements": [
    3,
    3
   ],
-  "agreedTo": 49512901,
+  "agreedTo": 49520660,
   "agreedAnnouncements": 3,
   "disagreement": null,
   "pending": false
@@ -83,14 +83,14 @@
   "chain": "polygon",
   "chainId": 137,
   "finalized": [
-   98109588,
-   98109592
+   98135845,
+   98135841
   ],
   "announcements": [
    9,
    9
   ],
-  "agreedTo": 98109588,
+  "agreedTo": 98135841,
   "agreedAnnouncements": 9,
   "disagreement": null,
   "pending": false

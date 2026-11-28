@@ -6,8 +6,8 @@
  "deployBlock": 121097390,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 160134792,
-  "hash": "0x75594a13cb7368c9ada89b4e74c97f81f94d75f8712e463bf4efbc4bfbbad009"
+  "number": 160154558,
+  "hash": "0xdb423731933a369bd02428942f46eda9b092a735947b57cb61c2fc6924adf2e1"
  },
  "pages": [
   {
@@ -246,7 +246,7 @@
   },
   {
    "from": 160097390,
-   "to": 160134792,
+   "to": 160154558,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -257,7 +257,7 @@
    "https://optimism.gateway.tenderly.co",
    "https://mainnet.optimism.io"
   ],
-  "builtAt": "2026-11-28T12:44:26.326Z",
+  "builtAt": "2026-11-28T23:40:53.428Z",
   "code": "src/feed/build-a.ts"
  }
 }

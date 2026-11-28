@@ -287,7 +287,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Signature variants | High s, hedged nonces, passkeys and Safe signatures in [`derive.json`](data/seed-recovery/derive.json), recomputed by `bun test` |
 | Hardware signers | Ledger ([app-ethereum](https://github.com/LedgerHQ/app-ethereum/blob/692cf0f760171281234b75ae353ad1aa9e03cded/src/features/sign_message/ui_common_sign_message.c#L13-L16)) and Trezor ([firmware](https://github.com/trezor/trezor-firmware/blob/332283ea51a8628d2d9263dcaee5cb5792fdf0aa/crypto/ecdsa.c#L699-L716)) use RFC 6979; read, not run |
 | Assets | Every scheme-1 stealth address per chain, as if one wallet owned them all; token named by ERC-5564 metadata or a 54-byte `viewTag‖01‖token‖amount` layout; Transfer and ERC-1155 logs, 50 addresses per filter, ≤600 requests per chain |
-| Base rescan | First scheme-1 Base address in `data/feed/a`, from its announcement block to 63,389,864; Tenderly 1,000-block pages (Pocket wants a contract address, others cap lower or omit logs); resumable |
+| Base rescan | First scheme-1 Base address in `data/feed/a`, from its announcement block to 63,389,864; Tenderly 1,000-block pages (Pocket wants a contract address, others cap lower or omit logs); resumable, one page repeated at a restart |
 | Token lists | Uniswap default list and CoinGecko's Base list, `balanceOf` through Multicall3, 500 per call |
 | Indexers | Blockscout v2, Routescan, Etherscan v2 without a key |
 

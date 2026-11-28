@@ -58,8 +58,6 @@
 <text x="474" y="496" class="small muted" text-anchor="end">announcements, log scale</text>
 <clipPath id="scan-plot"><rect x="96" y="66" width="378" height="390"/></clipPath>
 <g clip-path="url(#scan-plot)">
-<polygon points="96,324 474,111 474,98 96,311" class="band"><title>2 submitted devices, SDK: 0.54 ms to 1.20 ms</title></polygon>
-<polygon points="96,352 474,140 474,134 96,347" class="band"><title>2 submitted devices, WASM: 87 µs to 0.11 ms</title></polygon>
 <line x1="96" y1="324.8" x2="474" y2="112.1" class="s1" stroke-width="2"/>
 <line x1="96" y1="387.7" x2="474" y2="175" class="s1" stroke-width="2" stroke-dasharray="6 4"/>
 <line x1="96" y1="305.5" x2="474" y2="92.8" class="s2" stroke-width="2"/>
@@ -83,26 +81,18 @@
 <line x1="476" y1="92.8" x2="484" y2="92.8" class="axis" stroke-width="1"/>
 <line x1="486" y1="92.8" x2="506" y2="92.8" class="s2" stroke-width="2"/>
 <text x="512" y="97.8" class="label ink" text-anchor="start">Cortex-A76 SDK 1.75 ms</text>
-<line x1="476" y1="104.8" x2="484" y2="111.8" class="axis" stroke-width="1"/>
-<line x1="486" y1="111.8" x2="506" y2="111.8" class="axis" stroke-width="9" stroke-opacity="0.3"/>
-<text x="512" y="116.8" class="label ink" text-anchor="start">2 devices SDK 0.54–1.20 ms</text>
-<text x="512" y="132.8" class="small muted" text-anchor="start">submitted, in a browser</text>
-<line x1="476" y1="112.1" x2="484" y2="146.8" class="axis" stroke-width="1"/>
-<line x1="486" y1="146.8" x2="506" y2="146.8" class="s1" stroke-width="2"/>
-<text x="512" y="151.8" class="label ink" text-anchor="start">i7-13700K SDK 0.50 ms</text>
-<line x1="476" y1="136.9" x2="484" y2="165.8" class="axis" stroke-width="1"/>
-<line x1="486" y1="165.8" x2="506" y2="165.8" class="axis" stroke-width="9" stroke-opacity="0.3"/>
-<text x="512" y="170.8" class="label ink" text-anchor="start">2 devices WASM 87–115 µs</text>
-<text x="512" y="186.8" class="small muted" text-anchor="start">submitted, in a browser</text>
-<line x1="476" y1="147.3" x2="484" y2="200.8" class="axis" stroke-width="1"/>
-<line x1="486" y1="200.8" x2="506" y2="200.8" class="s2" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="512" y="205.8" class="label ink" text-anchor="start">Cortex-A76 native ×4 51 µs</text>
-<line x1="476" y1="175" x2="484" y2="219.8" class="axis" stroke-width="1"/>
-<line x1="486" y1="219.8" x2="506" y2="219.8" class="s1" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="512" y="224.8" class="label ink" text-anchor="start">i7-13700K native ×4 8.4 µs</text>
-<text x="486" y="259.8" class="small muted" text-anchor="start">Umbra on Polygon PoS (102,552), grey line:</text>
-<text x="486" y="277.8" class="small ink" text-anchor="start">i7-13700K: 52 s SDK, 0.87 s native ×4</text>
-<text x="486" y="295.8" class="small ink" text-anchor="start">Cortex-A76: 3.0 min SDK, 5 s native ×4</text>
+<line x1="476" y1="112.1" x2="484" y2="112.1" class="axis" stroke-width="1"/>
+<line x1="486" y1="112.1" x2="506" y2="112.1" class="s1" stroke-width="2"/>
+<text x="512" y="117.1" class="label ink" text-anchor="start">i7-13700K SDK 0.50 ms</text>
+<line x1="476" y1="147.3" x2="484" y2="147.3" class="axis" stroke-width="1"/>
+<line x1="486" y1="147.3" x2="506" y2="147.3" class="s2" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="512" y="152.3" class="label ink" text-anchor="start">Cortex-A76 native ×4 51 µs</text>
+<line x1="476" y1="175" x2="484" y2="175" class="axis" stroke-width="1"/>
+<line x1="486" y1="175" x2="506" y2="175" class="s1" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="512" y="180" class="label ink" text-anchor="start">i7-13700K native ×4 8.4 µs</text>
+<text x="486" y="215" class="small muted" text-anchor="start">Umbra on Polygon PoS (102,552), grey line:</text>
+<text x="486" y="233" class="small ink" text-anchor="start">i7-13700K: 52 s SDK, 0.87 s native ×4</text>
+<text x="486" y="251" class="small ink" text-anchor="start">Cortex-A76: 3.0 min SDK, 5 s native ×4</text>
 <text x="20" y="528" class="label ink" text-anchor="start">Real chains, total announcements to date</text>
 <text x="20" y="554" class="small muted" text-anchor="start">ERC-5564 Announcer</text>
 <rect x="115" y="585" width="171.1" height="14" class="band" rx="3"></rect>

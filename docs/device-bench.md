@@ -2,7 +2,7 @@
 
 How fast does a phone, tablet or computer browser scan announcements?
 
-An iPhone 17 Pro in a browser scans about as fast as the Bazzite desktop in Bun ([scan cost](scan-cost.md)): the SDK within 12%, libsecp256k1 WASM faster ([submitted devices](../METHODS.md#submitted-devices)). No phone has run without the JIT yet; the table runs the page's code in Bun on a Turing node with JavaScriptCore's JIT on and off.
+An iPhone 17 Pro in a browser scans about as fast as the Bazzite desktop in Bun ([scan cost](scan-cost.md)): the SDK within 12%, libsecp256k1 WASM faster ([hardware](../README.md#hardware)). No phone has run without the JIT yet; the table runs the page's code in Bun on a Turing node with JavaScriptCore's JIT on and off.
 
 <!-- generated:device-bench -->
 | Host | Runtime | JIT | Engine | Announcements | ms per announcement |

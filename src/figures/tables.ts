@@ -5,13 +5,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
-  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
+  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
   spamCost, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
-import { byMachine, entries, machineName, norm } from '../device-bench/recorded.ts';
+import { byMachine, entries, HOSTS, machineName, norm, type Entry } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -430,15 +430,18 @@ function benchTable() {
       `${fixed(r.count, 0)}${r.scanMs < SHORT_RUN_MS ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, benchMs(r.msPerAnnouncement)]));
 }
 
-const BENCH_ENGINES: [engine: string, label: string][] = [['sdk', 'SDK'], ['crypto', 'crypto'], ['wasm', 'WASM']];
-/** METHODS.md hardware view: one row per submitted machine, browser and JIT, each engine's longest run; a machine's browsers sit under its name. */
-function benchDevicesTable() {
-  const all = byMachine(entries(benchResults()));
-  const header = ['Machine', 'OS', 'Browser', 'JIT', ...BENCH_ENGINES.map(([, label]) => `${label}, ms per announcement`)];
-  const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', ...BENCH_ENGINES.map(() => 'r' as const)];
-  if (all.length === 0) return table(header, align, [['No results yet', '', '', '', ...BENCH_ENGINES.map(() => '')]]);
-  return table(header, align, all.map((e, i) => [i > 0 && !e.unknown && !all[i - 1]!.unknown && norm(all[i - 1]!.device) === norm(e.device) ? '' : machineName(e), e.os, e.browser, e.jit,
-    ...BENCH_ENGINES.map(([engine]) => e.ms[engine] === undefined ? '-' : benchMs(e.ms[engine]!))]));
+const HARDWARE_ENGINES: [engine: string, label: string][] = [['sdk', 'SDK'], ['crypto', 'crypto'], ['wasm', 'WASM'], ['native', 'native']];
+const HARDWARE_ROWS = 10;
+/** README hardware view: the benchmark hosts (pinned Bun) and submitted devices, grouped by machine, fastest machine first. */
+function hardwareTable() {
+  const hosts: Entry[] = engineHeadlines().map(h => ({ device: HOSTS.find(x => x.label === h.host)!.name, os: '', browser: 'Bun (pinned)', jit: 'on',
+    ms: { sdk: h.sdk * 1e3, wasm: h.wasm * 1e3, native: h.native * 1e3 } }));
+  const all = byMachine([...hosts, ...entries(benchResults())]);
+  const shown = all.slice(0, HARDWARE_ROWS);
+  const rows = shown.map((e, i) => [i > 0 && !e.unknown && !shown[i - 1]!.unknown && norm(shown[i - 1]!.device) === norm(e.device) ? '' : machineName(e),
+    `${e.browser}${e.jit === 'on' ? '' : ', JIT off'}`, ...HARDWARE_ENGINES.map(([engine]) => e.ms[engine] === undefined ? '-' : benchMs(e.ms[engine]!))]);
+  const more = all.length > HARDWARE_ROWS ? ` Top ${HARDWARE_ROWS} of ${all.length} rows; all submissions are in [data/device-bench](data/device-bench/).` : '';
+  return `${table(['Machine', 'Runtime', ...HARDWARE_ENGINES.map(([, label]) => label)], ['l', 'l', 'r', 'r', 'r', 'r'], rows)}\n\nms per announcement on one thread.${more}`;
 }
 
 // ---- umbra -----------------------------------------------------------------------
@@ -488,7 +491,7 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'freshness': ['docs/freshness.md', freshnessTable],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
   'device-bench': ['docs/device-bench.md', benchTable],
-  'device-bench-devices': ['METHODS.md', benchDevicesTable],
+  hardware: ['README.md', hardwareTable],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   feed: ['docs/feed-format.md', feedBuildTable],

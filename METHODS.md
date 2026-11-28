@@ -43,14 +43,7 @@ flowchart LR
 | Apple M1 | MacBook, Apple M1, 8 GiB RAM | none | Scan-cost initial sweep and retained-set control |
 | Software | Bun 1.4.4, unmodified [`@scopelift/stealth-address-sdk`](https://github.com/ScopeLift/stealth-address-sdk) 1.0.0-beta.5 ([`88bcc27c`](https://github.com/ScopeLift/stealth-address-sdk/tree/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2)); browser runs in Chromium 150.0.7871.250, Orca Electron 43.8.10 | | |
 
-### Submitted devices
-
-<!-- generated:device-bench-devices -->
-| Machine | OS | Browser | JIT | SDK, ms per announcement | crypto, ms per announcement | WASM, ms per announcement |
-| --- | --- | --- | --- | ---: | ---: | ---: |
-| iPhone 17 Pro | iOS 18.7 | DuckDuckGo 27.2 | on | 0.54 | 0.54 | 0.087 |
-| i7-13700K (Bazzite) | Linux | Firefox 161.0 | on | 1.20 | 1.20 | 0.11 |
-<!-- /generated:device-bench-devices -->
+Submitted devices and host rates: [README hardware table](README.md#hardware).
 
 ## Live RPC
 

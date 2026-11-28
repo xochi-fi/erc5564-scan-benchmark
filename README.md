@@ -6,8 +6,6 @@
 
 For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance)) and RPC operators ([omissions](docs/rpc-recovery.md)).
 
-Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmark/), then submit.
-
 ## Findings
 
 1. 0.5 ms (Bazzite), 1.7 ms (Turing) per announcement with the ScopeLift SDK, 10–15× less with native libsecp256k1: scanning is cheap.
@@ -21,9 +19,24 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ![Requests against announcements found](docs/figures/cost-frontier.svg)
 
 ![Scan time against announcements](docs/figures/scan-vs-volume.svg)
-<sub>Lines: pinned Bun on the hosts; grey bands: submitted devices in a browser, fastest to slowest.</sub>
+<sub>Marks: measured runs, pinned Bun on the hosts; lines extend them.</sub>
 
 [Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Methods](METHODS.md) · [Data](data/README.md)
+
+## Hardware
+
+Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmark/), then submit.
+
+<!-- generated:hardware -->
+| Machine | Runtime | SDK | crypto | WASM | native |
+| --- | --- | ---: | ---: | ---: | ---: |
+| i7-13700K (Bazzite) | Bun (pinned) | 0.48 | - | 0.12 | 0.031 |
+|  | Firefox 161.0 | 1.20 | 1.20 | 0.11 | - |
+| iPhone 17 Pro | DuckDuckGo 27.2 | 0.54 | 0.54 | 0.087 | - |
+| RK3588 (Turing RK1) | Bun (pinned) | 1.75 | - | 0.43 | 0.17 |
+
+ms per announcement on one thread.
+<!-- /generated:hardware -->
 
 ## Quickstart
 

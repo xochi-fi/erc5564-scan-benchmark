@@ -1,4 +1,4 @@
-// Phone bench scan core, shared by the page's Web Worker, its main-thread fallback, the CLI and tests.
+// Device bench scan core, shared by the page's Web Worker, its main-thread fallback, the CLI and tests.
 import { checkStealthAddress, getAnnouncementsForUser, getViewTagFromMetadata, type AnnouncementLog } from '@scopelift/stealth-address-sdk';
 import type { Hex } from 'viem';
 
@@ -37,8 +37,7 @@ export function unpack(fixture: PackedFixture, count: number): AnnouncementLog[]
 
 type Recipient = PackedFixture['recipient'];
 /**
- * Scan engines available in a browser. Each scans announcements[start, end) and returns matching indices.
- * Hook: the WASM engine from the fast-scan-engines branch registers here once it merges.
+ * JS scan engines. Each scans announcements[start, end) and returns matching indices. WASM runs in worker-wasm.ts.
  */
 export const ENGINES: Record<string, (a: AnnouncementLog[], r: Recipient, start: number, end: number) => Promise<number[]>> = {
   crypto: async (a, r, start, end) => {
@@ -58,9 +57,12 @@ export const ENGINES: Record<string, (a: AnnouncementLog[], r: Recipient, start:
   },
 };
 
+/** Counts above the fixture repeat it in passes; chunks divide the fixture, so each chunk lies in one pass. */
 export async function runScan(fixture: PackedFixture, engine: string, count: number, chunk: number,
   progress: (done: number) => void = () => {}, cancelled: () => boolean = () => false): Promise<{ scanMs: number; matches: number[]; expected: number[]; verified: boolean }> {
-  const announcements = unpack(fixture, count);
+  const n = Math.min(count, fixture.count);
+  if (count > n && fixture.count % chunk) throw new Error('chunk must divide the fixture to repeat it');
+  const announcements = unpack(fixture, n);
   const scan = ENGINES[engine];
   if (!scan) throw new Error(`unknown engine ${engine}`);
   const recipient = fixture.recipient;
@@ -68,15 +70,19 @@ export async function runScan(fixture: PackedFixture, engine: string, count: num
   let scanMs = 0;
   for (let start = 0; start < count; start += chunk) {
     if (cancelled()) throw new Error('cancelled');
+    const base = start % n, offset = start - base;
     const t = performance.now();
-    matches.push(...await scan(announcements, recipient, start, Math.min(start + chunk, count)));
+    const hits = await scan(announcements, recipient, base, base + Math.min(chunk, count - start));
     scanMs += performance.now() - t;
+    for (const h of hits) matches.push(h + offset);
     progress(Math.min(start + chunk, count));
     // Yield so the page repaints and the browser does not treat the tab as hung.
     await new Promise(resolve => setTimeout(resolve, 0));
   }
-  const expected = fixture.expectedIndices.filter(i => i < count);
+  const expected = expectedMatches(fixture, count);
   const verified = matches.length === expected.length && matches.every((m, i) => m === expected[i]);
   return { scanMs, matches, expected, verified };
 }
 
+export const expectedMatches = (fixture: PackedFixture, count: number) =>
+  Array.from({ length: Math.ceil(count / fixture.count) }, (_, p) => fixture.expectedIndices.map(i => i + p * fixture.count)).flat().filter(i => i < count);

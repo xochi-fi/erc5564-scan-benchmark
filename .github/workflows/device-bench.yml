@@ -1,7 +1,7 @@
-name: Phone bench result
+name: Device bench result
 
-# Validates a result submitted through the "Phone bench result" issue form and, if it passes, opens a pull
-# request that adds it under data/phone-bench/. Never pushes to main. The issue body is untrusted: it reaches
+# Validates a result submitted through the "Device bench result" issue form and, if it passes, opens a pull
+# request that adds it under data/device-bench/. Never pushes to main. The issue body is untrusted: it reaches
 # the validator through a file, never through the shell.
 on:
   issues:
@@ -13,12 +13,13 @@ permissions:
   issues: write
 
 concurrency:
-  group: phone-bench-${{ github.event.issue.number }}
+  group: device-bench-${{ github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
   record:
-    if: contains(github.event.issue.labels.*.name, 'phone-bench') || startsWith(github.event.issue.title, 'Phone bench:')
+    # The old label and title prefix still count, for issues opened from pages before v10.
+    if: contains(github.event.issue.labels.*.name, 'device-bench') || contains(github.event.issue.labels.*.name, 'phone-bench') || startsWith(github.event.issue.title, 'Device bench:') || startsWith(github.event.issue.title, 'Phone bench:')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +35,7 @@ jobs:
         run: |
           printenv BODY > "$RUNNER_TEMP/issue.md"
           set +e
-          bun run phone-bench:record "$RUNNER_TEMP/issue.md" --issue --author "$AUTHOR" > "$RUNNER_TEMP/out.txt" 2>&1
+          bun run device-bench:record "$RUNNER_TEMP/issue.md" --issue --author "$AUTHOR" > "$RUNNER_TEMP/out.txt" 2>&1
           echo "code=$?" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/out.txt"
       - name: Open a pull request
@@ -44,15 +45,15 @@ jobs:
           NUMBER: ${{ github.event.issue.number }}
         run: |
           bun run tables
-          branch="phone-bench/issue-$NUMBER"
+          branch="device-bench/issue-$NUMBER"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add data/phone-bench docs/phone-bench.md
-          git commit -m "Record phone bench result from #$NUMBER"
+          git add data/device-bench docs/device-bench.md README.md
+          git commit -m "Record device bench result from #$NUMBER"
           git push --force origin "$branch"
           gh pr view "$branch" > /dev/null 2>&1 || gh pr create --base main --head "$branch" \
-            --title "Record phone bench result from #$NUMBER" --body "Validated result from #$NUMBER. Closes #$NUMBER."
+            --title "Record device bench result from #$NUMBER" --body "Validated result from #$NUMBER. Closes #$NUMBER."
           echo "Accepted. A pull request adds it: $(gh pr view "$branch" --json url -q .url)" > "$RUNNER_TEMP/comment.txt"
       - name: Report rejection
         if: steps.validate.outputs.code != '0'

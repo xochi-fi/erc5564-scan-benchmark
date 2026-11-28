@@ -1,7 +1,7 @@
-name: Phone bench result
-description: A result from the phone bench page. The page fills this in; a workflow validates it and opens a pull request.
-title: "Phone bench: "
-labels: [phone-bench]
+name: Device bench result
+description: Results from the device bench page. The page fills this in; press Create. A workflow validates it and opens a pull request.
+title: "Device bench: "
+labels: [device-bench]
 body:
   - type: textarea
     id: result

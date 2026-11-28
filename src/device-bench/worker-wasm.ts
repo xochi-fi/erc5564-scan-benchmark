@@ -1,7 +1,7 @@
 // worker-wasm.js: the scan with libsecp256k1 compiled to WASM (tiny-secp256k1, as in src/shared/engines.ts).
 import { keccak_256 } from '@noble/hashes/sha3';
 import { pointAddScalar, pointMultiply } from 'tiny-secp256k1';
-import { unpack, type PackedFixture } from './scan.ts';
+import { expectedMatches, unpack, type PackedFixture } from './scan.ts';
 
 interface Job { fixture: PackedFixture; count: number; chunk: number }
 const post = (message: unknown) => (self as unknown as { postMessage(m: unknown): void }).postMessage(message);
@@ -12,7 +12,6 @@ self.onmessage = (event: MessageEvent<Job>) => {
   const { fixture, count, chunk } = event.data;
   try {
     // Counts above the fixture repeat it in passes, so fast engines can run for several seconds.
-    const passes = Math.ceil(count / fixture.count);
     const announcements = unpack(fixture, Math.min(count, fixture.count));
     const viewing = bytes(fixture.recipient.viewingPrivateKey), spending = bytes(fixture.recipient.spendingPublicKey);
     const matches: number[] = [];
@@ -34,7 +33,7 @@ self.onmessage = (event: MessageEvent<Job>) => {
       scanMs += performance.now() - t;
       post({ type: 'progress', done: Math.min(start + chunk, count) });
     }
-    const expected = Array.from({ length: passes }, (_, p) => fixture.expectedIndices.map(i => i + p * fixture.count)).flat().filter(i => i < count);
+    const expected = expectedMatches(fixture, count);
     post({ type: 'done', scanMs, matches: matches.length, expected: expected.length, verified: matches.length === expected.length && matches.every((m, k) => m === expected[k]) });
   } catch (error) {
     post({ type: 'error', message: error instanceof Error ? error.message : String(error) });

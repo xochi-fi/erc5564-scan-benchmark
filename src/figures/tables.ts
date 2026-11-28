@@ -6,10 +6,12 @@ import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedControls, pagedRepeat, pagedSingle, readCsv, readJson,
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
-  spamCost, omissionCause, freshness, realScan, phoneResults, phoneProxies, realTiming,
+  spamCost, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
 } from './data.ts';
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
+import { parseUserAgent } from '../device-bench/detect.ts';
+import { entries, runsOf } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -459,20 +461,27 @@ function pagedBatchedTable() {
     }));
 }
 
-// ---- phone bench -----------------------------------------------------------------
+// ---- device bench ----------------------------------------------------------------
 
-function phoneProxyTable() {
-  return table(['Host', 'Runtime', 'JIT', 'Engine', 'ms per announcement'], ['l', 'l', 'l', 'l', 'r'],
-    phoneProxies().map((r: Record<string, any>) => [r.host, r.runtime, r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)', r.engine, fixed(r.msPerAnnouncement, 2)]));
+function benchTable() {
+  // Proxy rows: the page's code in Bun on a Turing node, the stand-in for a phone without the JIT.
+  const proxies: Record<string, any>[] = benchProxies().map(r => ({ ...r, device: r.host, deviceClass: 'proxy', os: 'Linux', browser: `${r.runtime} (JavaScriptCore)`, jit: r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)' }));
+  const rows: Record<string, any>[] = [...benchResults().flatMap(runsOf), ...proxies];
+  const header = ['Device', 'Class', 'OS', 'Browser', 'JIT', 'Engine', 'Announcements', 'ms per announcement', 'Credit'];
+  const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r', 'l'];
+  if (rows.length === 0) return table(header, align, [['No results yet', '', '', '', '', '', '', '', '']]);
+  // Runs under 2 s show their length: timer resolution and JIT warm-up weigh more there. Pages before v9 had no class field.
+  return table(header, align, rows.map(r => [r.device, r.deviceClass ?? parseUserAgent(r.userAgent).deviceClass, r.os, r.browser, r.jit, r.engine,
+    `${fixed(r.count, 0)}${r.scanMs < 2000 ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, fixed(r.msPerAnnouncement, r.msPerAnnouncement < 0.1 ? 3 : 2), r.source ?? '-']));
 }
 
-function phoneTable() {
-  const rows = phoneResults();
-  const header = ['Device', 'OS', 'Browser', 'JIT', 'Engine', 'Announcements', 'ms per announcement', 'Credit'];
-  if (rows.length === 0) return table(header, ['l', 'l', 'l', 'l', 'l', 'r', 'r', 'l'], [['No results yet', '', '', '', '', '', '', '']]);
-  // Runs under 2 s show their length: timer resolution and JIT warm-up weigh more there.
-  return table(header, ['l', 'l', 'l', 'l', 'l', 'r', 'r', 'l'], rows.map(r => [r.device, r.os, r.browser, r.jit, r.engine,
-    `${fixed(r.count, 0)}${r.scanMs < 2000 ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, fixed(r.msPerAnnouncement, r.msPerAnnouncement < 0.1 ? 3 : 2), r.source ?? '-']));
+/** README view: submitted devices only, fastest first, at most 10. */
+function benchLeaderboard() {
+  const all = entries(benchResults());
+  const ms = (x?: number) => x === undefined ? '-' : fixed(x, x < 0.1 ? 3 : 2);
+  const rows = all.slice(0, 10).map(e => [e.device, `${e.browser}${e.jit === 'on' ? '' : ' (JIT off)'}`, ms(e.ms.sdk), ms(e.ms.wasm)]);
+  const more = all.length > 10 ? `\n\nTop 10 of ${all.length}; [all results](docs/device-bench.md).` : '';
+  return table(['Device', 'Browser', 'SDK (ms per announcement)', 'WASM (ms per announcement)'], ['l', 'l', 'r', 'r'], rows) + more;
 }
 
 const TABLES: Record<string, [file: string, render: () => string]> = {
@@ -492,8 +501,8 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'omission-cause': ['docs/omission-cause.md', omissionTable],
   'freshness': ['docs/freshness.md', freshnessTable],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
-  'phone-bench': ['docs/phone-bench.md', phoneTable],
-  'phone-proxy': ['docs/phone-bench.md', phoneProxyTable],
+  'device-bench': ['docs/device-bench.md', benchTable],
+  'device-leaderboard': ['README.md', benchLeaderboard],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   feed: ['docs/feed-format.md', feedBuildTable],

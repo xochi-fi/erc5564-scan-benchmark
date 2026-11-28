@@ -8,6 +8,14 @@
 
 For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance)), RPC operators ([omissions](docs/rpc-recovery.md)) and OMR researchers ([decision](docs/shared-feed.md#decision)).
 
+Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmark/), then submit.
+
+<!-- generated:device-leaderboard -->
+| Device | Browser | SDK (ms per announcement) | WASM (ms per announcement) |
+| --- | --- | ---: | ---: |
+| iPhone 17 Pro | DuckDuckGo 27.2 | 0.54 | 0.087 |
+<!-- /generated:device-leaderboard -->
+
 ## Findings
 
 1. 0.5 ms (Bazzite), 1.7 ms (Turing) per announcement with the ScopeLift SDK, 10–15× less with native libsecp256k1: scanning is cheap.
@@ -25,7 +33,7 @@ For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance))
 ![Scan time against announcements](docs/figures/scan-vs-volume.svg)
 <sub>Lines: synthetic fixtures. Ticks: each real chain's full history.</sub>
 
-[Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Phone bench](docs/phone-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Methods](METHODS.md) · [Data](data/README.md)
+[Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Methods](METHODS.md) · [Data](data/README.md)
 
 ## Quickstart
 

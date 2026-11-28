@@ -7,9 +7,11 @@ import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
   spamCost, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
+  senderLookup, SPAM_CHAIN_ORDER,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
 import { median } from '../shared/stats.ts';
+import { latestEntries } from '../sender-lookup/registry.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
 import { byMachine, entries, hostByLabel, hostName, machineName, norm, type Entry } from '../device-bench/recorded.ts';
 
@@ -478,6 +480,36 @@ function privacyTable() {
   return table(['Path', 'Who learns', 'What'], ['l', 'l', 'l'], paths.map(r => [r.path!, r.who!, r.what!])) + `\n\n${sources}`;
 }
 
+// ---- sender lookup ------------------------------------------------------------
+
+function senderLookupTable() {
+  const { recorded, registrations, endpoints } = senderLookup();
+  const rows = SPAM_CHAIN_ORDER.map(chain => {
+    const c = recorded.chains[chain]!;
+    const regs = registrations.filter(r => r.chain === chain);
+    const eps = endpoints.filter(e => e.chain === chain);
+    const answered = eps.filter(e => e.error < e.calls);
+    const share = (c.crossCheckedThrough - c.deployBlock + 1) / (c.toBlock - c.deployBlock + 1);
+    return [CHAIN_LABELS[chain]!, fixed(regs.length, 0), fixed(new Set(regs.map(r => r.registrant)).size, 0), `${fixed(100 * share, 0)}%`,
+      String(eps.length), String(answered.length), String(eps.filter(e => e.correct === e.calls).length), fixed(median(answered.map(e => e.medianMs!))!, 0)];
+  });
+  return table(['Chain', 'Registrations', 'Registrants', 'Blocks cross-checked', 'Endpoints', 'Answered', 'All correct', 'Median lookup, ms'],
+    ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], rows);
+}
+
+function senderFacts() {
+  const { recorded, registrations } = senderLookup();
+  const latest = SPAM_CHAIN_ORDER.flatMap(chain => [...latestEntries(registrations.filter(r => r.chain === chain)).values()]);
+  const changed = latest.filter(l => registrations.some(r => r.chain === l.chain && r.registrant === l.registrant && r.schemeId === l.schemeId && r.metaHash !== l.metaHash)).length;
+  const { ens } = recorded;
+  const partial = SPAM_CHAIN_ORDER.filter(chain => recorded.chains[chain]!.crossCheckedThrough < recorded.chains[chain]!.toBlock).map(chain => CHAIN_LABELS[chain]!);
+  return [
+    `- Of ${latest.length} entries, ${changed} changed keys, ${latest.filter(l => l.validKeys === false).length} hold invalid scheme-1 keys and ${latest.filter(l => l.metaBytes === 0).length} were cleared. The registry returns the newest with no age; cleared, unregistered and wrong-scheme lookups all return empty ([registrations](../data/sender-lookup/registrations.csv)).`,
+    `- No ENS record is standardized ([draft ENSIP](https://discuss.ens.domains/t/rfc-privacy-preserving-names-ensip-for-stealth-address-resolution/22354)). ${ens.named} of ${ens.registrants} mainnet registrants have a primary name, ${ens.textRecordsSet === 0 ? 'none sets' : `${ens.textRecordsSet} set`} the draft record, and name to address costs ${ens.forwardRpcCalls === 1 ? 'one' : ens.forwardRpcCalls} extra \`eth_call\` ([chains.json](../data/sender-lookup/chains.json)).`,
+    ...(partial.length ? [`\nCaveat: past the cross-checked share on ${list(partial)}, counts rest on one endpoint set.`] : []),
+  ].join('\n');
+}
+
 const TABLES: Record<string, [file: string, render: () => string]> = {
   'scan-engines': ['docs/scan-cost.md', scanEnginesTable],
   'paged-cold': ['docs/paged-discovery.md', pagedColdTable],
@@ -499,6 +531,8 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   hardware: ['README.md', hardwareTable],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
+  'sender-lookup': ['docs/sender-lookup.md', senderLookupTable],
+  'sender-lookup-facts': ['docs/sender-lookup.md', senderFacts],
   feed: ['docs/feed-format.md', feedBuildTable],
 };
 

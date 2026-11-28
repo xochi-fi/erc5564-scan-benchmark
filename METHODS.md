@@ -61,7 +61,7 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 
 | Item | Rule |
 | --- | --- |
-| Refreshed | Chain-volume counts, rates and silent recheck ([table](docs/chain-volume.md#weekly-refresh)). All else, hardware timings included, is fixed. |
+| Refreshed | Chain-volume counts, rates and silent recheck ([table](docs/chain-volume.md#weekly-refresh)); ERC-6538 registrations ([sender lookup](docs/sender-lookup.md)). All else, hardware timings included, is fixed. |
 | Range | Last agreed block + 1 to the lower of two heads minus 15 min of blocks |
 | Accept | Two endpoint sets with no provider in common return the same block, log index and tx hash. Otherwise the count holds. |
 | Vantage | `--vantage`, or runner kind and Azure region; never an address |
@@ -207,6 +207,17 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Item | Rule |
 | --- | --- |
 | Queries | Provider and Tenderly: block header, receipt, Announcer logs over 1, 50 and 1,000 blocks and by block hash, the Announcement topic without an address, every Transfer log in the block, and USDC's |
+
+## Sender lookup
+
+| Item | Rule |
+| --- | --- |
+| Contract | ERC-6538 registry `0x6538E6bf4B0eBd30A8Ea093027Ac2422ce5d6538`; deploy block from Blockscout's creation transaction or `eth_getCode` bisection, with code at it and none one block earlier on two providers |
+| Registrations | `StealthMetaAddressSet` logs, deploy block to head, from the probe-informed endpoints; Blockscout and Routescan where they answer |
+| Cross-check | Any provider other than the one that served the first pass, 48 resumable chunks, one worker per provider |
+| Lookups | Every probed endpoint, each target twice: up to five latest entries, a scheme-1 registrant asked for scheme 2, an unregistered address; a 429 or a 10 s stall is an error, not retried |
+| CORS | `OPTIONS` preflight from `http://127.0.0.1:8764` |
+| ENS | Registrants' primary names through the Universal Resolver, resolved forward, and the `stealth-meta-address[1]` and `com.opaque.meta` text records, on two endpoints |
 
 ## Shared feed
 

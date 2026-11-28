@@ -11,8 +11,7 @@ import {
 import { SHORT_RUN_MS } from './data.ts';
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
-import { parseUserAgent } from '../device-bench/detect.ts';
-import { entries, runsOf } from '../device-bench/recorded.ts';
+import { entries } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -464,25 +463,25 @@ function pagedBatchedTable() {
 
 // ---- device bench ----------------------------------------------------------------
 
+const benchMs = (x: number) => fixed(x, x < 0.1 ? 3 : 2);
+
+/** Proxy runs: the page's code in Bun on a Turing node, the stand-in for a phone without the JIT. */
 function benchTable() {
-  // Proxy rows: the page's code in Bun on a Turing node, the stand-in for a phone without the JIT.
-  const proxies: Record<string, any>[] = benchProxies().map(r => ({ ...r, device: r.host, deviceClass: 'proxy', os: 'Linux', browser: `${r.runtime} (JavaScriptCore)`, jit: r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)' }));
-  const rows: Record<string, any>[] = [...benchResults().flatMap(runsOf), ...proxies];
-  const header = ['Device', 'Class', 'OS', 'Browser', 'JIT', 'Engine', 'Announcements', 'ms per announcement', 'Credit'];
-  const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r', 'l'];
-  if (rows.length === 0) return table(header, align, [['No results yet', '', '', '', '', '', '', '', '']]);
-  // Pages before v9 had no class field.
-  return table(header, align, rows.map(r => [r.device, r.deviceClass ?? parseUserAgent(r.userAgent).deviceClass, r.os, r.browser, r.jit, r.engine,
-    `${fixed(r.count, 0)}${r.scanMs < SHORT_RUN_MS ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, fixed(r.msPerAnnouncement, r.msPerAnnouncement < 0.1 ? 3 : 2), r.source ?? '-']));
+  const rows = benchProxies();
+  return table(['Host', 'Runtime', 'JIT', 'Engine', 'Announcements', 'ms per announcement'], ['l', 'l', 'l', 'l', 'r', 'r'],
+    rows.map(r => [r.host, `${r.runtime} (JavaScriptCore)`, r.jit === 'on' ? 'on' : 'off (`BUN_JSC_useJIT=0`)', r.engine,
+      `${fixed(r.count, 0)}${r.scanMs < SHORT_RUN_MS ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, benchMs(r.msPerAnnouncement)]));
 }
 
-/** README view: submitted devices only, fastest first, at most 10. */
-function benchLeaderboard() {
+const BENCH_ENGINES: [engine: string, label: string][] = [['sdk', 'SDK'], ['crypto', 'crypto'], ['wasm', 'WASM']];
+/** METHODS.md hardware view: one row per submitted device, browser and JIT; each engine's longest run. */
+function benchDevicesTable() {
   const all = entries(benchResults());
-  const ms = (x?: number) => x === undefined ? '-' : fixed(x, x < 0.1 ? 3 : 2);
-  const rows = all.slice(0, 10).map(e => [e.device, `${e.browser}${e.jit === 'on' ? '' : ' (JIT off)'}`, ms(e.ms.sdk), ms(e.ms.wasm)]);
-  const more = all.length > 10 ? `\n\nTop 10 of ${all.length}; [all results](docs/device-bench.md).` : '';
-  return table(['Device', 'Browser', 'SDK (ms per announcement)', 'WASM (ms per announcement)'], ['l', 'l', 'r', 'r'], rows) + more;
+  const header = ['Device', 'OS', 'Browser', 'JIT', ...BENCH_ENGINES.map(([, label]) => `${label}, ms per announcement`)];
+  const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', ...BENCH_ENGINES.map(() => 'r' as const)];
+  if (all.length === 0) return table(header, align, [['No results yet', '', '', '', ...BENCH_ENGINES.map(() => '')]]);
+  return table(header, align, all.map(e => [e.device, e.os, e.browser, e.jit,
+    ...BENCH_ENGINES.map(([engine]) => e.ms[engine] === undefined ? '-' : benchMs(e.ms[engine]!))]));
 }
 
 const TABLES: Record<string, [file: string, render: () => string]> = {
@@ -503,7 +502,7 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'freshness': ['docs/freshness.md', freshnessTable],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
   'device-bench': ['docs/device-bench.md', benchTable],
-  'device-leaderboard': ['README.md', benchLeaderboard],
+  'device-bench-devices': ['METHODS.md', benchDevicesTable],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   feed: ['docs/feed-format.md', feedBuildTable],

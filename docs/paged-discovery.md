@@ -34,7 +34,7 @@ On a fast link the scan dominates. On a slow link page size sets the network cos
 | Turing RK1 A76 (nodes 1-3) | 1,000,000 (zero-match) | none | 64 | 5.4 [5.2-5.9] | 1,821.0 [1,692.0-2,038.4] | 0.00 [0.00-0.00] | 1,883.2 [1,751.1-2,110.0] | - | 248 [248-250] | 1,882.3 |
 <!-- /generated:paged-cold -->
 
-2026-11-25/26 on the [hosts](../METHODS.md#hosts-and-software) and [link profiles](../METHODS.md#paged-discovery), under the [synthetic caveats](../METHODS.md#caveats-for-synthetic-experiments). Turing rows pool nodes 1–3. The single-run column is Bazzite or Turing node 1. The Turing 1M fixture has no matches, so it has no verification cost.
+2026-11-25/26 on the [hosts](../METHODS.md#hosts-and-software) and [link profiles](../METHODS.md#paged-discovery), under the [synthetic caveats](../METHODS.md#caveats-for-synthetic-experiments). The single-run column is Bazzite or Turing node 1. The Turing 1M fixture has no matches, so it has no verification cost.
 
 ![Network, scan and verify time for a 1M cold rescan on Bazzite](figures/paged-breakdown.svg)
 <sub>1,000 payments. Totals also include decode and checkpoints.</sub>
@@ -96,7 +96,7 @@ Same receipt and balance checks, sent as one JSON-RPC batch per page (`verifyMod
 | Turing RK1 A76 (nodes 2-3) | 100,000 | cold rescan | 256 | 100 | 20.76 [20.71-20.80] | 0.51 [0.50-0.51] | 226.6 [207.8-240.0] | 204.5 [189.2-220.6] | 0/6 |
 <!-- /generated:paged-batched -->
 
-2026-11-28, `public` profile, n = 3 per mode, median [min-max]. Turing pools nodes 2 and 3. Tainted samples swapped while they ran; verification is round-trip bound, so it is unaffected.
+2026-11-28, `public` profile, n = 3 per mode, median [min-max]. Verification is round-trip bound, so [tainted](#bazzite-host-activity) samples do not move it.
 
 ```sh
 scripts/paged-discovery.sh batched-bazzite          # turing: batched-turing; check: batched-smoke
@@ -161,10 +161,10 @@ Neither handles reorgs or cross-checks providers. The 1-byte view tag skips the 
 `FIXTURE_DIRS` lists fixture directories, `NODE` is the Turing node, and `BAZZITE_RUN` and `TURING_RUN_*` are run directories.
 
 ```sh
-bun run src/paged-discovery/prepare-fixtures.ts --output work/fixtures --fixtures 100000-zero,10000-sparse,100000-sparse,1000000-sparse   # checked against pinned digests
+bun run src/paged-discovery/prepare-fixtures.ts --output work/fixtures --fixtures 100000-zero,10000-sparse,100000-sparse,1000000-sparse
 bun run paged-discovery --fixtures work/fixtures/100000-sparse --pages 1,16,64,256 --profiles none,public --scenarios cold,catchup --control-fixture work/fixtures/100000-zero --output results/paged-discovery-my-run   # one sweep
-scripts/paged-discovery.sh repeat-bazzite   # 3 shuffled repetitions, host-gated, ~5.2 h
-REUSE_FIXTURES="$FIXTURE_DIRS" HOST_LABEL="turing-node-$NODE" FIRST_REPETITION="$NODE" REPETITIONS=1 WALLET_CPUS=4,5,6 CHAIN_CPUS=7 CONTROL_CPUS=4-7 scripts/paged-discovery.sh repeat-turing   # per Turing node, ~2.2 h
+scripts/paged-discovery.sh repeat-bazzite
+REUSE_FIXTURES="$FIXTURE_DIRS" HOST_LABEL="turing-node-$NODE" FIRST_REPETITION="$NODE" REPETITIONS=1 WALLET_CPUS=4,5,6 CHAIN_CPUS=7 CONTROL_CPUS=4-7 scripts/paged-discovery.sh repeat-turing   # per Turing node
 scripts/paged-discovery.sh repeat-smoke   # 5 min check of the repeat path
 bun run src/paged-discovery/repeat-report.ts --host "bazzite=$BAZZITE_RUN" --host "turing=$TURING_RUN_1" --host "turing=$TURING_RUN_2" --host "turing=$TURING_RUN_3" --csv summary.csv --samples-csv samples.csv --md table.md
 scripts/paged-discovery.sh bazzite   # single run, Appendix A
@@ -219,7 +219,7 @@ Drift stays inside the scan-cost runs' 7–8%.
 | Turing Pi A76 | 1,000,000 (zero-match) | none | 64 | 5.2 | 1818.8 | 0.0 | 1882.3 | - | 1070 | 250 |
 <!-- /generated:paged-single-cold -->
 
-64-block catch-up totals in s, including about 1.65 s of verification on `public`:
+64-block catch-up totals in s:
 
 <!-- generated:paged-single-catchup -->
 | Host | none | lan | public, 1-block pages | public, 16-256-block pages |

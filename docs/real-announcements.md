@@ -19,7 +19,7 @@ Every recorded announcement decodes; some use another scheme or lack a valid key
 
 Raw logs from Tenderly (rpc.gnosischain.com for Gnosis), 2026-11-28, matching every identity in [chain volume](chain-volume.md). Scheme 1 accepts compressed (33-byte) and uncompressed (65-byte) keys. A test recipient matches none.
 
-Real input costs the same as synthetic: `crypto` engine, 20 interleaved repetitions, `taskset -c 4-7`.
+Real input costs the same as synthetic: `crypto` engine, 20 interleaved repetitions.
 
 <!-- generated:real-timing -->
 | Host | Input | Announcements | ms each, median [min-max] |
@@ -33,5 +33,4 @@ Real input costs the same as synthetic: `crypto` engine, 20 interleaved repetiti
 bun run real-announcements:fetch
 bun run real-announcements:scan
 taskset -c 4-7 bun run real-announcements:scan --time 20 --out data/real-announcements/timing-HOST.json
-bun run tables
 ```

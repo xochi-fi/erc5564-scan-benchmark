@@ -30,7 +30,7 @@ The budgets are assumptions. A Turing scan passes DoS-PerfOMR's 20 ms recipient 
 
 ## Privacy
 
-Privacy changes the decision only past the 60 MB/day feed budget, where wallets must fetch selectively or delegate a viewing key.
+Privacy changes the decision only past the feed-bytes budget, where wallets must fetch selectively or delegate a viewing key.
 
 | Path | Who learns | What |
 | --- | --- | --- |
@@ -52,13 +52,13 @@ Sources: [2021/1256](https://eprint.iacr.org/2021/1256) §1, §4.2, §8.1, §9.1
 | Turing node 3 | Warm | 315.7 [282.8–906.8] | 283.1 [247.8–373.8] | 4,413 [3,989–5,141] | 20 / 39 | 12,976 / 59,401 |
 <!-- /generated:shared-feed -->
 
-Medians [min–max] of 9 runs; the README uses concurrent GETs on Bazzite, and slow raw GitHub edges make the sequential maxima ([data](../data/shared-feed/remote/)). On loopback the gap was 498× against paced RPC ([summary](../data/shared-feed/summary.json)). Injected omissions and altered payloads hold the checkpoint, but shared upstreams can agree falsely ([controls](../data/shared-feed/summary.json), [RPC recovery](rpc-recovery.md#injected-faults)).
+Medians [min–max] of 9 runs; the README uses concurrent GETs on Bazzite, and slow raw GitHub edges make the sequential maxima ([data](../data/shared-feed/remote/)). On loopback the gap was 498× against paced RPC ([summary](../data/shared-feed/summary.json)). Injected omissions and altered payloads hold the checkpoint ([controls](../data/shared-feed/summary.json)); shared upstreams do not ([RPC recovery](rpc-recovery.md#injected-faults)).
 
 A keep/revert search over [`tune.ts`](../src/shared-feed/tune.ts) cut one feed's cold page bytes by 65.8% ([log](../data/shared-feed/autoresearch/feed-bytes.jsonl), [params](../data/shared-feed/autoresearch/feed-bytes.params.json), [figure](figures/feed-bytes.svg)); a warm-time search found nothing beyond round-to-round spread ([log](../data/shared-feed/autoresearch/warm-time.jsonl), [check](../data/shared-feed/autoresearch/confirm.txt)).
 
 ## Method
 
-Both paths scan the [RPC-recovery windows](rpc-recovery.md#windows) in 17 pages of four; warm catch-up starts after window 32. The remote feeds are `data/shared-feed/static/`, served by raw.githubusercontent.com and jsDelivr from commit `7b78192`; the files stay in the repo because those URLs read them from a commit. A fresh process per run. RPC without pacing drops the client's ≥275 ms start-to-start wait from the recorded samples.
+Both paths scan the [RPC-recovery windows](rpc-recovery.md#windows) in 17 pages of four; warm catch-up starts after window 32. The remote feeds are `data/shared-feed/static/`, served by raw.githubusercontent.com and jsDelivr from commit `7b78192`; the files stay in the repo because those URLs read them from a commit. A fresh process per run. RPC without pacing drops the client's [pacing](../METHODS.md#live-rpc) from the recorded samples.
 
 ```sh
 bun run shared-feed results/shared-feed-replay                       # taskset -c 4-7 on a Turing node

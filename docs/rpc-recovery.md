@@ -14,7 +14,7 @@ Yes in these windows: a two-provider cross-check recovers every announcement Day
 | Tenderly + Sentio, Pocket on standby | 48 / 48 | 142 | 0 | 28.76 s |
 <!-- /generated:recovery-live -->
 
-One run per row, 2026-11-26 at about 20:00 UTC, with no extra identities or transport errors. The Daybreak cross-check calls Sentio on 39 mismatches and accepts 29 empty agreements. POST counts include startup calls to every provider, standby included.
+One run per row, 2026-11-26 at about 20:00 UTC, with no extra identities or transport errors. The Daybreak cross-check calls Sentio on each mismatch and accepts 29 empty agreements. POST counts include startup calls to every provider, standby included.
 
 ![Announcements accepted over wall time for each live strategy](figures/live-timeline.svg)
 <sub>Each step is a window committed with new announcements.</sub>

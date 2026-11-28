@@ -2,7 +2,7 @@
 
 Why do some keyless providers return `[]` for known announcements?
 
-Daybreak and Base Azul (below block 62.5M) answer `[]` for history they do not hold. Degen Protocol drops answers intermittently and 1rpc by page size. An empty Transfer canary in the same block flagged 12 of 14 omissions; it misses Degen's, so the [two-provider cross-check](rpc-recovery.md) stays.
+Daybreak and Base Azul answer `[]` for history they do not hold. Degen Protocol drops answers intermittently and 1rpc by page size. An empty Transfer canary in the same block flagged 12 of 14 omissions; it misses Degen's, so the [two-provider cross-check](rpc-recovery.md) stays.
 
 <!-- generated:omission-cause -->
 | Provider | Known announcements omitted | Receipt missing | Omissions with an empty Transfer canary | Found by another query | Class |
@@ -22,6 +22,5 @@ Daybreak and Base Azul (below block 62.5M) answer `[]` for history they do not h
 | [Two-provider cross-check](rpc-recovery.md) | See the replay table | Every omission in the replay |
 
 ```sh
-bun run omission-cause     # ≥275 ms between requests per provider
-bun run tables
+bun run omission-cause
 ```

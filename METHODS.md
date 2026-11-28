@@ -179,7 +179,7 @@ The wallet uses the scan-cost fixtures and engines. Files are in `src/paged-disc
 | `decodeS` | JSON.parse of announcement bodies and ABI decoding |
 | `scanS` | The unmodified engine per page (`batchSize 0`, one SDK call per page) |
 | `verifyS` | Receipt and balance round trips (`verifyNetworkS`) plus local checks |
-| `otherS` | Checkpoints and loop overhead. Parts run sequentially and sum to `totalS`. |
+| `otherS` | Checkpoints and loop overhead. Parts sum to `totalS`. |
 | `firstMatchS` | Scan start to the first verified candidate |
 | `wireDownMiB`, `wireUpMiB` | TCP payload through the emulator, HTTP headers included, no TCP/IP framing or TLS. `bodyMiB` is JSON-RPC bodies. |
 | `peakRssMiB`, `chainRssMiB` | Wallet lifetime peak RSS with imports; server RSS at sample end |

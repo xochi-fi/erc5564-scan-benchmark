@@ -535,3 +535,10 @@ export const SHORT_RUN_MS = 2000;
 // ---- sender lookup --------------------------------------------------------------
 
 export const senderLookup = () => readRecorded(path('data/sender-lookup'));
+
+// ---- seed recovery ----------------------------------------------------------------
+
+export const seedDerive = () => readJson<{ rows: { wallet: string; variant: string; derivations: number; distinctKeys: number; accepted: number; findsPayment: boolean }[] }>('data/seed-recovery/derive.json');
+export const seedRecovery = (): Record<string, any>[] => Object.keys(CHAIN_LABELS).map(c => readJson(`data/seed-recovery/${c}.json`));
+export const seedBase = () => readJson('data/seed-recovery/base-scan.json');
+export const seedWallets = () => readJson('data/seed-recovery/wallets.json');

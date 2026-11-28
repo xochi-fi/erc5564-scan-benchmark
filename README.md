@@ -17,6 +17,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 5. $435 a day buys 1M spam announcements on any measured chain.
 6. 0 wrong answers from 149 keyless endpoints to a sender's ERC-6538 lookup.
 7. Gas for a stealth address costs under two cents; the destination and the relayer are what link it.
+8. Seed-only restore: announcements, payments and native balances in seconds; tokens no announcement names take a 7.3 h log rescan per Base address.
 
 ![Outcome per strategy, fault and endpoint](docs/figures/outcome-matrix.svg)
 
@@ -25,7 +26,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ![Scan time against announcements](docs/figures/scan-vs-volume.svg)
 <sub>Marks: measured runs, pinned Bun on the hosts, a browser on the iPhone; lines extend them.</sub>
 
-[Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Stealth gas](docs/stealth-gas.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Sender lookup](docs/sender-lookup.md) · [Methods](METHODS.md) · [Data](data/README.md)
+[Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Stealth gas](docs/stealth-gas.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Seed recovery](docs/seed-recovery.md) · [Sender lookup](docs/sender-lookup.md) · [Methods](METHODS.md) · [Data](data/README.md)
 
 ## Hardware
 

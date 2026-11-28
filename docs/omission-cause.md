@@ -13,13 +13,8 @@ An empty Transfer canary in the same block flagged 12 of 14 omissions; it misses
 | public.1rpc.io (OP Mainnet) | 4/4 | 2/4 | 4/4 | 2/4 | Filter bug: `[]` for one block, found in 50 blocks; receipts and canaries vary |
 <!-- /generated:omission-cause -->
 
-2026-11-28, two passes minutes apart over every known announcement from [chain volume](chain-volume.md#findings). Each asks the provider and Tenderly (control) for the block header, the receipt, the Announcer logs over 1, 50 and 1,000 blocks and by block hash, the Announcement topic without an address, every Transfer log in the block, and USDC's. Tenderly answered every query. Classes are inferred; no provider was contacted.
-
-| Wallet check | Cost on the [Daybreak replay](rpc-recovery.md#windows) | Catches |
-| --- | ---: | --- |
-| One Transfer canary on a busy block at startup | +1 POST | Daybreak, pruned ranges |
-| Transfer canary per window | +1 POST per window, 68 on the replay | Daybreak, 1rpc, most pruned ranges |
-| [Two-provider cross-check](rpc-recovery.md) | See the replay table | Every omission in the replay |
+- 2026-11-28, two passes; Tenderly, the control, answered every [query](../METHODS.md#omission-cause). Classes are inferred; no provider was contacted.
+- A canary costs one POST at startup, or 68 per window on the [Daybreak replay](rpc-recovery.md#windows), which also catches 1rpc.
 
 ```sh
 bun run omission-cause

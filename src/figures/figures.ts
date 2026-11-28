@@ -7,7 +7,7 @@ import {
   CHAIN_LABELS, ROOT, STRATEGIES, bestRetrieval, chainLatest, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
   pagedRepeat, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
-import { deviceRates, SHORT_RUN_MS, type DeviceRate } from './data.ts';
+import { deviceRates, readJson, SHORT_RUN_MS, type DeviceRate } from './data.ts';
 import { FAULTS } from './tables.ts';
 import { circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
@@ -561,21 +561,14 @@ function feedBytes(): string {
 
 // ---- 8. daily scan budget -----------------------------------------------------
 
-// Literature constants and one assumption, not measurements from this repo. The OMR-family values all
-// come from one table so they are comparable: eprint 2024/510 Table 1 ("Comparison with prior OMR
-// constructions for N = 2^19, γ = γ̄ = 50"), detector runtime in ms per scanned message, amortized over
-// N, 1 thread, on a Google Compute Cloud n4-standard-8 (32 GB) with SEAL HEXL / AVX512-IFMA52. Table 2
-// gives the same DoS-PerfOMR quantity as 4.95 ms/msg "amortized runtime" at N = 2^19, γ̄ = 50. They
-// mirror the scheme table in docs/paged-discovery.md.
-// Assumption, not derived from any OMR figure: the daily announcement volume at which a phone-class
-// feed budget runs out.
+// Literature values from data/shared-feed/omr-schemes.json (eprint 2024/510 Table 1, 1 thread), and one
+// assumption: the daily announcement volume at which a phone-class feed budget runs out.
 const PHONE_BUDGET_PER_DAY = 1e5;
-// DoS-PerfOMR recipient runtime, eprint 2024/510 Table 1: 20 ms.
-const OMR_CLIENT_S = 0.02;
-// DoS-PerfOMR detector runtime, eprint 2024/510 Table 1: 4.9 ms/msg, 1 thread. DoS-resistant (Theorem 5.3).
-const DOS_PERFOMR_DETECTOR_S_PER_MESSAGE = 0.0049;
-// PerfOMR2 detector runtime, eprint 2024/510 Table 1: 21.5 ms/msg, 1 thread. Not DoS-resistant (Section 5.1).
-const PERFOMR2_DETECTOR_S_PER_MESSAGE = 0.0215;
+const OMR = Object.fromEntries((readJson('data/shared-feed/omr-schemes.json').schemes as { scheme: string; detectorMs: number[]; recipientMs: number }[])
+  .map(r => [r.scheme, r]));
+const OMR_CLIENT_S = OMR['DoS-PerfOMR']!.recipientMs / 1000;
+const DOS_PERFOMR_DETECTOR_S_PER_MESSAGE = OMR['DoS-PerfOMR']!.detectorMs[0]! / 1000;
+const PERFOMR2_DETECTOR_S_PER_MESSAGE = OMR['PerfOMR2']!.detectorMs[0]! / 1000;
 
 
 function scanBudget(): string {

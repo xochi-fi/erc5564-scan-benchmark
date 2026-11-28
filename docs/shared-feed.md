@@ -6,8 +6,9 @@ A shared feed. Two feeds recover every announcement in milliseconds, and OMR cos
 
 ## Decision
 
-Clients fetch every finalized [feed](feed-format.md) page, scan locally, resume from a checkpoint, and retry a window when the two feeds disagree. A keyless RPC tail from the last finalized block to head shows newer announcements as pending until their page is final ([freshness](freshness.md)). Signed page commitments wait for log indexes with proofs: drafts [EIP-7745](https://eips.ethereum.org/EIPS/eip-7745), [EIP-8304](https://eips.ethereum.org/EIPS/eip-8304) or EIP-7792. Erigon #16364 and Nethermind #9178 are [silent `getLogs` omissions](https://docs.envio.dev/blog/nodes-silently-miss-events).
+Clients fetch every finalized [feed](feed-format.md) page, scan locally, and retry a window when the two feeds disagree; an RPC tail shows newer announcements as pending ([freshness](freshness.md)). Revisit past the [budgets](../METHODS.md#decision-budgets).
 
+<!-- generated:omr-schemes -->
 | Scheme | Detector ms/msg, 1 / 2 threads | Recipient ms | Clue bytes | DoS-resistant |
 | --- | ---: | ---: | ---: | --- |
 | [OMRp2](https://eprint.iacr.org/2021/1256) | 59.8 / 30.1 | 11 | 956 | Yes (2024/510 Lemma 4.3, §7.3) |
@@ -15,21 +16,17 @@ Clients fetch every finalized [feed](feed-format.md) page, scan locally, resume 
 | [PerfOMR2](https://eprint.iacr.org/2024/204) | 21.5 / 11.3 | 11 | 583 | No |
 | [DoS-PerfOMR](https://eprint.iacr.org/2024/510) | 4.9 / 2.6 | 20 | 1,996 | Yes (2024/510 Theorem 7.2) |
 
-Rows are [eprint 2024/510](https://eprint.iacr.org/2024/510) Table 1 (N = 2^19, γ = γ̄ = 50, one GCP n4-standard-8, AVX512-IFMA52; revisions 2021/1256 2022-04-14, 2024/204 2024-11-21, 2024/510 2025-02-07). No DoS-resistant variant runs in production.
+[eprint 2024/510](https://eprint.iacr.org/2024/510) Table 1: N = 2^19, γ = γ̄ = 50, one GCP n4-standard-8, AVX512-IFMA52; revisions 2021/1256 2022-04-14, 2024/204 2024-11-21, 2024/510 2025-02-07. No DoS-resistant variant runs in production.
+<!-- /generated:omr-schemes -->
 
 ![CPU per day to scan announcements against real chain rates and a phone budget](figures/scan-budget.svg)
 <sub>Engines single-thread ([scan cost](scan-cost.md), [devices](device-bench.md)); OMR: the table's literature values.</sub>
-
-| Revisit when | Assumed budget | Breaks at |
-| --- | --- | ---: |
-| Daily Turing scan time | 3 min CPU at [scan-cost](scan-cost.md) rates, SDK or native libsecp256k1 | ~100k/day or ~1M/day |
-| Daily feed bytes | 60 MB at ~620 B (2 × best format) | ~100k/day |
-| Wallets cover Umbra-scale streams | — | ~100k per chain |
 
 ## Privacy
 
 Privacy changes the decision only past the feed-bytes budget, where wallets must fetch selectively or delegate a viewing key.
 
+<!-- generated:privacy -->
 | Path | Who learns | What |
 | --- | --- | --- |
 | Per-wallet RPC | RPC provider | IP, sync times; receipts and balances reveal your stealth addresses |
@@ -38,6 +35,7 @@ Privacy changes the decision only past the feed-bytes budget, where wallets must
 | ERC-5564 view tag | Everyone | 1 byte of the shared secret: 128 → 124 bits |
 
 Sources: [2021/1256](https://eprint.iacr.org/2021/1256) §1, §4.2, §8.1, §9.1, §12; [2024/204](https://eprint.iacr.org/2024/204) §1; [2024/510](https://eprint.iacr.org/2024/510) §5.1, §7.1, §7.4, Remark 7.3; [OMR Landscape](https://hackmd.io/@keewoolee/SJfUTqER-x) TL;DR; [ERC-5564](https://eips.ethereum.org/EIPS/eip-5564) "Parsing considerations". Checkpoint leak and selective-fetch fallback are inferred.
+<!-- /generated:privacy -->
 
 ## Feed against live RPC
 
@@ -50,13 +48,8 @@ Sources: [2021/1256](https://eprint.iacr.org/2021/1256) §1, §4.2, §8.1, §9.1
 | Turing node 3 | Warm | 315.7 [282.8–906.8] | 283.1 [247.8–373.8] | 4,413 [3,989–5,141] | 20 / 39 | 12,976 / 59,401 |
 <!-- /generated:shared-feed -->
 
-Medians [min–max] of 9 runs; slow raw GitHub edges make the sequential maxima ([data](../data/shared-feed/remote/)). On loopback the gap was 498× against paced RPC ([summary](../data/shared-feed/summary.json)). Injected omissions and altered payloads hold the checkpoint ([controls](../data/shared-feed/summary.json)); shared upstreams do not ([RPC recovery](rpc-recovery.md#injected-faults)).
-
-A keep/revert search over [`tune.ts`](../src/shared-feed/tune.ts) cut one feed's cold page bytes by 65.8% ([figure](figures/feed-bytes.svg)); a warm-time search found nothing beyond round-to-round spread ([runs](../data/shared-feed/autoresearch/)).
-
-## Method
-
-Both paths scan the [RPC-recovery windows](rpc-recovery.md#windows) in 17 pages of four, a fresh process per run; warm catch-up starts after window 32. The remote feeds are `data/shared-feed/static/` at commit `7b78192`. RPC without pacing drops the client's [pacing](../METHODS.md#live-rpc) from the recorded samples.
+- Medians [min–max] of 9 runs ([method](../METHODS.md#shared-feed)); on loopback the gap was 498× against paced RPC.
+- Injected omissions and altered payloads hold the checkpoint ([controls](../data/shared-feed/summary.json)); a byte search cut cold page bytes by 65.8% ([figure](figures/feed-bytes.svg)).
 
 ```sh
 taskset -c 4-7 bun run shared-feed results/shared-feed-replay

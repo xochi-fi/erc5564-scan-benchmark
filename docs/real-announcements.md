@@ -17,7 +17,7 @@ The SDK's `getAnnouncementsForUser` scans every batch to the end: it settles eac
 | All | 2,049 | 2,049 | 489 | 63 | 26 | 209 | 578 | completes |
 <!-- /generated:real-scan -->
 
-Raw logs from Tenderly (rpc.gnosischain.com for Gnosis), 2026-11-28, match every [chain-volume](chain-volume.md) identity. Scheme 1 accepts compressed (33-byte) and uncompressed (65-byte) keys. A test recipient matches none.
+Raw logs from Tenderly (rpc.gnosischain.com for Gnosis), 2026-11-28, match every [chain-volume](chain-volume.md) identity. Scheme 1 accepts compressed (33-byte) and uncompressed (65-byte) keys.
 
 Real input costs the same as synthetic: `crypto` engine, 20 interleaved repetitions.
 

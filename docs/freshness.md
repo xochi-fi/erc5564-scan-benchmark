@@ -16,7 +16,7 @@ A feed-only wallet waits for finality, minutes on most chains. An RPC tail from 
 | Sepolia | 13 s | 16.2 min [19.4 min] | 74 | 1 / 36 | 0 | 150 |
 <!-- /generated:freshness -->
 
-2026-11-28 00:57–01:27 UTC, one keyless endpoint per chain, a sample every 12 s. "Mined to seen" is the age of the `latest` block when it arrives, up to one sampling interval; a wallet adds its own poll interval. Finality times are per step of the `finalized` tag. Feed publishing time is not included.
+2026-11-28 00:57–01:27 UTC, one keyless endpoint per chain, a sample every 12 s. "Mined to seen" is the age of the `latest` block when it arrives, up to one sampling interval; a wallet adds its own poll interval. Feed publishing time is not included.
 
 A reorg in the tail drops the pending match on the next poll and leaves the checkpoint at the last finalized block ([`hybrid.ts`](../src/freshness/hybrid.ts), tested).
 

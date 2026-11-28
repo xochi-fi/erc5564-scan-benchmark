@@ -1,0 +1,9 @@
+{
+  "sources": "Sources: [2021/1256](https://eprint.iacr.org/2021/1256) §1, §4.2, §8.1, §9.1, §12; [2024/204](https://eprint.iacr.org/2024/204) §1; [2024/510](https://eprint.iacr.org/2024/510) §5.1, §7.1, §7.4, Remark 7.3; [OMR Landscape](https://hackmd.io/@keewoolee/SJfUTqER-x) TL;DR; [ERC-5564](https://eips.ethereum.org/EIPS/eip-5564) \"Parsing considerations\". Checkpoint leak and selective-fetch fallback are inferred.",
+  "paths": [
+    { "path": "Per-wallet RPC", "who": "RPC provider", "what": "IP, sync times; receipts and balances reveal your stealth addresses" },
+    { "path": "Full feed download", "who": "Feed host, CDN", "what": "IP, fetch times, last checkpoint; retries reveal only feed disagreement" },
+    { "path": "OMR", "who": "Detector", "what": "IP, query time, k̄, never pertinence; ~129 MB key; PerfOMR is DoS-prone" },
+    { "path": "ERC-5564 view tag", "who": "Everyone", "what": "1 byte of the shared secret: 128 → 124 bits" }
+  ]
+}

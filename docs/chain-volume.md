@@ -2,7 +2,7 @@
 
 How many ERC-5564 announcements exist per chain, and can a keyless client fetch them all?
 
-Yes on all seven chains. Of 190 endpoints probed, 105 answer `eth_getLogs` and 77 accept a query from the deploy block.
+Yes on all seven chains. Of 190 endpoints probed, 105 answer `eth_getLogs` and 77 accept a query from the deploy block ([method](../METHODS.md#chain-volume)).
 
 <!-- generated:chain-volume -->
 | Chain | Deploy block | Announcements | First - last announcement | Per month (since first) | Keyless endpoints: listed / probed / answered getLogs / full history | Max span of full-history endpoints, blocks: median [min-max] | Best keyless cold start | Naive cold start (chainlist order) | Keyless indexers |
@@ -16,26 +16,13 @@ Yes on all seven chains. Of 190 endpoints probed, 105 answer `eth_getLogs` and 7
 | Sepolia | 5,486,597 | **1,039**: Routescan = RPC (2 endpoint sets); **Blockscout has 1,026** | 6,241,244 (2024-07-04) - 12,186,737 (2026-11-22) | 36.1 | 30 / 21 / 14 / 11 | 10,001 [50 - whole history]; 2 took the whole history (one 3-block value excluded: a head-lag artifact, see caveats) | OK: 8 s, 30 requests, 1,227 KiB | OK: 66 s, 80 requests | Blockscout v2 and etherscan-API: 13 missing; Routescan OK |
 <!-- /generated:chain-volume -->
 
-One run on 2026-11-26 ([live RPC](../METHODS.md#live-rpc)) over Announcer `0x55649E01B5Df198D18D95b5cc5051630cfD45564`, User-Agent `erc5564-scan-benchmark/phase3 (public keyless log-retrieval study)` ([why](../METHODS.md#names-in-recorded-data)). "Full history": the endpoint accepts a page from the deploy block, even if it omits announcements.
-
-| Strategy | Endpoint order | Page size |
-| --- | --- | --- |
-| Probe-informed | Largest measured span first | Adapts from 10,000 blocks, up to eight endpoints |
-| List-order | Chainlist order | Same |
-| Parallel (Base only) | Four workers over Pocket, two Tenderly hostnames, thirdweb and Sentio | 64 resumable chunks |
-
 ![Requests to fetch each chain's full history by strategy](figures/cold-start-requests.svg)
 
 ## Findings
 
-1. A sequential Base backfill at 1,000 blocks per page needs ~47,000 requests and over 3 h.
-2. Per chain, 28–53% of probed endpoints fail `eth_getLogs`. publicnode needs a token for history on five chains; blockreq serves the last 1,024 blocks, blockmachine 100–10,000, thyme and blazingnode 128.
-3. Four endpoints pass the deploy-block probe but return `[]` for known announcements ([weekly recheck](#weekly-refresh), [cause](omission-cause.md)). OP has four misses in 50-block pages. The Base probe-informed run switches to Daybreak at block 34,304,282 and finds nothing more ([recovery](rpc-recovery.md#windows)). Pocket on OP spans 10,438–70,538 blocks despite a 10,001-block error, then reports pruned history.
-4. Blockscout v2 misses Sepolia blocks 11,909,881–11,926,046 on HTTP 500 from `/transactions/{hash}/logs`; its first Ethereum fetch lacks transaction hashes on 263 of 296 rows. Routescan lags 51–471 blocks.
+1. Sequential Base backfill at 1,000 blocks needs ~47,000 requests and over 3 h; the SDK's default walk from block 0 needs 5,300 (Ethereum) to 105,550 (Arbitrum) ([summary](../data/chain-volume/summary.md)).
 
 ## Weekly refresh
-
-[`weekly-refresh.yml`](../.github/workflows/weekly-refresh.yml) re-measures this table every Monday.
 
 <!-- generated:chain-volume-refresh -->
 | Chain | Recorded 2026-11-26 | Latest 2026-11-28 | Per month | Status |
@@ -53,68 +40,15 @@ Still silent on 2026-11-28: Base `base.daybreak-rpc.network`, `rpc.baseazul.dev`
 
 ## Wallet guidance
 
-1. Start at the deployment block. Advance a per-chain checkpoint only after a successful scan.
-2. On range, size or timeout errors, use the reported limit or halve the page. 1,000 blocks works on most historical endpoints.
-3. Try the user's RPC first, then fallbacks by cap; record which endpoint served each range.
+1. Start at the deploy block; checkpoint only after a successful scan.
+2. On a range or size error, use the reported limit or halve the page.
+3. Try the user's RPC, then fallbacks by cap (Tenderly: whole history except Base; Gnosis: rpc.gnosischain.com).
 4. [Cross-check](rpc-recovery.md) empty pages against a second provider.
-5. At startup, reject a provider that fails the [Transfer canary](omission-cause.md).
-
-| Chain | Observed starting spans (Tenderly: whole history except on Base and Gnosis) |
-| --- | --- |
-| Ethereum | 5,000 on BlockPI |
-| Base | 1,000 on Tenderly, about 10,000 on Pocket |
-| Arbitrum | 10,000,000 on arb1 |
-| OP Mainnet | 10,000 on mainnet.optimism.io |
-| Gnosis | Whole history on rpc.gnosischain.com and gateway.fm |
-| Polygon | 10,000 on QuickNode public |
-| Sepolia | Tenderly |
-
-## ScopeLift SDK default
-
-Without `fromBlock`, the SDK's `getAnnouncements` walks from block 0 in sequential 5,000-block pages with no retry or fallback; one failed page fails the call.
-
-| Chain | Requests from block 0 | From the deploy block | Keyless endpoints taking 5,000 blocks from the deploy block |
-| --- | ---: | ---: | --- |
-| Ethereum | 5,300 | 1,292 | 5 (xrpc.cl, BlockPI, Tenderly ×2, Pocket) |
-| Base | 12,512 | 9,412 | 1 (Pocket) |
-| Arbitrum One | 105,550 | 61,656 | 4 |
-| OP Mainnet | 32,011 | 7,791 | 7 |
-| Gnosis | 9,896 | 3,027 | 7 |
-| Polygon PoS | 19,600 | 8,022 | 4 |
-| Sepolia | 2,444 | 1,347 | 7 |
-
-At median latency, a scan from block 0 takes 7–28 min on Ethereum and 1.5–3.4 h on Arbitrum.
-
-## Endpoint behavior
-
-Candidates: chainlist.org [`rpcs.json`](https://chainlist.org/rpcs.json) of 2026-11-26T14:02Z (SHA-256 `bd7786b2…0996a`) without keyed, templated, websocket and MEV endpoints, 21–36 per chain. Latency is 10 samples at ≤1,000 blocks, so p95 is near the maximum.
-
-The consistency check queries each full-history endpoint twice around three known announcements per chain: 65 of 87 return all of them. The error classifier is tested on 139 [recorded messages](../test/fixtures/chain-volume/rpc-errors.json).
-
-| Message (trimmed) | Code |
-| --- | --- |
-| `You can make eth_getLogs requests with up to a 10 block range` (Blast) | -32600 |
-| `Block range too large: maximum allowed is 50 blocks on your current plan` (Nodies) | -32001 |
-| `ranges over 100 blocks are not supported on free plan` (dRPC) | 35 |
-| `invalid params (Block range too large: maximum 1000 blocks without an API key)` (Tenderly on Base) | -32602 |
-| `query exceeds max block range 2000` (daybreak, Base) | -32602 |
-| `eth_getLogs is limited to 5000 block range` (BlockPI) | -32602 |
-| `eth_getLogs is limited to a 10,000 range` (QuickNode Polygon, mainnet.optimism.io) | -32614 |
-| `exceed maximum block range: 50000` (publicnode Base) | -32701 |
-| `Archive requests require a personal token` (publicnode) | -32602 |
-| `pruned history unavailable: requested 15502414, earliest available 51000000` (1rpc Base) | 4444 |
-
-| Behavior | Observed |
-| --- | --- |
-| Result-count cap | None hit. Tenderly serves each chain's Umbra history in 31–55 requests, pages up to 2^26 blocks, 1.4 MB per response on Arbitrum. |
-| Indexer page size | Blockscout etherscan API 1,000 announcements |
-| Rate limits | Tatum (5 per min, Retry-After 60), OnFinality, routeme.sh (Retry-After 1), mainnet.base.org, thyme, thirdweb, Sentio, Blockscout etherscan API |
-| Median `eth_getLogs` time | Ethereum 126 ms, Base 127 ms, Arbitrum 122 ms, OP 107 ms, Gnosis 96 ms, Polygon 110 ms, Sepolia 69 ms; range 42–924 ms, worst p95 2.0 s |
+5. Reject a provider that fails the [Transfer canary](omission-cause.md) at startup.
 
 ## Umbra
 
-Umbra predates ERC-5564: `0xFb2dc580Eed955B528407b4d36FfaFe3da685401`, event `Announcement(address indexed receiver, uint256 amount, address indexed token, bytes32 pkx, bytes32 ciphertext)`. Counts include spam and test traffic.
-
+<!-- generated:umbra -->
 | Chain | Umbra deploy block | Umbra announcements | First - last |
 | --- | ---: | ---: | --- |
 | Ethereum | 12,343,914 | 25,558 | 2021-05-18 - 2026-11-24 |
@@ -124,19 +58,9 @@ Umbra predates ERC-5564: `0xFb2dc580Eed955B528407b4d36FfaFe3da685401`, event `An
 | Gnosis | 28,237,950 | 202 | 2023-06-08 - 2026-02-18 |
 | Polygon PoS | 20,750,142 | 102,552 | 2021-11-03 - 2026-11-18 |
 | Sepolia | 3,539,169 | 9,690 | 2023-05-31 - 2026-11-23 |
+<!-- /generated:umbra -->
 
-Blockscout v2 returns 9,659 on Sepolia.
-
-[Fluidkey](https://docs.fluidkey.com/technical-documentation/technical-walkthrough) (server-side derivation, [Dedaub audit, May 2024](https://dedaub.com/audits/fluidkey/fluidkey-stealth-account-kit-may-24-2024/)) and shielded pools (Railgun, Privacy Pools, Aztec) emit no announcement.
-
-## Caveats
-
-- Pocket, routeme and xrpc change answers within minutes.
-- A lagging Sepolia publicnode backend gives a spurious 3-block span.
-
-## Reproduce
-
-Later stages read earlier ones from the same `--output` (default `results/chain-volume/`; `data/chain-volume` replaces the recording).
+Counts include spam and test traffic; [Fluidkey](https://docs.fluidkey.com/technical-documentation/technical-walkthrough) and shielded pools emit none. Pocket, routeme and xrpc change answers within minutes.
 
 ```sh
 bun test test/chain-volume.test.ts
@@ -151,4 +75,4 @@ bun run chain-volume --stage report
 bun run chain-volume:refresh --vantage 'residential, Europe'
 ```
 
-[Data](../data/chain-volume/) · [Run metrics](../data/chain-volume/summary.md)
+[Data](../data/chain-volume/)

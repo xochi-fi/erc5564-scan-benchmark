@@ -1,23 +1,19 @@
 # Methods
 
-## Test keys
-
-**Every key and address in this repository is public, deterministic test material. Never fund them.**
-
 ## Terms and units
 
 | Term | Meaning |
 | --- | --- |
+| test keys | **Every key and address in this repository is public, deterministic test material. Never fund them.** |
 | announcement | One ERC-5564 `Announcement` event; a log in generated tables |
 | page | One `eth_getLogs` response or feed file |
 | window | A block range committed as one unit |
 | provider, endpoint | An RPC operator; one of its URLs |
 | catch-up | Scan from a checkpoint to head |
 | cold rescan | Scan from the first block, no checkpoint |
+| full history | The endpoint accepts a page from the deploy block, even if it omits announcements |
 
 ## Discovery pipeline
-
-Orange stages failed in the recorded runs. Green is the fix.
 
 ```mermaid
 flowchart LR
@@ -45,8 +41,7 @@ flowchart LR
 | `bazzite` | Desktop, Intel i7-13700K, 32 GB RAM, Bazzite 45 | Wallet on P-core threads 0,2,4,6; paged-discovery chain server on 8,10 | Scan-cost controls and profiles, all later experiments |
 | `turing-node-1..3` | Turing Pi RK1 modules (Rockchip RK3588, Cortex-A76 cores 4–7), 8 GB (node 1) / 16 GB (nodes 2–3); kernels 5.10.160-rockchip (node 1), 6.1.0-1012-rockchip (node 2), 6.1.0-1025-rockchip (node 3) | `taskset -c 4-7`; paged-discovery wallet on 4–6, server on 7 | Scan cost (node 1), paged discovery, shared feed |
 | Apple M1 | MacBook, Apple M1, 8 GiB RAM | none | Scan-cost initial sweep and retained-set control |
-
-Bun 1.4.4 and the unmodified [`@scopelift/stealth-address-sdk`](https://github.com/ScopeLift/stealth-address-sdk) 1.0.0-beta.5 (`gitHead` [`88bcc27c`](https://github.com/ScopeLift/stealth-address-sdk/tree/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2)). Browser runs use Chromium 150.0.7871.250 in Orca Electron 43.8.10 on `bazzite`.
+| Software | Bun 1.4.4, unmodified [`@scopelift/stealth-address-sdk`](https://github.com/ScopeLift/stealth-address-sdk) 1.0.0-beta.5 ([`88bcc27c`](https://github.com/ScopeLift/stealth-address-sdk/tree/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2)); browser runs in Chromium 150.0.7871.250, Orca Electron 43.8.10 | | |
 
 ### Submitted devices
 
@@ -59,10 +54,9 @@ Bun 1.4.4 and the unmodified [`@scopelift/stealth-address-sdk`](https://github.c
 
 ## Live RPC
 
-Live runs are read-only and keyless, from a residential IP in Europe.
-
 | Experiment | Pacing per provider |
 | --- | --- |
+| All | Read-only, keyless, from a residential IP in Europe |
 | Chain volume | ≤4 requests/s |
 | Feed builds | ≤4 requests/s per host |
 | RPC recovery | ≥270 ms between request starts |
@@ -80,15 +74,39 @@ Live runs are read-only and keyless, from a residential IP in Europe.
 
 ## Browser runs
 
-Start the experiment's server, then:
-
 ```sh
 ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 "$ORCA_CLI" tab profile create --label 'LABEL' --scope isolated --json
 "$ORCA_CLI" tab create --url http://127.0.0.1:PORT/ --worktree current --profile PROFILE_ID --headless --json
 ```
 
-The runner takes `"$ORCA_CLI"`, the page ID and a fresh output directory. Chromium calls providers directly, without credentials. One profile serves all samples, so caches can shorten later timings.
+| Item | Rule |
+| --- | --- |
+| Runner | Takes `"$ORCA_CLI"`, the page ID and a fresh output directory, after the experiment's server starts |
+| Network | Chromium calls providers directly, without credentials |
+| Caches | One profile serves all samples, so caches can shorten later timings |
+
+### Browser discovery
+
+| Item | Value |
+| --- | --- |
+| Port, revision | 8764, `9ba009890e71f3509489ffe5365cbc733264bf6f` |
+| Range | Base blocks 62,241,130–62,246,129, 500-block pages; resume from block 62,244,130 |
+| Canonical announcements | 2, in the resume range; PublicNode and Tenderly agree ([reference](data/browser-discovery/reference.json)) |
+| Synthetic matches and decoys | 2 each, blocks 62,244,879 and 62,245,879; every completed run finds both |
+| Catch-up timer | Checkpoint read to final write |
+| Browser fetch timer | Fetch start to body read, preflight included |
+
+### RPC recovery
+
+| Item | Rule |
+| --- | --- |
+| Port | 8784 |
+| Single RPC | Commits any successful page |
+| Cross-check | Commits on two agreeing responses; calls a third provider on an error or disagreement |
+| Reference | Tenderly and Sentio, in 1,000- and 613-block steps, agree on head hash, chain ID and all 48 receipt-checked identities |
+| Faults | Loopback replay of the frozen reference, one path per provider |
+| POSTs | Include startup calls to every provider |
 
 ## Names in recorded data
 
@@ -102,28 +120,25 @@ The runner takes `"$ORCA_CLI"`, the page ID and a fresh output directory. Chromi
 
 ## Synthetic fixtures
 
-Scan cost and paged discovery use seeded synthetic announcements, 128 per block and one per transaction.
-
 | Fixture | Recipient |
 | --- | --- |
+| All | Seeded synthetic announcements, 128 per block, one per transaction |
 | `zero` | None; every announcement targets a decoy |
 | `sparse` | Every `matchEvery`-th announcement (default 1,000) |
-
-Verification compares ordered `(blockHash, transactionHash, logIndex)` with multiplicity against the sender schedule. View-tag counts come from the manifest, so loading does not warm ECDH. Seed `erc5564-scan-v1` gives byte-identical `announcements.jsonl`, pinned in [`manifest.json`](data/scan-cost/) and `prepare-fixtures.ts`.
+| Verification | Ordered `(blockHash, transactionHash, logIndex)` with multiplicity against the sender schedule |
+| Seed | `erc5564-scan-v1`: byte-identical `announcements.jsonl`, pinned in [`manifest.json`](data/scan-cost/) and `prepare-fixtures.ts`; view-tag counts come from the manifest, not ECDH |
 
 ## Scan cost
 
-Each engine, mode and repetition runs in a fresh Bun process, in fixed order. `scanMs` times one complete scan, allocation and GC included, after loading and key setup.
-
 | Engine or mode | What it does |
 | --- | --- |
+| All | A fresh Bun process per run, fixed order; `scanMs` is one scan with allocation and GC, after loading |
 | `sdk` | Unmodified `getAnnouncementsForUser`, no sender filter or client |
 | `crypto` | `checkStealthAddress`: ECDH and hash, then the view tag |
 | `noble`, `wasm`, `native` | The same check ([`engines.ts`](src/shared/engines.ts)) on `@noble/secp256k1` 2.3.0 (the SDK's curve), `tiny-secp256k1` 2.2.5 (WASM) or `secp256k1` 5.0.2 (N-API); keccak256 from `@noble/hashes` 1.8.0 |
 | threads | 2 or 4 Bun workers, one slice each; setup (`threadSetupMs`) outside `scanMs` |
 | `full`, `incremental` | The whole array once (lost checkpoint, retained keys), or contiguous batches |
-
-`processLifetimePeakRssBytes` includes imports. `syntheticRpcResponseBytes` is the uncompressed `{"jsonrpc":"2.0","id":1,"result":[...rawLogs]}`.
+| `processLifetimePeakRssBytes`, `syntheticRpcResponseBytes` | Includes imports; the uncompressed `{"jsonrpc":"2.0","id":1,"result":[...rawLogs]}` |
 
 ### Scan engines
 
@@ -135,18 +150,18 @@ Each engine, mode and repetition runs in a fresh Bun process, in fixed order. `s
 
 ### Profiling
 
-`bun run profile` samples with JavaScriptCore every 20 ms and records `node:v8` GC events; on Linux, pass `--native-seconds 0`. GC durations include concurrent phases ([native observer](https://github.com/oven-sh/bun/blob/38afee6c84fc/src/jsc/bindings/NodeV8.h)), so their sum is not stop-the-world time. `--scan-count 100000` scans a prefix of a larger fixture.
+| Item | Rule |
+| --- | --- |
+| Sampler | JavaScriptCore every 20 ms, `node:v8` GC events; on Linux, `--native-seconds 0` |
+| GC durations | Include concurrent phases ([native observer](https://github.com/oven-sh/bun/blob/38afee6c84fc/src/jsc/bindings/NodeV8.h)), so their sum is not stop-the-world time |
 
 ## Paged discovery
 
-The wallet uses the scan-cost fixtures and engines.
-
 | Part | Method |
 | --- | --- |
-| Chain server | Serves a SHA256-checked fixture over JSON-RPC, capped at head, with synthetic receipts and balances; a control port off the measured path moves the head |
+| Chain server | A SHA256-checked scan-cost fixture over JSON-RPC, synthetic receipts and balances; results checked against the fixture oracle |
 | Link | One FIFO link per direction: delivery = max(arrival, link free) + bytes/bandwidth + one-way latency |
-| Wallet | A fresh Bun process per sample, one page resident. Per page: `eth_getLogs`, viem `decodeEventLog`, scan, verify, checkpoint by atomic rename. A candidate needs receipt status 1, the announced block and announcement, and a stealth balance covering the amount. |
-| Sweep | Per page size a catch-up (to head minus `--catchup-blocks`, then head) and a cold rescan; load, swap, thermals, CPU MHz and PSI around each sample |
+| Wallet | A fresh Bun process per sample, one page resident: `eth_getLogs`, decode, scan, verify, checkpoint. A candidate needs receipt status 1, the announced block and a stealth balance covering the amount. |
 
 | Profile | RTT | Down | Up |
 | --- | --- | --- | --- |
@@ -157,27 +172,19 @@ The wallet uses the scan-cost fixtures and engines.
 | Field | Covers |
 | --- | --- |
 | `networkS` | `eth_blockNumber` and every `eth_getLogs`, send to last body byte, no parsing |
-| `scanS` | The engine per page (`batchSize 0`) |
 | `verifyS` | Receipt and balance round trips (`verifyNetworkS`) and local checks |
-| `otherS` | Checkpoints and loop; parts sum to `totalS` |
 | `wireDownMiB`, `wireUpMiB` | TCP payload with HTTP headers, no framing or TLS; `bodyMiB` is JSON-RPC bodies |
-| `chainRssMiB` | Server RSS at sample end |
-
-After the timers stop, each sample is checked against the fixture oracle.
+| `tainted` | A 2 s interval above 100 swap pages/s or PSI avg10 1.0; 21 of 23 flagged samples within −0.3% to +2.0% of peers |
 
 ### Host runner
 
-`scripts/paged-discovery.sh PLAN` runs the check, tests, fixtures and a sweep, and archives the run.
-
 | Setting | Use |
 | --- | --- |
-| Plan | `bazzite`, `turing`, `smoke` or a [repeat plan](src/paged-discovery/matrix/) |
-| `REUSE_NODE_MODULES`, `REUSE_FIXTURES`, `BUN` | Same-lockfile project; SHA256-checked fixtures; Bun binary |
-| `REPETITIONS`, `FIRST_REPETITION`, `SEED` | Repeats, first repeat number, seed prefix |
+| `scripts/paged-discovery.sh PLAN` | Check, tests, fixtures, sweep, archive; PLAN is `bazzite`, `turing`, `smoke` or a [repeat plan](src/paged-discovery/matrix/) |
+| `REUSE_NODE_MODULES`, `REUSE_FIXTURES`, `BUN`, `REPETITIONS`, `FIRST_REPETITION`, `SEED` | Reuse and repeat options |
 | `HOST_LABEL`, `WALLET_CPUS`, `CHAIN_CPUS`, `CONTROL_CPUS` | `bazzite*` plans default to the [Bazzite pinning](#hosts-and-software); others to the hostname, unpinned |
 | `COOLDOWN_C` | Max thermal zone before each sample; 70 °C for `repeat-turing` |
-| `HOST_GATE`, `ALLOW_BUSY_HOST` | Gate (default for `repeat-bazzite*`), or run anyway and log it |
-| `GATE_MIN_AVAILABLE_GIB`, `GATE_MAX_SWAP_PAGES_PER_S`, `GATE_MAX_PSI_AVG60` | 8 GiB, 100 pages/s, PSI some avg60 1.0 |
+| `HOST_GATE`, `ALLOW_BUSY_HOST`, `GATE_*` | Gate, default for `repeat-bazzite*`: 8 GiB available, 100 swap pages/s, PSI some avg60 1.0 |
 
 ## Spam cost
 
@@ -190,19 +197,67 @@ After the timers stop, each sample is checked against the fixture oracle.
 | Block gas | Latest `gasLimit` × blocks per day; not a cap on Arbitrum |
 | Price | One CoinGecko quote |
 
+## Chain volume
+
+| Item | Rule |
+| --- | --- |
+| Contract, User-Agent | Announcer `0x55649E01B5Df198D18D95b5cc5051630cfD45564`; `erc5564-scan-benchmark/phase3 (public keyless log-retrieval study)` ([why](#names-in-recorded-data)) |
+| Probe-informed | Largest measured span first; pages adapt from 10,000 blocks, up to eight endpoints |
+| List-order | Chainlist order, same paging |
+| Parallel (Base only) | Four workers over Pocket, two Tenderly hostnames, thirdweb and Sentio; 64 resumable chunks |
+| Candidates | chainlist.org [`rpcs.json`](https://chainlist.org/rpcs.json) of 2026-11-26T14:02Z (`bd7786b2…0996a`) without keyed, templated, websocket and MEV endpoints |
+| Consistency | Each full-history endpoint twice around three known announcements per chain; the error classifier is tested on 139 [recorded messages](test/fixtures/chain-volume/rpc-errors.json) |
+
+## Omission cause
+
+| Item | Rule |
+| --- | --- |
+| Queries | Provider and Tenderly: block header, receipt, Announcer logs over 1, 50 and 1,000 blocks and by block hash, the Announcement topic without an address, every Transfer log in the block, and USDC's |
+
+## Shared feed
+
+| Item | Rule |
+| --- | --- |
+| Windows | The [RPC-recovery windows](docs/rpc-recovery.md#windows) in 17 pages of four, a fresh process per run; warm catch-up starts after window 32 |
+| Remote feeds | `data/shared-feed/static/` at commit `7b78192`; slow raw GitHub edges make the sequential maxima |
+| RPC without pacing | The recorded samples minus the client's [pacing](#live-rpc) |
+
+### Decision budgets
+
+| Revisit when | Assumed budget | Breaks at |
+| --- | --- | ---: |
+| Daily Turing scan time | 3 min CPU at [scan-cost](docs/scan-cost.md) rates, SDK or native libsecp256k1 | ~100k/day or ~1M/day |
+| Daily feed bytes | 60 MB at ~620 B (2 × best format) | ~100k/day |
+| Wallets cover Umbra-scale streams | — | ~100k per chain |
+
+## Feed format
+
+| Item | Rule |
+| --- | --- |
+| URLs | `https://raw.githubusercontent.com/xochi-fi/erc5564-scan-benchmark/feed/{a,b}/v1/<chainId>/manifest.json`, `…/p/<sha256>.json` |
+| Manifest | `format`, `chainId`, `contract`, `topic0`, `deployBlock`, `pageBlocks` (1,000,000), `finalized {number, hash}`, `pages [{from, to, count, sha256}]`, `producer` (not compared) |
+| Pages | Page *i* covers `deployBlock + i·pageBlocks` up to the next boundary or `finalized.number`. Empty pages are listed as `{"r":[]}` and not fetched |
+| Body | `{"r":[c0..c6]}`, no whitespace, rows by block then log index: block delta from the previous row (first from `from`), block hash and tx hash in base64, log index, tx index, topics 1–3 in base64 without leading zero bytes, data in hex with each run of ≥3 zero bytes written `g<base-36 length>.`. A body must re-encode to the same bytes |
+| Encoding | The [byte-optimized](data/shared-feed/autoresearch/feed-bytes.params.json) format search result, zero runs in whole bytes |
+| Finality | Up to the lower `finalized` block of the producer's two sources, which must agree on its hash |
+| Publishing | Only pages both sources return identically, after one refetch; otherwise the previous manifest stays |
+| Agreement | Same `from`, `to`, `sha256`: agreed. Same `from`, lower `to` on one feed: agreed up to it if rows match. Otherwise stop, hold the checkpoint and retry later or cross-check RPC ([RPC recovery](docs/rpc-recovery.md)) |
+| Two sources | Nodes drop logs silently too ([Erigon #16364, Nethermind #9178](https://docs.envio.dev/blog/nodes-silently-miss-events)) |
+| Left out | Signed page commitments, until log indexes have proofs (drafts [EIP-7745](https://eips.ethereum.org/EIPS/eip-7745), [EIP-8304](https://eips.ethereum.org/EIPS/eip-8304), EIP-7792); Umbra |
+
 ## Commands
 
-Runs write under ignored `results/` or `work/` and exit nonzero on an oracle miss. After changing `data/`, regenerate; CI fails on stale output.
-
-```sh
-bun run figures
-bun run tables
-```
+| Command | Use |
+| --- | --- |
+| `bun run figures`, `bun run tables` | Regenerate after changing `data/`; CI fails on stale output |
+| Runs | Write under ignored `results/` or `work/`; exit nonzero on an oracle miss |
 
 ## Caveats for synthetic experiments
 
-- Synthetic density far exceeds [mainnet density](docs/paged-discovery.md#mainnet-probe).
-- The link model has no TLS, compression, provider time, rate limits, jitter or loss. `public` is a what-if, not a provider measurement.
-- Fetch, scan and verify run sequentially. A pipelined wallet could hide up to min(network, scan).
-- n = 3 is too small for confidence intervals.
-- CLI runs only. Browser and mobile timings differ.
+| Caveat |
+| --- |
+| Synthetic density far exceeds [mainnet density](docs/paged-discovery.md#mainnet-probe). |
+| The link model has no TLS, compression, provider time, rate limits, jitter or loss. `public` is a what-if, not a provider measurement. |
+| Fetch, scan and verify run sequentially. A pipelined wallet could hide up to min(network, scan). |
+| n = 3 is too small for confidence intervals. |
+| CLI runs only. Browser and mobile timings differ. |

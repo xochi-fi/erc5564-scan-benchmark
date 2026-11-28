@@ -2,7 +2,7 @@
 
 Why do some keyless providers return `[]` for known announcements?
 
-Daybreak and Base Azul (below block 62.5M) answer `[]` for history they do not hold. Degen Protocol drops answers intermittently and 1rpc by page size. An empty Transfer canary in the same block flagged 12 of 14 omissions; it misses Degen's, so the [two-provider cross-check](rpc-recovery.md) stays.
+An empty Transfer canary in the same block flagged 12 of 14 omissions; it misses Degen's, so the [two-provider cross-check](rpc-recovery.md) stays.
 
 <!-- generated:omission-cause -->
 | Provider | Known announcements omitted | Receipt missing | Omissions with an empty Transfer canary | Found by another query | Class |
@@ -13,15 +13,9 @@ Daybreak and Base Azul (below block 62.5M) answer `[]` for history they do not h
 | public.1rpc.io (OP Mainnet) | 4/4 | 2/4 | 4/4 | 2/4 | Filter bug: `[]` for one block, found in 50 blocks; receipts and canaries vary |
 <!-- /generated:omission-cause -->
 
-2026-11-28, two passes a few minutes apart, every known announcement from [chain volume](chain-volume.md#findings) on these providers. Each pass asks the provider and Tenderly (control) for the block header, the receipt, the Announcer logs over 1, 50 and 1,000 blocks and by block hash, the Announcement topic without an address, every Transfer log in the block, and USDC's. Tenderly answered every query. Classes are inferred from the answers; no provider was contacted.
-
-| Wallet check | Cost on the [Daybreak replay](rpc-recovery.md#windows) | Catches |
-| --- | ---: | --- |
-| One Transfer canary on a busy block at startup | +1 POST | Daybreak, pruned ranges |
-| Transfer canary per window | +1 POST per window, 68 on the replay | Daybreak, 1rpc, most pruned ranges |
-| [Two-provider cross-check](rpc-recovery.md) | See the replay table | Every omission in the replay |
+- 2026-11-28, two passes; Tenderly, the control, answered every [query](../METHODS.md#omission-cause). Classes are inferred; no provider was contacted.
+- A canary costs one POST at startup, or 68 per window on the [Daybreak replay](rpc-recovery.md#windows), which also catches 1rpc.
 
 ```sh
-bun run omission-cause     # ≥275 ms between requests per provider
-bun run tables
+bun run omission-cause
 ```

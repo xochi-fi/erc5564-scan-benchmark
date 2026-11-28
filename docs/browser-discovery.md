@@ -15,28 +15,8 @@ Three of six providers complete every run, and a saved checkpoint halves their r
 | Blockscout RPC | 0/6 | — | — | 0.115 / 0.119 | 1 / 1 | 0/2 seen before HTTP 429 on chain ID |
 <!-- /generated:browser-discovery -->
 
-Medians of three fresh and three resume runs per provider, 2026-11-26 at 19:33 UTC, revision `9ba009890e71f3509489ffe5365cbc733264bf6f`. Every completed run also finds both synthetic matches. All 204 requests get readable HTTP responses.
-
-| Provider | Fresh catch-up range, s |
-| --- | --- |
-| Pocket | 1.566–2.523 |
-| BlockPI | 1.717–1.761 |
-| Sentio | 4.392–4.503 |
-
-A command-line OPTIONS request to Blockscout gets HTTP 403 without CORS headers.
-
-## Method
-
-| Item | Value |
-| --- | --- |
-| Range | Base blocks 62,241,130–62,246,129, 500-block pages |
-| Resume checkpoint | Block 62,244,130 |
-| Canonical announcements | 2, in the resume range; PublicNode and Tenderly agree ([reference](../data/browser-discovery/reference.json)) |
-| Synthetic matches and decoys | 2 each, blocks 62,244,879 and 62,245,879 |
-| Catch-up timer | Checkpoint read to final write |
-| Browser fetch timer | Fetch start to body read, preflight included |
-
-These are [browser runs](../METHODS.md#browser-runs) on port 8764.
+- Medians of three fresh and three resume runs, 2026-11-26; Pocket's fresh catch-up ranged 1.566–2.523 s ([method](../METHODS.md#browser-discovery)).
+- All 204 requests get readable HTTP responses; a command-line OPTIONS request to Blockscout gets HTTP 403 without CORS headers.
 
 ```sh
 mkdir -p results/browser-discovery-replay
@@ -46,4 +26,4 @@ bun run browser-discovery:preflight results/browser-discovery-replay/preflight.j
 bun run browser-discovery:reference results/browser-discovery-replay/reference.json   # recapture
 ```
 
-[Sample CSV](../data/browser-discovery/samples.csv) · [Browser samples](../data/browser-discovery/samples/) · [Pinned reference](../data/browser-discovery/reference.json) · [CORS controls](../data/browser-discovery/controls.json) · [Command-line preflight](../data/browser-discovery/preflight.json)
+[Data](../data/browser-discovery/)

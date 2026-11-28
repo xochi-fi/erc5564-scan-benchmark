@@ -4,7 +4,7 @@
 > At current volume OMR costs servers more than it saves phones.\
 > [Decision](docs/shared-feed.md#decision)
 
-For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance)), RPC operators ([omissions](docs/rpc-recovery.md)) and OMR researchers ([decision](docs/shared-feed.md#decision)).
+For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance)) and RPC operators ([omissions](docs/rpc-recovery.md)).
 
 Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmark/), then submit.
 
@@ -17,13 +17,11 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 5. $435 a day buys 1M spam announcements on any measured chain.
 
 ![Outcome per strategy, fault and endpoint](docs/figures/outcome-matrix.svg)
-<sub>Hollow: one provider, blind to omissions.</sub>
 
 ![Requests against announcements found](docs/figures/cost-frontier.svg)
-<sub>Feeds over the network.</sub>
 
 ![Scan time against announcements](docs/figures/scan-vs-volume.svg)
-<sub>Marks: measured runs, pinned Bun for minutes on hosts, a browser for seconds on devices; lines extend them. Ticks: each real chain's full history.</sub>
+<sub>Marks: measured runs, pinned Bun for minutes on hosts, a browser for seconds on devices; lines extend them.</sub>
 
 [Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Methods](METHODS.md) · [Data](data/README.md)
 

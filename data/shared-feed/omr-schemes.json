@@ -1,0 +1,9 @@
+{
+  "source": "[eprint 2024/510](https://eprint.iacr.org/2024/510) Table 1: N = 2^19, γ = γ̄ = 50, one GCP n4-standard-8, AVX512-IFMA52; revisions 2021/1256 2022-04-14, 2024/204 2024-11-21, 2024/510 2025-02-07. No DoS-resistant variant runs in production.",
+  "schemes": [
+    { "scheme": "OMRp2", "paper": "https://eprint.iacr.org/2021/1256", "detectorMs": [59.8, 30.1], "recipientMs": 11, "clueBytes": 956, "dosResistant": "Yes (2024/510 Lemma 4.3, §7.3)" },
+    { "scheme": "PerfOMR1", "paper": "https://eprint.iacr.org/2024/204", "detectorMs": [4.1, 2.1], "recipientMs": 21, "clueBytes": 2181, "dosResistant": "No (attacks in 2024/510 §5.1, §7.4, §8)" },
+    { "scheme": "PerfOMR2", "paper": "https://eprint.iacr.org/2024/204", "detectorMs": [21.5, 11.3], "recipientMs": 11, "clueBytes": 583, "dosResistant": "No" },
+    { "scheme": "DoS-PerfOMR", "paper": "https://eprint.iacr.org/2024/510", "detectorMs": [4.9, 2.6], "recipientMs": 20, "clueBytes": 1996, "dosResistant": "Yes (2024/510 Theorem 7.2)" }
+  ]
+}

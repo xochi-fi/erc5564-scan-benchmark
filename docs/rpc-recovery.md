@@ -14,14 +14,9 @@ Yes in these windows: a two-provider cross-check recovers every announcement Day
 | Tenderly + Sentio, Pocket on standby | 48 / 48 | 142 | 0 | 28.76 s |
 <!-- /generated:recovery-live -->
 
-One run per row, 2026-11-26 at about 20:00 UTC, with no extra identities or transport errors. The Daybreak cross-check calls Sentio on 39 mismatches and accepts 29 empty agreements. POST counts include startup calls to every provider, standby included.
-
 ![Announcements accepted over wall time for each live strategy](figures/live-timeline.svg)
-<sub>Each step is a window committed with new announcements.</sub>
 
 ## Injected faults
-
-Loopback fixtures replay the frozen reference, with one loopback path per provider.
 
 <!-- generated:recovery-faults -->
 | Fixture | Committed windows | Missed in committed windows | Expected in pending windows | RPC POSTs | Third-provider pages | Elapsed |
@@ -36,24 +31,18 @@ Loopback fixtures replay the frozen reference, with one loopback path per provid
 | Resume after fallback recovers | 68 | 0 | 0 | 167 | 39 | 254.1 ms after resume |
 <!-- /generated:recovery-faults -->
 
-The mismatch-plus-error run stops before blocks 41,623,282–41,624,281. Shared upstreams can agree falsely: the shared-omission run commits every window empty.
+Shared upstreams can agree falsely: a cross-check misses what both providers drop.
 
 ## Windows
 
-In [chain volume](chain-volume.md#findings), Daybreak returns no announcements in 6,120 successful 2,000-block pages through block 46,544,281. The replay takes its 29 non-empty pages plus five empty controls. The original-width row queries these 34 pages as is. The other rows split them into 68 windows of 1,000 blocks with 48 known announcements. Completeness holds for these windows only.
-
-Tenderly and Sentio scanned the ranges independently, in 1,000- and 613-block steps, and agree on head hash, chain ID and all 48 receipt-checked identities.
-
-## Method
-
-These are [browser runs](../METHODS.md#browser-runs) on port 8784. Single RPC commits any successful page. Cross-check calls a third provider on an error or disagreement and commits on two agreeing responses.
+Daybreak returns no announcements in 6,120 successful 2,000-block pages through block 46,544,281. The replay takes the 29 that hold announcements plus five empty controls: 68 windows of 1,000 blocks, 48 receipt-checked announcements ([method](../METHODS.md#rpc-recovery)).
 
 ```sh
 bun run rpc-recovery:serve data/rpc-recovery/reference.json results/rpc-recovery-replay
-bun run rpc-recovery "$ORCA_CLI" PAGE_ID data/rpc-recovery/reference.json results/rpc-recovery-replay   # all (default), live or fixture
+bun run rpc-recovery "$ORCA_CLI" PAGE_ID data/rpc-recovery/reference.json results/rpc-recovery-replay   # all, live or fixture
 bun run rpc-recovery:verify data/rpc-recovery/reference.json results/rpc-recovery-replay > results/rpc-recovery-replay/summary.json
 bun run rpc-recovery:verify data/rpc-recovery/reference.json data/rpc-recovery   # recorded samples
 bun run rpc-recovery:reference results/rpc-recovery-replay/reference-rediscovery.json   # recapture
 ```
 
-[Pinned reference](../data/rpc-recovery/reference.json) · [Browser samples](../data/rpc-recovery/) · [Verified metrics](../data/rpc-recovery/summary.json) · [CORS controls](../data/rpc-recovery/controls.json)
+[Data](../data/rpc-recovery/)

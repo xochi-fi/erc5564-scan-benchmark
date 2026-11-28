@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
-  CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedControls, pagedRepeat, pagedSingle, readCsv, readJson,
+  CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
   spamCost, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
 } from './data.ts';
@@ -92,49 +92,6 @@ function pagedCatchupTable() {
       repeatSpread(r, 'totalS', 2), repeatSpread(r, 'verifyS', 2), singleTotal(r, 2)]));
 }
 
-// Appendix A: the original single run. Plain toFixed, no thousands separators, as recorded.
-const SINGLE_LABELS: Record<string, string> = { bazzite: 'Bazzite i7-13700K', 'turing-node-1': 'Turing Pi A76' };
-function pagedSingleControlsTable() {
-  const control = (dir: string) => {
-    const rows = pagedControls(`single-run/${dir}`);
-    const get = (label: string) => rows.find(r => r.label === label)!.seconds.toFixed(3);
-    return [get('control_before'), get('control_after')];
-  };
-  const scan = (host: string) => {
-    const h = scanCost().find(x => x.host === host)!;
-    return range(Math.min(h.before, h.after).toFixed(3), Math.max(h.before, h.after).toFixed(3));
-  };
-  return table(['Host', 'Before s', 'After s', 'Scan-cost range s'], ['l', 'r', 'r', 'l'], [
-    ['Bazzite', ...control('bazzite/sweep'), scan('Bazzite')],
-    ['Turing node 1 (10k/100k sweep)', ...control('turing-node-1/sweep'), scan('Turing Pi')],
-    ['Turing node 1 (1M run)', ...control('turing-node-1/million'), ''],
-  ]);
-}
-function pagedSingleColdTable() {
-  const rows = pagedSingle().filter(r => r.scenario === 'cold' && Number(r.count) >= 100_000 && r.profile !== 'lan'
-    && (r.count === '1000000' && r.host !== 'bazzite' ? true : ['1', '16', '256'].includes(r.pageBlocks!)))
-    .sort((a, b) => (a.host === b.host ? Number(a.count) - Number(b.count) : 0));
-  const f = (value: string | undefined, digits: number) => (value ? Number(value).toFixed(digits) : '-');
-  return table(['Host', 'Size', 'Profile', 'Page blocks', 'Network s', 'Scan s', 'Verify s', 'Total s', 'First match s', 'Wire down MiB', 'Wallet peak RSS MiB'],
-    ['l', 'r', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
-    rows.map(r => [SINGLE_LABELS[r.host!]!, `${fixed(Number(r.count), 0)}${r.matches === '0' ? ' (zero-match)' : ''}`, r.profile!, r.pageBlocks!,
-      f(r.networkS, 1), f(r.scanS, 1), f(r.verifyS, 1), f(r.totalS, 1), f(r.firstMatchS, 2), f(r.wireDownMiB, 0), f(r.peakRssMiB, 0)]));
-}
-function pagedSingleCatchupTable() {
-  const rows = pagedSingle().filter(r => r.scenario === 'catchup');
-  const cell = (host: string, counts: string[], profile: string, pages?: (p: number) => boolean) => {
-    const totals = rows.filter(r => r.host === host && counts.includes(r.count!) && r.profile === profile && (!pages || pages(Number(r.pageBlocks))))
-      .map(r => Number(r.totalS));
-    const [low, high] = [Math.min(...totals).toFixed(1), Math.max(...totals).toFixed(1)];
-    return low === high ? low : range(low, high);
-  };
-  const line = (label: string, host: string, counts: string[]) => [label, cell(host, counts, 'none'), cell(host, counts, 'lan'),
-    cell(host, counts, 'public', p => p === 1), cell(host, counts, 'public', p => p >= 16)];
-  return table(['Host', 'none', 'lan', 'public, 1-block pages', 'public, 16-256-block pages'], ['l', 'l', 'l', 'l', 'l'], [
-    line('Bazzite (100k and 1M histories)', 'bazzite', ['100000', '1000000']),
-    line('Turing node 1 (100k history)', 'turing-node-1', ['100000']),
-  ]);
-}
 
 // ---- chain volume -------------------------------------------------------------
 
@@ -484,18 +441,47 @@ function benchDevicesTable() {
     ...BENCH_ENGINES.map(([engine]) => e.ms[engine] === undefined ? '-' : benchMs(e.ms[engine]!))]));
 }
 
+// ---- umbra -----------------------------------------------------------------------
+
+function umbraTable() {
+  return table(['Chain', 'Umbra deploy block', 'Umbra announcements', 'First - last'], ['l', 'r', 'r', 'l'],
+    Object.keys(CHAIN_LABELS).flatMap(chain => {
+      for (const strategy of ['probe-informed', 'parallel']) {
+        const file = `data/chain-volume/umbra/retrieve-${chain}-${strategy}.json`;
+        if (!existsSync(`${ROOT}${file}`)) continue;
+        const run = readJson(file);
+        if (!run.result.success) continue;
+        return [[CHAIN_LABELS[chain]!, fixed(run.deployBlock, 0), fixed(run.result.count, 0), `${run.result.firstTime.slice(0, 10)} - ${run.result.lastTime.slice(0, 10)}`]];
+      }
+      return [];
+    }));
+}
+
+// ---- OMR schemes (literature) ------------------------------------------------------
+
+function omrTable() {
+  const { source, schemes: rows } = readJson('data/shared-feed/omr-schemes.json') as { source: string; schemes: Record<string, any>[] };
+  return table(['Scheme', 'Detector ms/msg, 1 / 2 threads', 'Recipient ms', 'Clue bytes', 'DoS-resistant'], ['l', 'r', 'r', 'r', 'l'],
+    rows.map(r => [`[${r.scheme}](${r.paper})`, `${r.detectorMs[0]} / ${r.detectorMs[1]}`, String(r.recipientMs), fixed(r.clueBytes, 0), r.dosResistant])) + `\n\n${source}`;
+}
+
+function privacyTable() {
+  const { sources, paths } = readJson('data/shared-feed/privacy.json') as { sources: string; paths: Record<string, string>[] };
+  return table(['Path', 'Who learns', 'What'], ['l', 'l', 'l'], paths.map(r => [r.path!, r.who!, r.what!])) + `\n\n${sources}`;
+}
+
 const TABLES: Record<string, [file: string, render: () => string]> = {
   'scan-engines': ['docs/scan-cost.md', scanEnginesTable],
   'paged-cold': ['docs/paged-discovery.md', pagedColdTable],
   'paged-catchup': ['docs/paged-discovery.md', pagedCatchupTable],
-  'paged-single-controls': ['docs/paged-discovery.md', pagedSingleControlsTable],
-  'paged-single-cold': ['docs/paged-discovery.md', pagedSingleColdTable],
-  'paged-single-catchup': ['docs/paged-discovery.md', pagedSingleCatchupTable],
   'chain-volume': ['docs/chain-volume.md', chainVolumeTable],
   'chain-volume-refresh': ['docs/chain-volume.md', chainRefreshTable],
+  umbra: ['docs/chain-volume.md', umbraTable],
   'browser-discovery': ['docs/browser-discovery.md', browserTable],
   'recovery-live': ['docs/rpc-recovery.md', recoveryLiveTable],
   'recovery-faults': ['docs/rpc-recovery.md', recoveryFaultTable],
+  'omr-schemes': ['docs/shared-feed.md', omrTable],
+  privacy: ['docs/shared-feed.md', privacyTable],
   'shared-feed': ['docs/shared-feed.md', feedTable],
   'spam-cost': ['docs/spam-cost.md', spamTable],
   'omission-cause': ['docs/omission-cause.md', omissionTable],

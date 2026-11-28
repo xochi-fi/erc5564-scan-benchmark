@@ -2,7 +2,7 @@
 
 What does it cost an attacker to push a chain past the [revisit thresholds](shared-feed.md#decision)?
 
-Little: the table gives the daily price per chain. Every wallet then pays the scan time and bytes of the [shared-feed budgets](shared-feed.md#decision) at that volume, and a DoS-PerfOMR detector pays its per-message time ([scheme table](shared-feed.md#decision)) for each recipient, so spam does not favour OMR. The thresholds are attack prices.
+Little: the table gives the daily price per chain. Every wallet then pays the scan time and bytes of the [shared-feed budgets](shared-feed.md#decision) at that volume, and a DoS-PerfOMR detector its per-message time for each recipient, so spam does not favour OMR. The thresholds are attack prices.
 
 <!-- generated:spam-cost -->
 | Chain | Gas, direct / batched | Base + p10 tip (gwei) | Native (USD) | 100k/day | 1M/day | Block gas at 1M/day |
@@ -16,11 +16,10 @@ Little: the table gives the daily price per chain. Every wallet then pays the sc
 | Sepolia | 34,046 / 5,548 | 1.3e-8 + 1.0e-6 | testnet | free | free | 0.4% |
 <!-- /generated:spam-cost -->
 
-Batched gas is a state-override loop contract calling `announce`; 17 real direct-call receipts used 28,301–31,594 gas. Fees are recorded medians from 2026-11-28 00:30 UTC and would rise under sustained spam; Sepolia gas is free.
+17 real direct-call receipts used 28,301–31,594 gas. Fees are recorded medians from 2026-11-28 00:30 UTC and would rise under sustained spam.
 
 ERC-5564 leaves spam to parsing providers ("Security Considerations", "DoS Countermeasures"): filter by the indexed `caller`, staking, or a sender `toll`. New contracts and EOAs are cheap, so a `caller` filter costs an attacker little (inferred).
 
 ```sh
 bun run spam-cost
-bun run tables
 ```

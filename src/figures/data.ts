@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { median } from '../shared/stats.ts';
 import { chainState, loadBaseline, loadSnapshots, type ChainState, type RefreshSnapshot } from '../chain-volume/refresh-state.ts';
+import { entries, norm, runsOf } from '../device-bench/recorded.ts';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const path = (relative: string) => `${ROOT}${relative}`;
@@ -408,3 +409,16 @@ export function benchResults(): Record<string, any>[] {
 /** JavaScriptCore runs of the page's scan code outside a browser (bun run device-bench:cli). */
 export const benchProxies = (): Record<string, any>[] =>
   readdirSync(path('data/device-bench/proxy')).filter(f => f.endsWith('.json')).sort().map(f => readJson(`data/device-bench/proxy/${f}`));
+/** Runs shorter than this carry their length: timer resolution and JIT warm-up weigh more there. */
+export const SHORT_RUN_MS = 2000;
+export interface DeviceRate { device: string; browser: string; jit: string; engine: string; ms: number; count: number; scanMs: number }
+/** The leaderboard's run per device, browser, JIT and engine, with its length. */
+export function deviceRates(engines = ['sdk', 'wasm']): DeviceRate[] {
+  const results = benchResults();
+  const runs = results.flatMap(runsOf);
+  return entries(results).flatMap(e => engines.filter(engine => e.ms[engine] !== undefined).map(engine => {
+    const ms = e.ms[engine]!;
+    const run = runs.filter(r => norm(r.device) === norm(e.device) && r.engine === engine && r.msPerAnnouncement === ms).sort((a, b) => b.count - a.count)[0]!;
+    return { device: e.device, browser: e.browser, jit: e.jit, engine, ms, count: run.count, scanMs: run.scanMs };
+  }));
+}

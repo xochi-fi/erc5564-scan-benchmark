@@ -29,7 +29,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 <sub>Feeds over the network.</sub>
 
 ![Scan time against announcements](docs/figures/scan-vs-volume.svg)
-<sub>Lines: synthetic fixtures. Ticks: each real chain's full history.</sub>
+<sub>Lines: pinned Bun runs of minutes. Green: in-browser device runs of seconds. Ticks: each real chain's full history.</sub>
 
 [Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Methods](METHODS.md) · [Data](data/README.md)
 

@@ -8,6 +8,7 @@ import {
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
   spamCost, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
 } from './data.ts';
+import { SHORT_RUN_MS } from './data.ts';
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
 import { parseUserAgent } from '../device-bench/detect.ts';
@@ -470,9 +471,9 @@ function benchTable() {
   const header = ['Device', 'Class', 'OS', 'Browser', 'JIT', 'Engine', 'Announcements', 'ms per announcement', 'Credit'];
   const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'r', 'l'];
   if (rows.length === 0) return table(header, align, [['No results yet', '', '', '', '', '', '', '', '']]);
-  // Runs under 2 s show their length: timer resolution and JIT warm-up weigh more there. Pages before v9 had no class field.
+  // Pages before v9 had no class field.
   return table(header, align, rows.map(r => [r.device, r.deviceClass ?? parseUserAgent(r.userAgent).deviceClass, r.os, r.browser, r.jit, r.engine,
-    `${fixed(r.count, 0)}${r.scanMs < 2000 ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, fixed(r.msPerAnnouncement, r.msPerAnnouncement < 0.1 ? 3 : 2), r.source ?? '-']));
+    `${fixed(r.count, 0)}${r.scanMs < SHORT_RUN_MS ? ` (${fixed(r.scanMs / 1000, 2)} s run)` : ''}`, fixed(r.msPerAnnouncement, r.msPerAnnouncement < 0.1 ? 3 : 2), r.source ?? '-']));
 }
 
 /** README view: submitted devices only, fastest first, at most 10. */

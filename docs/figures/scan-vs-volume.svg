@@ -148,4 +148,8 @@
 <text x="617.5" y="374" class="small muted" text-anchor="end">102,552 announcements</text>
 <text x="617.5" y="392" class="small ink" text-anchor="end">i7-13700K: 52 s SDK, 0.87 s native</text>
 <text x="617.5" y="410" class="small ink" text-anchor="end">Cortex-A76: 3.0 min SDK, 5 s native</text>
+<circle cx="518.7" cy="181.6" r="5" class="s3"><title>iPhone 17 Pro, DuckDuckGo 27.2, JIT on, SDK: 0.54 ms each, 10,000 in 5.43 s</title></circle>
+<circle cx="518.7" cy="209.8" r="4.5" class="s3 hollow" stroke-width="2.5"><title>iPhone 17 Pro, DuckDuckGo 27.2, JIT on, WASM: 0.087 ms each, 10,000 in 0.87 s</title></circle>
+<text x="508.7" y="186.6" class="small ink gap" text-anchor="end" stroke-width="4" paint-order="stroke" stroke-linejoin="round">iPhone 17 Pro, SDK 0.54 ms each</text>
+<text x="508.7" y="214.8" class="small ink gap" text-anchor="end" stroke-width="4" paint-order="stroke" stroke-linejoin="round">iPhone 17 Pro, WASM 0.087 ms each, 0.87 s run</text>
 </svg>

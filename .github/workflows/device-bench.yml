@@ -45,11 +45,12 @@ jobs:
           NUMBER: ${{ github.event.issue.number }}
         run: |
           bun run tables
+          bun run figures
           branch="device-bench/issue-$NUMBER"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add data/device-bench docs/device-bench.md README.md
+          git add data/device-bench docs/device-bench.md README.md docs/figures
           git commit -m "Record device bench result from #$NUMBER"
           git push --force origin "$branch"
           gh pr view "$branch" > /dev/null 2>&1 || gh pr create --base main --head "$branch" \

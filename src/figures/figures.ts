@@ -7,6 +7,7 @@ import {
   CHAIN_LABELS, ROOT, STRATEGIES, bestRetrieval, chainLatest, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
   pagedRepeat, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
+import { deviceRates, SHORT_RUN_MS, type DeviceRate } from './data.ts';
 import { FAULTS } from './tables.ts';
 import { circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
@@ -68,6 +69,18 @@ function tickRow(out: string[], scale: (v: number) => number, W: number, top: nu
 }
 
 // ---- 1. scan time against real announcement volume ----------------------------
+
+// Recorded devices per engine. Up to two per engine carry labels; beyond that, the fastest and slowest, with the count.
+const DEVICE_ENGINES = [['sdk', 'SDK'], ['wasm', 'WASM']] as const;
+export function deviceSpread(engine: string, rates = deviceRates()) {
+  const all = rates.filter(d => d.engine === engine).sort((a, b) => a.ms - b.ms);
+  const shown = all.length <= 2 ? all : [all[0]!, all.at(-1)!];
+  const clip = (s: string) => s.length > 22 ? `${s.slice(0, 21)}…` : s;
+  const name = (d: DeviceRate) => `${clip(d.device)}${d.jit === 'on' ? '' : ' (JIT off)'}${all.length > 2 ? `, ${d === all[0] ? 'fastest' : 'slowest'} of ${all.length}` : ''}`;
+  return { all, shown, name };
+}
+const msEach = (ms: number) => fmt(ms, ms < 0.1 ? 3 : 2);
+const halo = ' stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
 
 function scanVsVolume(): string {
   const W = 760, L = 96, R = 730, T = 66, B = 420;
@@ -157,6 +170,22 @@ function scanVsVolume(): string {
   out.push(text(lx - 8, B - 46, `${fmt(largest)} announcements`, 'small muted', 'end'));
   hosts.forEach((_, i) => out.push(text(lx - 8, B - 28 + i * 18,
     `${series[i]![1]}: ${duration(times[i]!)} SDK, ${duration(largest * headlines[i]!.best.seconds)} ${headlines[i]!.best.engine}`, 'small ink', 'end')));
+  // Recorded devices: one in-browser run each, marked at its count and time; filled SDK, hollow WASM, as on the host lines.
+  const labels: [lx: number, ly: number, label: string][] = [];
+  for (const [engine, engineName] of DEVICE_ENGINES) {
+    const { all, shown, name } = deviceSpread(engine);
+    for (const d of all) {
+      const px = x.scale(d.count), py = y.scale(d.scanMs / 1000);
+      const tip = `${d.device}, ${d.browser}, JIT ${d.jit}, ${engineName}: ${msEach(d.ms)} ms each, ${fmt(d.count)} in ${fmt(d.scanMs / 1000, 2)} s`;
+      out.push(engine === 'sdk' ? circle(px, py, 5, 's3', tip) : circle(px, py, 4.5, 's3 hollow', tip, ' stroke-width="2.5"'));
+      if (shown.includes(d)) labels.push([px - 10, py + 5, `${name(d)}, ${engineName} ${msEach(d.ms)} ms each${d.scanMs < SHORT_RUN_MS ? `, ${fmt(d.scanMs / 1000, 2)} s run` : ''}`]);
+    }
+  }
+  let lastLabel = -Infinity;
+  for (const [lx, ly, label] of labels.sort((a, b) => a[1] - b[1])) {
+    lastLabel = Math.max(ly, lastLabel + 18);
+    out.push(text(lx, lastLabel, label, 'small ink gap', 'end', halo));
+  }
   return svg(W, B + 276, 'Scan time against announcement count, log-log, with each real chain\'s full history', out);
 }
 
@@ -534,7 +563,8 @@ const PERFOMR2_DETECTOR_S_PER_MESSAGE = 0.0215;
 
 
 function scanBudget(): string {
-  const W = 800, L = 96, R = 590, T = 66, B = 320;
+  let W = 800;
+  const L = 96, R = 590, T = 66, B = 320;
   const x = logScale(1e-3, 1e7, L, R);
   const y = logScale(1e-5, 1e6, B, T);
   const hosts = scanCost();
@@ -564,6 +594,20 @@ function scanBudget(): string {
     clipLine(rates[i]!, labels[i]![0]);
     ends.push([y.scale(1e7 * rates[i]!), labels[i]![1], 'label ink']);
   });
+  // Recorded devices at their in-browser rate; with more than two per engine, a band spans the fastest to the slowest.
+  for (const [engine, engineName] of DEVICE_ENGINES) {
+    const { all, shown, name } = deviceSpread(engine);
+    if (all.length > 2) {
+      const [f, s] = [all[0]!.ms / 1000, all.at(-1)!.ms / 1000];
+      const edge = (rate: number) => Math.min(1e7, 1e6 / rate);
+      const pts = [[1e-3, f], [edge(f), f], [edge(s), s], [1e-3, s]].map(([n, rate]) => `${Math.round(x.scale(n!))},${Math.round(y.scale(n! * rate!))}`);
+      out.push(`<polygon points="${pts.join(' ')}" class="band"/>`);
+    }
+    for (const d of shown) {
+      clipLine(d.ms / 1000, 's3', engine === 'sdk' ? ' stroke-dasharray="8 6"' : ' stroke-dasharray="2 3"');
+      ends.push([y.scale(1e7 * d.ms / 1000), `${name(d)}, ${engineName}`, 'label ink']);
+    }
+  }
   // Cited OMR costs for comparison (literature, not measured here).
   out.push(line(x.scale(1e-3), y.scale(OMR_CLIENT_S), x.scale(1e7), y.scale(OMR_CLIENT_S), 'axis', ' stroke-width="1.5" stroke-dasharray="6 4"'));
   ends.push([y.scale(OMR_CLIENT_S), 'DoS-PerfOMR recipient', 'small muted']);
@@ -585,6 +629,7 @@ function scanBudget(): string {
   };
   detector(PERFOMR2_DETECTOR_S_PER_MESSAGE, '2 3', 'PerfOMR2 detector');
   detector(DOS_PERFOMR_DETECTOR_S_PER_MESSAGE, '8 3', 'DoS-PerfOMR detector');
+  W = Math.max(W, Math.ceil(R + 20 + Math.max(...ends.map(([, label]) => label.length * 7.6))));
   let lastY = -Infinity;
   for (const [endY, label, cls] of ends.sort((a, b) => a[0] - b[0])) {
     const ly = Math.max(endY, lastY + 19);

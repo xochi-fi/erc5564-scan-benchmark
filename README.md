@@ -8,12 +8,6 @@ For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance))
 
 Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmark/), then submit.
 
-<!-- generated:device-leaderboard -->
-| Device | Browser | SDK (ms per announcement) | WASM (ms per announcement) |
-| --- | --- | ---: | ---: |
-| iPhone 17 Pro | DuckDuckGo 27.2 | 0.54 | 0.087 |
-<!-- /generated:device-leaderboard -->
-
 ## Findings
 
 1. 0.5 ms (Bazzite), 1.7 ms (Turing) per announcement with the ScopeLift SDK, 10–15× less with native libsecp256k1: scanning is cheap.

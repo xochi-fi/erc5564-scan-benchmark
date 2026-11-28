@@ -53,6 +53,14 @@ flowchart LR
 
 Bun 1.4.4 and the unmodified [`@scopelift/stealth-address-sdk`](https://github.com/ScopeLift/stealth-address-sdk) 1.0.0-beta.5 (`gitHead` [`88bcc27c`](https://github.com/ScopeLift/stealth-address-sdk/tree/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2)). Browser runs use Chromium 150.0.7871.250 in Orca Electron 43.8.10 on `bazzite`.
 
+### Submitted devices
+
+<!-- generated:device-bench-devices -->
+| Device | OS | Browser | JIT | SDK, ms per announcement | crypto, ms per announcement | WASM, ms per announcement |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| iPhone 17 Pro | iOS 18.7 | DuckDuckGo 27.2 | on | 0.54 | 0.54 | 0.087 |
+<!-- /generated:device-bench-devices -->
+
 ## Live RPC
 
 Live runs are read-only and keyless, from a residential IP in Europe.

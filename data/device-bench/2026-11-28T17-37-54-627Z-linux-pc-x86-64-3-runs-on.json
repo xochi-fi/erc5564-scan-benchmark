@@ -1,0 +1,75 @@
+{
+  "kind": "device-bench",
+  "pageVersion": "10",
+  "startedAt": "2026-11-28T17:37:54.627Z",
+  "device": "Linux PC (x86-64)",
+  "deviceClass": "laptop/desktop",
+  "os": "Linux",
+  "browser": "Firefox 161.0",
+  "jit": "on",
+  "notes": null,
+  "detected": {
+    "os": "Linux",
+    "osVersion": null,
+    "browser": "Firefox",
+    "browserVersion": "161.0",
+    "device": "Linux PC",
+    "app": null,
+    "deviceClass": "laptop/desktop",
+    "arch": "x86-64",
+    "deviceCandidates": [],
+    "jitGuess": "on",
+    "jitReason": "WebAssembly is available; JIT assumed on",
+    "uaChModel": null,
+    "uaChPlatform": null,
+    "uaChPlatformVersion": null
+  },
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+  "screen": {
+    "width": 2560,
+    "height": 1440,
+    "devicePixelRatio": 1
+  },
+  "hardwareConcurrency": 24,
+  "webAssembly": true,
+  "secureContext": true,
+  "seed": "phone-bench:v1",
+  "fixtureSha256": "63ea0c665c7c8a98fe1643ccddc979c2407fc7748aad87e3addd091c8ff50444",
+  "packedSha256": "59eed706f08063ec731f66f6868376f1bef809c5fcb98151850a11badd00720d",
+  "runs": [
+    {
+      "engine": "sdk",
+      "chunk": 250,
+      "worker": true,
+      "scanMs": 4800,
+      "msPerAnnouncement": 1.2,
+      "matches": 4,
+      "expectedMatches": 4,
+      "verified": true,
+      "count": 4000
+    },
+    {
+      "engine": "crypto",
+      "chunk": 250,
+      "worker": true,
+      "scanMs": 4799,
+      "msPerAnnouncement": 1.1998,
+      "matches": 4,
+      "expectedMatches": 4,
+      "verified": true,
+      "count": 4000
+    },
+    {
+      "engine": "wasm",
+      "chunk": 250,
+      "worker": true,
+      "scanMs": 4007,
+      "msPerAnnouncement": 0.1145,
+      "matches": 35,
+      "expectedMatches": 35,
+      "verified": true,
+      "count": 35000
+    }
+  ],
+  "source": "@DROOdotFOO"
+}

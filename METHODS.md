@@ -59,6 +59,7 @@ Bun 1.4.4 and the unmodified [`@scopelift/stealth-address-sdk`](https://github.c
 | Device | OS | Browser | JIT | SDK, ms per announcement | crypto, ms per announcement | WASM, ms per announcement |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | iPhone 17 Pro | iOS 18.7 | DuckDuckGo 27.2 | on | 0.54 | 0.54 | 0.087 |
+| Linux PC (x86-64) | Linux | Firefox 161.0 | on | 1.20 | 1.20 | 0.11 |
 <!-- /generated:device-bench-devices -->
 
 ## Live RPC

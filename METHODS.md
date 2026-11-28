@@ -245,6 +245,15 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Two sources | Nodes drop logs silently too ([Erigon #16364, Nethermind #9178](https://docs.envio.dev/blog/nodes-silently-miss-events)) |
 | Left out | Signed page commitments, until log indexes have proofs (drafts [EIP-7745](https://eips.ethereum.org/EIPS/eip-7745), [EIP-8304](https://eips.ethereum.org/EIPS/eip-8304), EIP-7792); Umbra |
 
+## Device bench
+
+| Item | Rule |
+| --- | --- |
+| Full run | Each engine timed on 250 announcements, then sized to about 5 s (fixture repeated past 10,000), 3 min cap; every run checked against the fixture schedule |
+| Device name | A browser cannot see the CPU: from page v11 a detected desktop name or iPhone screen guess needs the CPU or model, or `deviceUnknown: true` |
+| Machine | Runs group by machine name; a run named after a [host](#hosts-and-software) joins that host. Each unknown device is its own machine |
+| Validation | Schema, pinned fixture digests, each run's oracle, 0.01–2,000 ms per announcement; the floor is a third of native libsecp256k1 on one i7-13700K thread |
+
 ## Commands
 
 | Command | Use |

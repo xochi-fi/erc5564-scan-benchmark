@@ -15,6 +15,8 @@ An iPhone 17 Pro in a browser scans about as fast as the Bazzite desktop in Bun 
 
 The [page](https://xochi-fi.github.io/erc5564-scan-benchmark/) runs every engine in one tap and submits them as one issue; a [workflow](../.github/workflows/device-bench.yml) checks it with [`record.ts`](../src/device-bench/record.ts) and opens a pull request. Timings that pass those checks could still be fabricated.
 
+A browser cannot see the CPU, so desktops name it ([method](../METHODS.md#device-bench)).
+
 ```sh
 bun run device-bench:build && bun run device-bench:serve     # http://127.0.0.1:8790/; --host takes a tailnet IP
 bun run device-bench:record --issue issue.md                 # validate and record a submission by hand

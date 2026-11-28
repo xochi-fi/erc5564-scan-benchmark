@@ -395,18 +395,29 @@ export function stealthLinkage() {
     let eth: any = null;
     try { eth = readJson(`data/stealth-gas/umbra-eth-${chain}.json`); } catch { /* run pending */ }
     if (!eth) return { chain, erc5564: { n: erc.length, linked: erc.filter(r => r.link).length }, token: { n: token.withdrawals as number, linked: token.linked as number }, eth: null, combined: null, study: KOVACS_SERES[chain] ?? null };
-    const sampled = eth.examined < eth.stealthAddresses;
-    const scale = eth.stealthAddresses / eth.examined;
-    // Unresolved spends (before Nitro or Bedrock) count as spent at the resolved rate.
-    const ethSpent = (eth.spent + (eth.unresolved ?? 0)) * scale;
-    const combined = (p: number) => (token.linked + p * ethSpent) / (token.withdrawals + ethSpent);
-    const [lo, hi] = wilson(eth.linked, eth.spent);
+    // Strata: the whole chain, or (Ethereum) the newest addresses in full plus a seeded sample of the rest. Each stratum
+    // scales to its addresses; unresolved spends (before Nitro or Bedrock) count as spent at the resolved rate.
+    const strata: { addresses: number; examined: number; spent: number; unresolved: number; linked: number }[] = eth.strata
+      ?? [{ addresses: eth.stealthAddresses, examined: eth.examined, spent: eth.spent, unresolved: eth.unresolved ?? 0, linked: eth.linked }];
+    const sampled = strata.some(t => t.examined < t.addresses);
+    const estimate = (pick: (t: typeof strata[number]) => number) => {
+      let linked = 0, spent = 0;
+      for (const t of strata) {
+        const scale = t.addresses / t.examined, n = (t.spent + t.unresolved) * scale;
+        linked += pick(t) * n; spent += n;
+      }
+      return { linked, spent };
+    };
+    const rate = (t: typeof strata[number]) => (t.spent ? t.linked / t.spent : 0);
+    const bound = (side: 0 | 1) => (t: typeof strata[number]) => (t.examined < t.addresses ? wilson(t.linked, t.spent)[side] : rate(t));
+    const mid = estimate(rate), lo = estimate(bound(0)), hi = estimate(bound(1));
+    const combined = (e: { linked: number; spent: number }) => (token.linked + e.linked) / (token.withdrawals + e.spent);
     return {
       chain, erc5564: { n: erc.length, linked: erc.filter(r => r.link).length },
       token: { n: token.withdrawals as number, linked: token.linked as number },
       eth: { n: eth.spent as number, linked: eth.linked as number, examined: eth.examined as number, addresses: eth.stealthAddresses as number,
-        unresolved: (eth.unresolved ?? 0) as number, sampled, interval: [lo, hi] as [number, number] },
-      combined: { rate: combined(eth.spent ? eth.linked / eth.spent : 0), interval: [combined(lo), combined(hi)] as [number, number] },
+        unresolved: (eth.unresolved ?? 0) as number, sampled, rate: mid.linked / mid.spent, interval: [lo.linked / lo.spent, hi.linked / hi.spent] as [number, number] },
+      combined: { rate: combined(mid), interval: [combined(lo), combined(hi)] as [number, number] },
       study: KOVACS_SERES[chain] ?? null,
     };
   });

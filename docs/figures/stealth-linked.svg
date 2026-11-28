@@ -49,7 +49,7 @@
 <line x1="480" y1="84" x2="480" y2="700" class="grid"/>
 <text x="480" y="718" class="small muted" text-anchor="middle">100%</text>
 <text x="20" y="100" class="label ink" text-anchor="start" font-weight="600">Ethereum</text>
-<text x="740" y="100" class="small muted" text-anchor="end">2023: 48.5%</text>
+<text x="740" y="100" class="small muted" text-anchor="end">Umbra combined 42% [39%–44%], 2023: 48.5%</text>
 <text x="186" y="124" class="small ink" text-anchor="end">ERC-5564 spends</text>
 <rect x="196" y="112" width="43.7" height="14" class="s2" rx="2"><title>Ethereum, ERC-5564: 2 of 13 linked</title></rect>
 <rect x="239.7" y="112" width="240.3" height="14" class="band" rx="2"></rect>
@@ -61,8 +61,15 @@
 <line x1="323.9" y1="136" x2="323.9" y2="150" class="gap" stroke-width="2"/>
 <text x="490" y="148" class="small ink" text-anchor="start">790 of 1,754</text>
 <line x1="333.7" y1="133" x2="333.7" y2="153" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
-<text x="186" y="172" class="small ink" text-anchor="end">Umbra ETH</text>
-<text x="196" y="172" class="small muted" text-anchor="start">run pending</text>
+<text x="186" y="172" class="small ink" text-anchor="end">Umbra ETH (sampled)</text>
+<rect x="196" y="160" width="118.6" height="14" class="s2" rx="2"><title>Ethereum, Umbra ETH, sampled 10,551 of 23,770 addresses: 2,395 of 10,387 linked</title></rect>
+<rect x="314.6" y="160" width="165.4" height="14" class="band" rx="2"></rect>
+<line x1="314.6" y1="160" x2="314.6" y2="174" class="gap" stroke-width="2"/>
+<text x="490" y="172" class="small ink" text-anchor="start">2,395 of 10,387</text>
+<line x1="307" y1="167" x2="322" y2="167" class="axis" stroke-width="2"/>
+<line x1="307" y1="163" x2="307" y2="171" class="axis" stroke-width="2"/>
+<line x1="322" y1="163" x2="322" y2="171" class="axis" stroke-width="2"/>
+<line x1="333.7" y1="157" x2="333.7" y2="177" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
 <text x="20" y="204" class="label ink" text-anchor="start" font-weight="600">Base</text>
 <text x="740" y="204" class="small muted" text-anchor="end">Umbra combined 42% [38%–46%]</text>
 <text x="186" y="228" class="small ink" text-anchor="end">ERC-5564 spends</text>
@@ -125,7 +132,7 @@
 <line x1="263.4" y1="475" x2="263.4" y2="483" class="axis" stroke-width="2"/>
 <line x1="345.4" y1="469" x2="345.4" y2="489" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
 <text x="20" y="516" class="label ink" text-anchor="start" font-weight="600">Gnosis</text>
-<text x="740" y="516" class="small muted" text-anchor="end">Umbra combined 44% [37%–51%]</text>
+<text x="740" y="516" class="small muted" text-anchor="end">Umbra combined 44%</text>
 <text x="186" y="540" class="small ink" text-anchor="end">ERC-5564 spends</text>
 <text x="490" y="540" class="small ink" text-anchor="start">none spent</text>
 <text x="186" y="564" class="small ink" text-anchor="end">Umbra token withdrawals</text>

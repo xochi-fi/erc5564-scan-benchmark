@@ -67,14 +67,19 @@ async function resolve(chain: string) {
   const rank = (a: string) => keccak256(toHex(`${SEED}:${a}`));
   const order = FULL.has(chain) ? addresses : [...addresses].sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
   const file = `${ROOT}work/umbra-history/${chain}-eth-resolve.json`;
-  const state: { requests: number; found: Record<string, Found> } = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { requests: 0, found: {} };
-  const indexers = INDEXERS[chain];
-  const todo = order.filter(s => !(s in state.found));
+  const state: { requests: number; found: Record<string, Found>; indexed?: string[]; olderRequests?: number } =
+    existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { requests: 0, found: {} };
+  // Routescan's keyless quota stopped Ethereum part way: the newest addresses resolved through it form one stratum, and a
+  // seeded random sample of the older rest, by nonce bisection within the request budget, forms the other.
+  const older = chain === 'ethereum' && process.env.OLDER_SAMPLE !== undefined;
+  if (older && !state.indexed) state.indexed = Object.keys(state.found);
+  const indexers = older ? undefined : INDEXERS[chain];
+  const todo = (older ? [...order].sort((a, b) => (rank(a) < rank(b) ? -1 : 1)) : order).filter(s => !(s in state.found));
   let next = 0, i = 0, done = 0;
   const url = LOGS[chain]!.url;
   const worker = async () => {
     while (next < todo.length) {
-      if (!FULL.has(chain) && state.requests >= MAX_REQUESTS) return;
+      if (older ? (state.olderRequests ?? 0) >= MAX_REQUESTS : !FULL.has(chain) && state.requests >= MAX_REQUESTS) return;
       const s = todo[next++]!;
       if (indexers) {
         // Unspent addresses need only their nonce; spent ones get the indexer's first outgoing transaction.
@@ -83,7 +88,7 @@ async function resolve(chain: string) {
         state.found[s] = nonce === 0 ? null : await viaIndexer(indexers, i++, s);
         if (nonce > 0) state.requests++;
       } else {
-        state.found[s] = await viaRpc(BISECT[chain] ?? url, s, first.get(s)!, () => state.requests++, STATE_FROM[chain]);
+        state.found[s] = await viaRpc(BISECT[chain] ?? url, s, first.get(s)!, () => { state.requests++; if (older) state.olderRequests = (state.olderRequests ?? 0) + 1; }, STATE_FROM[chain]);
       }
       if (++done % 100 === 0) writeFileSync(file, JSON.stringify(state));
     }
@@ -101,6 +106,18 @@ async function summarize(chain: string) {
   const url = LOGS[chain]!.url;
   const known = await registrants(url, [...new Set(spent.map(s => state.found[s]!.to).filter(Boolean))]);
   const linked = spent.filter(s => known.get(state.found[s]!.to)).length;
+  // Strata: one for most chains; Ethereum after the quota: the newest addresses in full, then a sample of the rest.
+  const indexed = new Set(state.indexed ?? []);
+  const groups = state.indexed ? [order.filter(s => indexed.has(s)), order.filter(s => !indexed.has(s))] : [order];
+  const strata = groups.map((group, g) => {
+    const seen = group.filter(s => s in state.found);
+    const sp = seen.filter(s => state.found[s] && state.found[s]!.tx !== 'unresolved');
+    return {
+      label: !state.indexed ? (FULL.has(chain) ? 'all' : `seeded random, ${SEED}`) : g === 0 ? 'newest, all (Routescan until its quota)' : `older, seeded random, ${SEED}`,
+      addresses: group.length, examined: seen.length, spent: sp.length, unresolved: seen.filter(s => state.found[s]?.tx === 'unresolved').length,
+      linked: sp.filter(s => known.get(state.found[s]!.to)).length,
+    };
+  });
   // Re-read a random subset from other providers: the transaction's sender and recipient, and the registry entry.
   const others = [...SPAM_CHAINS[chain]!.endpoints, ...(chain === 'gnosis' ? ['https://rpc.gnosis.gateway.fm'] : [])].filter(u => new URL(u).host !== new URL(url).host);
   const picks = [...spent].sort(() => Math.random() - 0.5).slice(0, VERIFY);
@@ -114,8 +131,8 @@ async function summarize(chain: string) {
     if (tx.from.toLowerCase() !== s || (tx.to ?? '').toLowerCase() !== f.to || (f.to && again.get(f.to) !== known.get(f.to))) mismatched++;
   }
   return {
-    chain, source: INDEXERS[chain]?.map(u => new URL(u).host) ?? [new URL(url).host], ethPayments: cp.rows.length, stealthAddresses: order.length,
-    examined: examined.length, examinedShare: examined.length / order.length, sample: FULL.has(chain) ? 'all' : `seeded random, ${SEED}`, requests: state.requests,
+    chain, source: [...(INDEXERS[chain] ?? []).map(u => new URL(u).host), new URL(BISECT[chain] ?? url).host], ethPayments: cp.rows.length, stealthAddresses: order.length,
+    examined: examined.length, examinedShare: examined.length / order.length, strata, requests: state.requests,
     spent: spent.length, unresolved, linked, verified: { checked: picks.length, mismatched, unavailable },
   };
 }

@@ -1,6 +1,6 @@
 # Stealth gas
 
-A fresh stealth address holds tokens but no ETH. How can it pay for gas without funding from the recipient's wallet, and what does each way reveal?
+A stealth address holds tokens but no ETH. How can it pay gas without funding from the recipient's wallet, and what does each way reveal?
 
 Default to an ERC-4337 paymaster paid in the token, on an EIP-7702-delegated stealth address. Every option costs under two cents; the destination and the relayer are what link spends.
 
@@ -15,14 +15,14 @@ Default to an ERC-4337 paymaster paid in the token, on an EIP-7702-delegated ste
 <!-- /generated:stealth-gas -->
 
 ![Linked and unlinked spends per chain](figures/stealth-linked.svg)
-<sub>Linked: the destination registered the keys ([Kovács and Seres](https://arxiv.org/abs/2308.01703) 6.1) or, for ERC-5564, the payer relayed the spend; whiskers: Wilson 95% on sampled chains.</sub>
+<sub>Linked: destination registered the keys ([Kovács and Seres](https://arxiv.org/abs/2308.01703) 6.1) or the payer relayed the spend; whiskers: Wilson 95% on samples.</sub>
 
 - Recommendation: withdraw to a fresh address, never the key registrant or an address tied to the user, through a relayer or paymaster the payer does not control.
-- On Base the payer itself relayed 22 of the 24 ERC-5564 spends sent by another address.
-- Pimlico requires 1.1 gwei against Sepolia's 15 wei; the self-run relayer is a second throwaway key. Scheme 1 derives an EOA, so ERC-4337 needs EIP-7702 ([ERC-5564](https://eips.ethereum.org/EIPS/eip-5564)).
+- On Base the payer relayed 22 of 24 ERC-5564 spends sent by another address.
+- Pimlico requires 1.1 gwei against Sepolia's 15 wei; the self-run relayer is our second throwaway key. Scheme 1 is an EOA, so ERC-4337 needs EIP-7702 ([ERC-5564](https://eips.ethereum.org/EIPS/eip-5564)).
 
 ```sh
 bun run stealth-gas && bun run stealth-gas:usage && bun run stealth-gas:verify   # usage: archive RPC, about 40 min
-bun run stealth-gas:umbra-history && bun run stealth-gas:umbra-eth   # resumable; about 1.5 h
+bun run stealth-gas:umbra-history && bun run stealth-gas:umbra-eth   # resumable; hours, Routescan quota
 bun run stealth-gas:sepolia check   # then 4337, 4337-network-fee, umbra, permit: spends from ~/.config/erc5564-bench keys
 ```

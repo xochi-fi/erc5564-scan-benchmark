@@ -1,0 +1,38 @@
+{
+ "chain": "ethereum",
+ "source": [
+  "api.routescan.io",
+  "gateway.tenderly.co"
+ ],
+ "ethPayments": 23774,
+ "stealthAddresses": 23770,
+ "examined": 10551,
+ "examinedShare": 0.4438788388725284,
+ "strata": [
+  {
+   "label": "newest, all (Routescan until its quota)",
+   "addresses": 10100,
+   "examined": 10100,
+   "spent": 9942,
+   "unresolved": 0,
+   "linked": 2143
+  },
+  {
+   "label": "older, seeded random, umbra-eth-v1",
+   "addresses": 13670,
+   "examined": 451,
+   "spent": 445,
+   "unresolved": 0,
+   "linked": 252
+  }
+ ],
+ "requests": 26063,
+ "spent": 10387,
+ "unresolved": 0,
+ "linked": 2395,
+ "verified": {
+  "checked": 50,
+  "mismatched": 0,
+  "unavailable": 0
+ }
+}

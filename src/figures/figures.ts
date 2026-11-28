@@ -635,7 +635,7 @@ function stealthLinked(): string {
     const sampled = !c.eth ? '' : c.eth.sampled ? `sampled ${fmt(c.eth.examined)} of ${fmt(c.eth.addresses)} addresses` : 'all addresses';
     out.push(text(20, top + 16, CHAIN_LABELS[c.chain]!, 'label ink', 'start', ' font-weight="600"'));
     const study = c.study === null ? '' : `2023: ${fmt(100 * c.study, 1)}%`;
-    out.push(text(W - 20, top + 16, c.combined ? `Umbra combined ${pct(c.combined.rate)} [${pct(c.combined.interval[0])}–${pct(c.combined.interval[1])}]${study ? `, ${study}` : ''}` : study, 'small muted', 'end'));
+    out.push(text(W - 20, top + 16, c.combined ? `Umbra combined ${pct(c.combined.rate)}${c.eth?.sampled ? ` [${pct(c.combined.interval[0])}–${pct(c.combined.interval[1])}]` : ''}${study ? `, ${study}` : ''}` : study, 'small muted', 'end'));
     const rows: [string, { n: number; linked: number } | null, string][] = [
       ['ERC-5564 spends', c.erc5564, 'ERC-5564'],
       ['Umbra token withdrawals', c.token, 'Umbra tokens, full history'],
@@ -645,7 +645,8 @@ function stealthLinked(): string {
       const y = top + 28 + j * rowH;
       out.push(text(L - 10, y + 12, label, 'small ink', 'end'));
       if (!v) { out.push(text(x(0), y + 12, 'run pending', 'small muted')); return; }
-      const share = v.n ? v.linked / v.n : 0;
+      // ETH rows draw the stratum-weighted estimate; labels keep the raw counts.
+      const share = j === 2 && c.eth ? c.eth.rate : v.n ? v.linked / v.n : 0;
       if (v.n) {
         out.push(rect(x(0), y, x(share) - x(0), barH, 's2', `${CHAIN_LABELS[c.chain]}, ${tip}: ${fmt(v.linked)} of ${fmt(v.n)} linked`, ' rx="2"'));
         out.push(rect(x(share), y, x(1) - x(share), barH, 'band', undefined, ' rx="2"'));

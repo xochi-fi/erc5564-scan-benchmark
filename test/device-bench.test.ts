@@ -67,7 +67,7 @@ describe('device bench detection', () => {
 });
 
 import { fromIssue, validate } from '../src/device-bench/record.ts';
-import { entries, models, novelty, runsOf } from '../src/device-bench/recorded.ts';
+import { byMachine, entries, HOSTS, hostOf, isGeneric, machineName, models, novelty, runsOf } from '../src/device-bench/recorded.ts';
 import { PAGE_VERSION, BENCH_PACKED_SHA256 } from '../src/device-bench/build.ts';
 describe('device bench result validation', () => {
   const device = {
@@ -77,7 +77,7 @@ describe('device bench result validation', () => {
     seed: 'phone-bench:v1', fixtureSha256: '63ea0c665c7c8a98fe1643ccddc979c2407fc7748aad87e3addd091c8ff50444', packedSha256: BENCH_PACKED_SHA256,
   };
   const run = { engine: 'crypto', count: 1000, chunk: 250, worker: true, scanMs: 1500, msPerAnnouncement: 1.5, matches: 1, expectedMatches: 1, verified: true };
-  const good = { kind: 'device-bench', pageVersion: PAGE_VERSION, ...device, runs: [run, { ...run, engine: 'wasm', count: 137000, scanMs: 4110, msPerAnnouncement: 0.03, matches: 137, expectedMatches: 137 }] };
+  const good = { kind: 'device-bench', pageVersion: PAGE_VERSION, ...device, deviceUnknown: false, runs: [run, { ...run, engine: 'wasm', count: 137000, scanMs: 4110, msPerAnnouncement: 0.03, matches: 137, expectedMatches: 137 }] };
   const legacy = { kind: 'phone-bench', pageVersion: '9', ...device, ...run };
   test('accepts a well-formed submission and reads it from an issue form body', () => {
     expect(validate(JSON.stringify(good)).ok).toBe(true);
@@ -94,6 +94,17 @@ describe('device bench result validation', () => {
       expect(validate(JSON.stringify({ ...good, ...change })).ok).toBe(false);
     }
   });
+  test('from v11, a browser-detected name needs the model or an explicit unknown; v10 does not', () => {
+    for (const name of ['Linux PC (x86-64)', 'Mac', 'iPhone 16, 15 (guess: pick one)', 'Windows PC (arm64)']) {
+      expect(validate(JSON.stringify({ ...good, device: name })).ok).toBe(false);
+      expect(validate(JSON.stringify({ ...good, device: name, deviceUnknown: true })).ok).toBe(true);
+      const { deviceUnknown: _, ...v10 } = { ...good, pageVersion: '10', device: name };
+      expect(validate(JSON.stringify(v10)).ok).toBe(true);
+    }
+    const { deviceUnknown: _, ...missing } = good;
+    expect(validate(JSON.stringify(missing)).ok).toBe(false);
+    expect(validate(JSON.stringify({ ...good, device: 'i7-13700K (Bazzite)' })).ok).toBe(true);
+  });
   test('still accepts single-run results from pages v4-v9 and every recorded result', () => {
     expect(validate(JSON.stringify(legacy)).ok).toBe(true);
     expect(validate(JSON.stringify({ ...legacy, kind: 'device-bench' })).ok).toBe(true);
@@ -109,6 +120,17 @@ describe('device bench result validation', () => {
 });
 
 describe('device bench recorded results', () => {
+  test('groups a machine\'s browsers, keeps unknown machines apart, and knows the benchmark hosts', () => {
+    const row = (device: string, browser: string, ms: number, extra = {}) => ({ device, os: 'Linux', browser, jit: 'on', userAgent: '', engine: 'sdk', count: 4000, msPerAnnouncement: ms, ...extra });
+    const list = byMachine(entries([row('A', 'Firefox 1', 1), row('B', 'Chrome 1', 1.1), row('a', 'Chrome 1', 1.3), row('Linux PC', 'Firefox 1', 0.9, { deviceUnknown: true, startedAt: 'x' }), row('Linux PC', 'Firefox 1', 0.95, { deviceUnknown: true, startedAt: 'y' })]));
+    expect(list.map(e => [machineName(e), e.ms.sdk])).toEqual([['Linux PC, model unknown', 0.9], ['Linux PC, model unknown', 0.95], ['A', 1], ['a', 1.3], ['B', 1.1]]);
+    expect(novelty(list, { device: 'A', os: 'Linux', browser: 'Safari 26', jit: 'on' }, ['sdk']).text).toStartWith('Known machine, new browser');
+    expect(novelty(list, { device: 'Linux PC', os: 'Linux', browser: 'Firefox 1', jit: 'on' }, ['sdk']).status).toBe('new');
+    expect(hostOf(' i7-13700k (bazzite)')?.label).toBe('bazzite');
+    expect([isGeneric('Linux PC (x86-64)'), isGeneric('Mac'), isGeneric('K'), isGeneric('Pixel 8'), isGeneric('M2 MacBook Air')]).toEqual([true, true, true, false, false]);
+    const methods = readFileSync(new URL('../METHODS.md', import.meta.url), 'utf8');
+    for (const h of HOSTS) expect(methods).toContain(h.short === 'Cortex-A76' ? 'RK3588' : h.short);
+  });
   const r = (device: string, browser: string, engine: string, count: number, ms: number, jit = 'on') => ({ device, os: 'iOS 18.7', browser, jit, userAgent: '', engine, count, msPerAnnouncement: ms });
   const recorded = entries([r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'sdk', 1000, 0.6), r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'sdk', 10000, 0.54), r('iPhone 17 Pro', 'DuckDuckGo 27.2', 'wasm', 10000, 0.087),
     { device: 'Pixel 8', os: 'Android 14', browser: 'Chrome 131', jit: 'on', runs: [{ engine: 'sdk', count: 3000, msPerAnnouncement: 0.9 }] }]);

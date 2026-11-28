@@ -11,7 +11,7 @@ import type { PackedFixture } from './scan.ts';
 export const BENCH_SEED = 'phone-bench:v1';
 export const BENCH_COUNT = 10_000;
 export const BENCH_MATCH_EVERY = 1_000;
-export const PAGE_VERSION = '10';
+export const PAGE_VERSION = '11';
 /** SHA256 of the packed rows of the 10,000-announcement fixture; the record script accepts only this fixture. */
 export const BENCH_PACKED_SHA256 = '59eed706f08063ec731f66f6868376f1bef809c5fcb98151850a11badd00720d';
 const ROOT = new URL('../../', import.meta.url).pathname;
@@ -61,6 +61,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; } th, td { padd
 th:first-child, td:first-child { text-align: left; } td small { display: block; color: var(--muted); }
 tr.me { background: var(--hl); font-weight: 600; }
 #novelty { font-weight: 600; }
+label.check { display: flex; gap: 8px; align-items: center; color: var(--fg); } label.check input { width: auto; }
 button:disabled { opacity: 0.45; }
 textarea { height: 14em; font: 12px ui-monospace, Menlo, monospace; }
 .muted { color: var(--muted); font-size: 14px; }
@@ -112,14 +113,15 @@ export function html(recorded: Entry[] = []): string {
 <p id="stale" class="bad" hidden></p>
 <div id="statusbar" role="status" aria-live="polite"><span id="dot"></span><span id="state">Loading</span></div>
 <p id="message" class="muted">If this text stays, JavaScript did not start: read out the details line at the bottom.</p>
-<label for="device">Device</label><input id="device" autocomplete="off">
+<label for="device" id="device-label">Device</label><input id="device" autocomplete="off" list="machines"><datalist id="machines"></datalist>
+<p id="known" class="muted"></p><label id="unknown-box" class="check" hidden><input type="checkbox" id="unknown"> I don't know</label>
 <p id="summary" class="muted"></p><p id="novelty"></p><p id="candidates" class="muted"></p><p id="jit-warning" class="bad"></p>
 <div class="row"><button id="run">Run full benchmark</button><button id="cancel" hidden>Cancel</button></div>
 <p id="estimate" class="muted"></p>
 <div id="progress-box" hidden><p><span id="spinner"></span><span id="count-done"></span> · <span id="elapsed"></span></p><progress id="bar" value="0" max="1"></progress></div>
 <ul id="runs"></ul>
 <div id="share" hidden>
-<button id="submit" class="primary" disabled>Submit results</button>
+<button id="submit" class="primary" disabled>Submit results</button><p id="need-model" class="bad"></p>
 <div class="row"><button id="copy">Copy</button><button id="download">Download</button></div>
 <p id="shared" class="muted"></p>
 <details><summary class="muted">Result JSON</summary><textarea id="result" readonly></textarea></details>

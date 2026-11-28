@@ -46,7 +46,7 @@ flowchart LR
 ### Submitted devices
 
 <!-- generated:device-bench-devices -->
-| Device | OS | Browser | JIT | SDK, ms per announcement | crypto, ms per announcement | WASM, ms per announcement |
+| Machine | OS | Browser | JIT | SDK, ms per announcement | crypto, ms per announcement | WASM, ms per announcement |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | iPhone 17 Pro | iOS 18.7 | DuckDuckGo 27.2 | on | 0.54 | 0.54 | 0.087 |
 | i7-13700K (Bazzite) | Linux | Firefox 161.0 | on | 1.20 | 1.20 | 0.11 |

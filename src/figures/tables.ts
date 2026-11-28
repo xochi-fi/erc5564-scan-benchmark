@@ -11,7 +11,7 @@ import {
 import { SHORT_RUN_MS } from './data.ts';
 import { median } from '../shared/stats.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
-import { entries } from '../device-bench/recorded.ts';
+import { byMachine, entries, machineName, norm } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -431,13 +431,13 @@ function benchTable() {
 }
 
 const BENCH_ENGINES: [engine: string, label: string][] = [['sdk', 'SDK'], ['crypto', 'crypto'], ['wasm', 'WASM']];
-/** METHODS.md hardware view: one row per submitted device, browser and JIT; each engine's longest run. */
+/** METHODS.md hardware view: one row per submitted machine, browser and JIT, each engine's longest run; a machine's browsers sit under its name. */
 function benchDevicesTable() {
-  const all = entries(benchResults());
-  const header = ['Device', 'OS', 'Browser', 'JIT', ...BENCH_ENGINES.map(([, label]) => `${label}, ms per announcement`)];
+  const all = byMachine(entries(benchResults()));
+  const header = ['Machine', 'OS', 'Browser', 'JIT', ...BENCH_ENGINES.map(([, label]) => `${label}, ms per announcement`)];
   const align: ('l' | 'r')[] = ['l', 'l', 'l', 'l', ...BENCH_ENGINES.map(() => 'r' as const)];
   if (all.length === 0) return table(header, align, [['No results yet', '', '', '', ...BENCH_ENGINES.map(() => '')]]);
-  return table(header, align, all.map(e => [e.device, e.os, e.browser, e.jit,
+  return table(header, align, all.map((e, i) => [i > 0 && !e.unknown && !all[i - 1]!.unknown && norm(all[i - 1]!.device) === norm(e.device) ? '' : machineName(e), e.os, e.browser, e.jit,
     ...BENCH_ENGINES.map(([engine]) => e.ms[engine] === undefined ? '-' : benchMs(e.ms[engine]!))]));
 }
 

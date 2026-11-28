@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import { DEVICE_CLASSES } from './detect.ts';
+import { isGeneric } from './recorded.ts';
 import { PAGE_VERSION, BENCH_COUNT, BENCH_MATCH_EVERY, BENCH_PACKED_SHA256, BENCH_SEED } from './build.ts';
 
 export const BENCH_FIXTURE_SHA256 = '63ea0c665c7c8a98fe1643ccddc979c2407fc7748aad87e3addd091c8ff50444';
@@ -55,11 +56,14 @@ const single = z.object({
 
 /** Pages from v10: every run of one device in one submission. */
 const multi = z.object({
-  kind: z.literal('device-bench'), pageVersion: z.literal(PAGE_VERSION), ...device, deviceClass: z.enum(DEVICE_CLASSES),
+  kind: z.literal('device-bench'), pageVersion: z.enum(['10', PAGE_VERSION]), ...device, deviceClass: z.enum(DEVICE_CLASSES), deviceUnknown: z.boolean().optional(),
   runs: z.array(z.object({ ...run, count: z.number().int().min(1000).max(1_000_000).multipleOf(1000) }).strict()).min(1).max(12),
 }).strict().superRefine((r, ctx) => {
   r.runs.forEach((x, i) => checkRun(x, message => ctx.addIssue({ code: 'custom', path: ['runs', i], message })));
   checkDevice(r, message => ctx.addIssue({ code: 'custom', message }));
+  // From v11 a browser-detected name ("Linux PC (x86-64)") needs the model, or an explicit unknown.
+  if (r.pageVersion !== '10' && r.deviceUnknown === undefined) ctx.addIssue({ code: 'custom', path: ['deviceUnknown'], message: 'required from page v11' });
+  if (r.pageVersion !== '10' && isGeneric(r.device) && !r.deviceUnknown) ctx.addIssue({ code: 'custom', path: ['device'], message: `"${r.device}" names no CPU or model: name it, or mark it unknown` });
 });
 
 export const resultSchema = z.union([multi, single]);
@@ -77,7 +81,7 @@ export function validate(json: string): { ok: true; result: BenchResult } | { ok
   try { value = JSON.parse(json); } catch { return { ok: false, errors: ['not valid JSON'] }; }
   // Report against the format the page version claims, not the union's combined errors.
   const v = (value as { pageVersion?: unknown })?.pageVersion;
-  const parsed = (v === PAGE_VERSION ? multi : v && ['4', '5', '6', '7', '8', '9'].includes(String(v)) ? single : resultSchema).safeParse(value);
+  const parsed = (v === PAGE_VERSION || v === '10' ? multi : v && ['4', '5', '6', '7', '8', '9'].includes(String(v)) ? single : resultSchema).safeParse(value);
   return parsed.success ? { ok: true, result: parsed.data } : { ok: false, errors: parsed.error.issues.map(i => `${i.path.join('.') || 'result'}: ${i.message}`) };
 }
 

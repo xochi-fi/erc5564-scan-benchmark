@@ -1,7 +1,19 @@
-// Recorded results as the page shows them: one entry per device, browser and JIT, and whether this device is new.
+// Recorded results as the page shows them: one entry per machine, browser and JIT, and whether this machine is new.
 // Pure, so the build (from data/device-bench) and the page share it.
 
-export interface Entry { device: string; os: string; browser: string; jit: string; ms: Record<string, number> }
+export interface Entry { device: string; os: string; browser: string; jit: string; ms: Record<string, number>; unknown?: boolean }
+
+/** The benchmark hosts in METHODS.md "Hosts and software", by the name a browser run on them is recorded under. */
+export const HOSTS = [
+  { label: 'bazzite', name: 'i7-13700K (Bazzite)', short: 'i7-13700K' },
+  { label: 'turing-node-1', name: 'RK3588 (Turing RK1)', short: 'Cortex-A76' },
+  { label: 'Apple M1', name: 'Apple M1 (MacBook)', short: 'Apple M1' },
+];
+export const hostOf = (device: string) => HOSTS.find(h => norm(h.name) === norm(device));
+
+/** Names a browser can detect but that say nothing about the CPU: "Linux PC (x86-64)", "Mac", an iPhone screen guess. */
+const GENERIC = new Set(['', 'unknown', 'linux pc', 'windows pc', 'mac', 'chromebook', 'android device', 'ipad', 'iphone', 'k']);
+export const isGeneric = (device: string) => /\(guess/.test(device) || GENERIC.has(norm(device.replace(/\((x86-64|x86|arm64|arm)\)/, '')));
 export interface Mine { device: string; os: string; browser: string; jit: string }
 
 /** One row per run, device fields copied onto each. */
@@ -18,9 +30,10 @@ const rank = (ms: Record<string, number>) => ms.sdk ?? ms.crypto ?? ms.wasm ?? I
 /** Per device, browser and JIT, each engine's longest run (steadier than short ones). */
 export function entries(results: Record<string, any>[]): Entry[] {
   const groups = new Map<string, { entry: Entry; counts: Record<string, number> }>();
-  const fresh = (r: Record<string, any>) => ({ entry: { device: r.device, os: r.os, browser: r.browser, jit: r.jit, ms: {} as Record<string, number> }, counts: {} as Record<string, number> });
+  const fresh = (r: Record<string, any>) => ({ entry: { device: r.device, os: r.os, browser: r.browser, jit: r.jit, ms: {} as Record<string, number>, ...(r.deviceUnknown ? { unknown: true } : {}) }, counts: {} as Record<string, number> });
   for (const r of results.flatMap(runsOf)) {
-    const key = `${norm(r.device)}|${browserKey(r.browser, r.jit)}`;
+    // A device recorded as unknown is never the same machine as another.
+    const key = `${r.deviceUnknown ? r.startedAt : norm(r.device)}|${browserKey(r.browser, r.jit)}`;
     const g = groups.get(key) ?? fresh(r);
     if ((g.counts[r.engine] ?? 0) <= r.count) { g.counts[r.engine] = r.count; g.entry.ms[r.engine] = r.msPerAnnouncement; }
     groups.set(key, g);
@@ -28,6 +41,14 @@ export function entries(results: Record<string, any>[]): Entry[] {
   return [...groups.values()].map(g => g.entry).sort((a, b) => rank(a.ms) - rank(b.ms));
 }
 export const sortEntries = (list: Entry[]) => [...list].sort((a, b) => rank(a.ms) - rank(b.ms));
+const machineKey = (e: Entry) => e.unknown ? e : norm(e.device);
+/** Fastest first, with every browser of one machine kept together under that machine's fastest. */
+export function byMachine(list: Entry[]): Entry[] {
+  const sorted = sortEntries(list);
+  const order = [...new Set(sorted.map(machineKey))];
+  return order.flatMap(k => sorted.filter(e => machineKey(e) === k));
+}
+export const machineName = (e: Entry) => e.unknown ? `${e.device}, model unknown` : e.device;
 
 /** The models a device field names: iPhone screen guesses list several ("iPhone 17, 17 Pro, 16 Pro (guess: pick one)"). */
 export function models(device: string): { names: string[]; guess: boolean } {
@@ -45,16 +66,16 @@ const fmt = (x: number) => x.toFixed(x < 0.1 ? 3 : 2);
 export function novelty(recorded: Entry[], mine: Mine, engines: string[]): { status: 'new' | 'new-browser' | 'new-engine' | 'covered'; text: string; matches: Entry[] } {
   const { names, guess } = models(mine.device);
   const wanted = new Set(names.map(norm));
-  const sameDevice = recorded.filter(e => wanted.has(norm(e.device)));
+  const sameDevice = recorded.filter(e => !e.unknown && wanted.has(norm(e.device)));
   if (!sameDevice.length) return { status: 'new', matches: [], text: guess ? `No result yet for any of: ${names.join(', ')}. Yours would be the first.` : 'We have no result for this device yet. Yours would be the first.' };
   const which = guess ? ` (${list([...new Set(sameDevice.map(e => e.device))])})` : '';
   const jitOff = mine.jit !== 'on' && mine.jit !== 'unknown';
   const sameBrowser = sameDevice.filter(e => browserKey(e.browser, e.jit) === browserKey(mine.browser, jitOff ? 'off' : 'on'));
   const browser = `${mine.browser.replace(/\s*\d[\d.]*.*$/, '') || 'this browser'}${jitOff ? ' with the JIT off' : ''}`;
-  if (!sameBrowser.length) return { status: 'new-browser', matches: sameDevice, text: `We have this device${which}, but not in ${browser}. Yours would be the first there.` };
+  if (!sameBrowser.length) return { status: 'new-browser', matches: sameDevice, text: `Known machine, new browser: we have this machine${which}, but not in ${browser}.` };
   const have = new Set(sameBrowser.flatMap(e => Object.keys(e.ms)));
   const missing = engines.filter(e => !have.has(e));
-  if (missing.length) return { status: 'new-engine', matches: sameBrowser, text: `We have this device${which} in ${browser}, but not ${list(missing)}.` };
+  if (missing.length) return { status: 'new-engine', matches: sameBrowser, text: `Known machine and browser, new engine: we have this machine${which} in ${browser}, but not ${list(missing)}.` };
   const ms = sameBrowser[0]!.ms;
-  return { status: 'covered', matches: sameBrowser, text: `Already recorded for this device${which} in ${browser}: ${engines.map(e => `${e} ${fmt(ms[e]!)}`).join(', ')} ms.` };
+  return { status: 'covered', matches: sameBrowser, text: `Already recorded for this machine${which} in ${browser}: ${engines.map(e => `${e} ${fmt(ms[e]!)}`).join(', ')} ms.` };
 }

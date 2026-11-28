@@ -33,8 +33,8 @@ describe('figures and tables', () => {
   });
 
   test('scan figures draw recorded devices, labelling the fastest and slowest per engine past two', () => {
-    expect(FIGURES['scan-vs-volume.svg']!()).toContain('iPhone 17 Pro, WASM 0.087 ms each, 0.87 s run');
-    expect(FIGURES['scan-budget.svg']!()).toContain('iPhone 17 Pro, SDK');
+    expect(FIGURES['scan-vs-volume.svg']!()).toContain('iPhone 17 Pro in browser, WASM: 0.087 ms each, 0.87 s run');
+    expect(FIGURES['scan-budget.svg']!()).toContain('on the i7-13700K, SDK line');
     const rate = (device: string, ms: number) => ({ device, browser: 'b', jit: 'on', engine: 'sdk', ms, count: 10000, scanMs: ms * 10000 });
     const { shown, name } = deviceSpread('sdk', [rate('B', 2), rate('A', 1), rate('C', 3)]);
     expect(shown.map(name)).toEqual(['A, fastest of 3', 'C, slowest of 3']);

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="438" viewBox="0 0 760 438" role="img" aria-label="Network, scan and batched verify time for 100k cold rescans, with the sequential total outlined">
-<title>Network, scan and batched verify time for 100k cold rescans, with the sequential total outlined</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="544" viewBox="0 0 760 544" role="img" aria-label="Network, scan and verify time for 100k cold rescans: hosts measured with batched and sequential verify, device bench runs with measured scan and modelled network and verify">
+<title>Network, scan and verify time for 100k cold rescans: hosts measured with batched and sequential verify, device bench runs with measured scan and modelled network and verify</title>
 <style>
   .bg { fill: #ffffff; }
   .ink { fill: #1f2328; }
@@ -30,8 +30,8 @@
   .label { font-size: 14px; }
   .small { font-size: 13px; }
 </style>
-<rect class="bg" x="0" y="0" width="760" height="438" rx="6"/>
-<text x="20" y="30" class="title ink" text-anchor="start">Batched, verification stops mattering</text>
+<rect class="bg" x="0" y="0" width="760" height="544" rx="6"/>
+<text x="20" y="30" class="title ink" text-anchor="start">Where a cold rescan spends its time</text>
 <rect x="20" y="47" width="12" height="12" class="s1" rx="2"></rect>
 <text x="38" y="58" class="label ink" text-anchor="start">Network</text>
 <rect x="107.2" y="47" width="12" height="12" class="s2" rx="2"></rect>
@@ -40,96 +40,114 @@
 <text x="189.6" y="58" class="label ink" text-anchor="start">Verify, batched</text>
 <rect x="319.6" y="46" width="22" height="14" class="axis" rx="2" fill="none" stroke-width="1.5"></rect>
 <text x="349.6" y="58" class="label ink" text-anchor="start">total with sequential verify</text>
-<line x1="170" y1="84" x2="170" y2="382" class="grid"/>
-<text x="170" y="402" class="small muted" text-anchor="middle">0</text>
-<line x1="237.1" y1="84" x2="237.1" y2="382" class="grid"/>
-<text x="237.1" y="402" class="small muted" text-anchor="middle">50</text>
-<line x1="304.3" y1="84" x2="304.3" y2="382" class="grid"/>
-<text x="304.3" y="402" class="small muted" text-anchor="middle">100</text>
-<line x1="371.4" y1="84" x2="371.4" y2="382" class="grid"/>
-<text x="371.4" y="402" class="small muted" text-anchor="middle">150</text>
-<line x1="438.6" y1="84" x2="438.6" y2="382" class="grid"/>
-<text x="438.6" y="402" class="small muted" text-anchor="middle">200</text>
-<line x1="505.7" y1="84" x2="505.7" y2="382" class="grid"/>
-<text x="505.7" y="402" class="small muted" text-anchor="middle">250</text>
-<line x1="572.9" y1="84" x2="572.9" y2="382" class="grid"/>
-<text x="572.9" y="402" class="small muted" text-anchor="middle">300</text>
-<line x1="640" y1="84" x2="640" y2="382" class="grid"/>
-<text x="640" y="402" class="small muted" text-anchor="middle">350</text>
-<line x1="170" y1="382" x2="640" y2="382" class="axis"/>
-<text x="640" y="422" class="small muted" text-anchor="end">seconds, 100k announcements, 100 payments, 100 ms RTT</text>
-<text x="20" y="96" class="label ink" text-anchor="start" font-weight="600">i7-13700K (Bazzite)</text>
-<text x="160" y="119" class="label ink" text-anchor="end">1-block pages</text>
-<rect x="170" y="103" width="236" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>i7-13700K, 1-block pages, sequential verify: 20.54 s of 175.7 s total</title></rect>
-<rect x="170" y="106" width="132" height="16" class="s1" rx="2"><title>i7-13700K, 1-block pages, Network: 98.28 s</title></rect>
-<line x1="302" y1="106" x2="302" y2="122" class="gap" stroke-width="2"/>
-<rect x="302" y="106" width="72.2" height="16" class="s2" rx="2"><title>i7-13700K, 1-block pages, Scan: 53.80 s</title></rect>
-<line x1="374.2" y1="106" x2="374.2" y2="122" class="gap" stroke-width="2"/>
-<rect x="374.2" y="106" width="13.9" height="16" class="s3" rx="2"><title>i7-13700K, 1-block pages, Verify, batched: 10.35 s</title></rect>
-<line x1="388.1" y1="106" x2="388.1" y2="122" class="gap" stroke-width="2"/>
-<text x="414" y="119" class="small ink" text-anchor="start">166 s, 176 s sequential</text>
-<text x="160" y="149" class="label ink" text-anchor="end">16-block pages</text>
-<rect x="170" y="133" width="128.8" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>i7-13700K, 16-block pages, sequential verify: 20.55 s of 95.9 s total</title></rect>
-<rect x="170" y="136" width="31.4" height="16" class="s1" rx="2"><title>i7-13700K, 16-block pages, Network: 23.35 s</title></rect>
-<line x1="201.4" y1="136" x2="201.4" y2="152" class="gap" stroke-width="2"/>
-<rect x="201.4" y="136" width="68.2" height="16" class="s2" rx="2"><title>i7-13700K, 16-block pages, Scan: 50.82 s</title></rect>
-<line x1="269.6" y1="136" x2="269.6" y2="152" class="gap" stroke-width="2"/>
-<rect x="269.6" y="136" width="6.9" height="16" class="s3" rx="2"><title>i7-13700K, 16-block pages, Verify, batched: 5.11 s</title></rect>
-<line x1="276.5" y1="136" x2="276.5" y2="152" class="gap" stroke-width="2"/>
-<text x="306.8" y="149" class="small ink" text-anchor="start">81 s, 96 s</text>
-<text x="160" y="179" class="label ink" text-anchor="end">64-block pages</text>
-<rect x="170" y="163" width="121.4" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>i7-13700K, 64-block pages, sequential verify: 20.54 s of 90.4 s total</title></rect>
-<rect x="170" y="166" width="26.3" height="16" class="s1" rx="2"><title>i7-13700K, 64-block pages, Network: 19.61 s</title></rect>
-<line x1="196.3" y1="166" x2="196.3" y2="182" class="gap" stroke-width="2"/>
-<rect x="196.3" y="166" width="65.6" height="16" class="s2" rx="2"><title>i7-13700K, 64-block pages, Scan: 48.88 s</title></rect>
-<line x1="262" y1="166" x2="262" y2="182" class="gap" stroke-width="2"/>
-<rect x="262" y="166" width="1.9" height="16" class="s3" rx="2"><title>i7-13700K, 64-block pages, Verify, batched: 1.39 s</title></rect>
-<line x1="263.8" y1="166" x2="263.8" y2="182" class="gap" stroke-width="2"/>
-<text x="299.4" y="179" class="small ink" text-anchor="start">71 s, 90 s</text>
-<text x="160" y="209" class="label ink" text-anchor="end">256-block pages</text>
-<rect x="170" y="193" width="118.4" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>i7-13700K, 256-block pages, sequential verify: 20.52 s of 88.2 s total</title></rect>
-<rect x="170" y="196" width="25.1" height="16" class="s1" rx="2"><title>i7-13700K, 256-block pages, Network: 18.67 s</title></rect>
-<line x1="195.1" y1="196" x2="195.1" y2="212" class="gap" stroke-width="2"/>
-<rect x="195.1" y="196" width="64.1" height="16" class="s2" rx="2"><title>i7-13700K, 256-block pages, Scan: 47.72 s</title></rect>
-<line x1="259.2" y1="196" x2="259.2" y2="212" class="gap" stroke-width="2"/>
-<rect x="259.2" y="196" width="0.6" height="16" class="s3" rx="2"><title>i7-13700K, 256-block pages, Verify, batched: 0.47 s</title></rect>
-<line x1="259.8" y1="196" x2="259.8" y2="212" class="gap" stroke-width="2"/>
-<text x="296.4" y="209" class="small ink" text-anchor="start">68 s, 88 s</text>
-<text x="20" y="246" class="label ink" text-anchor="start" font-weight="600">Cortex-A76 (Turing RK1)</text>
-<text x="160" y="269" class="label ink" text-anchor="end">1-block pages</text>
-<rect x="170" y="253" width="439.4" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>Cortex-A76, 1-block pages, sequential verify: 20.62 s of 327.2 s total</title></rect>
-<rect x="170" y="256" width="132.3" height="16" class="s1" rx="2"><title>Cortex-A76, 1-block pages, Network: 98.55 s</title></rect>
-<line x1="302.3" y1="256" x2="302.3" y2="272" class="gap" stroke-width="2"/>
-<rect x="302.3" y="256" width="269.6" height="16" class="s2" rx="2"><title>Cortex-A76, 1-block pages, Scan: 200.76 s</title></rect>
-<line x1="571.9" y1="256" x2="571.9" y2="272" class="gap" stroke-width="2"/>
-<rect x="571.9" y="256" width="14" height="16" class="s3" rx="2"><title>Cortex-A76, 1-block pages, Verify, batched: 10.41 s</title></rect>
-<line x1="585.9" y1="256" x2="585.9" y2="272" class="gap" stroke-width="2"/>
-<text x="617.4" y="269" class="small ink" text-anchor="start">317 s, 327 s</text>
-<text x="160" y="299" class="label ink" text-anchor="end">16-block pages</text>
-<rect x="170" y="283" width="314.4" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>Cortex-A76, 16-block pages, sequential verify: 20.77 s of 234.1 s total</title></rect>
-<rect x="170" y="286" width="31.9" height="16" class="s1" rx="2"><title>Cortex-A76, 16-block pages, Network: 23.78 s</title></rect>
-<line x1="201.9" y1="286" x2="201.9" y2="302" class="gap" stroke-width="2"/>
-<rect x="201.9" y="286" width="251.9" height="16" class="s2" rx="2"><title>Cortex-A76, 16-block pages, Scan: 187.62 s</title></rect>
-<line x1="453.9" y1="286" x2="453.9" y2="302" class="gap" stroke-width="2"/>
-<rect x="453.9" y="286" width="7.1" height="16" class="s3" rx="2"><title>Cortex-A76, 16-block pages, Verify, batched: 5.27 s</title></rect>
-<line x1="460.9" y1="286" x2="460.9" y2="302" class="gap" stroke-width="2"/>
-<text x="492.4" y="299" class="small ink" text-anchor="start">223 s, 234 s</text>
-<text x="160" y="329" class="label ink" text-anchor="end">64-block pages</text>
-<rect x="170" y="313" width="303.6" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>Cortex-A76, 64-block pages, sequential verify: 20.78 s of 226.1 s total</title></rect>
-<rect x="170" y="316" width="26.9" height="16" class="s1" rx="2"><title>Cortex-A76, 64-block pages, Network: 20.07 s</title></rect>
-<line x1="196.9" y1="316" x2="196.9" y2="332" class="gap" stroke-width="2"/>
-<rect x="196.9" y="316" width="246.5" height="16" class="s2" rx="2"><title>Cortex-A76, 64-block pages, Scan: 183.57 s</title></rect>
-<line x1="443.5" y1="316" x2="443.5" y2="332" class="gap" stroke-width="2"/>
-<rect x="443.5" y="316" width="2" height="16" class="s3" rx="2"><title>Cortex-A76, 64-block pages, Verify, batched: 1.46 s</title></rect>
-<line x1="445.4" y1="316" x2="445.4" y2="332" class="gap" stroke-width="2"/>
-<text x="481.6" y="329" class="small ink" text-anchor="start">212 s, 226 s</text>
-<text x="160" y="359" class="label ink" text-anchor="end">256-block pages</text>
-<rect x="170" y="343" width="304.3" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>Cortex-A76, 256-block pages, sequential verify: 20.76 s of 226.6 s total</title></rect>
-<rect x="170" y="346" width="25.5" height="16" class="s1" rx="2"><title>Cortex-A76, 256-block pages, Network: 19.00 s</title></rect>
-<line x1="195.5" y1="346" x2="195.5" y2="362" class="gap" stroke-width="2"/>
-<rect x="195.5" y="346" width="240.4" height="16" class="s2" rx="2"><title>Cortex-A76, 256-block pages, Scan: 178.99 s</title></rect>
-<line x1="435.9" y1="346" x2="435.9" y2="362" class="gap" stroke-width="2"/>
-<rect x="435.9" y="346" width="0.7" height="16" class="s3" rx="2"><title>Cortex-A76, 256-block pages, Verify, batched: 0.51 s</title></rect>
-<line x1="436.6" y1="346" x2="436.6" y2="362" class="gap" stroke-width="2"/>
-<text x="482.3" y="359" class="small ink" text-anchor="start">204 s, 227 s</text>
+<line x1="200" y1="84" x2="200" y2="488" class="grid"/>
+<text x="200" y="508" class="small muted" text-anchor="middle">0</text>
+<line x1="261.4" y1="84" x2="261.4" y2="488" class="grid"/>
+<text x="261.4" y="508" class="small muted" text-anchor="middle">50</text>
+<line x1="322.9" y1="84" x2="322.9" y2="488" class="grid"/>
+<text x="322.9" y="508" class="small muted" text-anchor="middle">100</text>
+<line x1="384.3" y1="84" x2="384.3" y2="488" class="grid"/>
+<text x="384.3" y="508" class="small muted" text-anchor="middle">150</text>
+<line x1="445.7" y1="84" x2="445.7" y2="488" class="grid"/>
+<text x="445.7" y="508" class="small muted" text-anchor="middle">200</text>
+<line x1="507.1" y1="84" x2="507.1" y2="488" class="grid"/>
+<text x="507.1" y="508" class="small muted" text-anchor="middle">250</text>
+<line x1="568.6" y1="84" x2="568.6" y2="488" class="grid"/>
+<text x="568.6" y="508" class="small muted" text-anchor="middle">300</text>
+<line x1="630" y1="84" x2="630" y2="488" class="grid"/>
+<text x="630" y="508" class="small muted" text-anchor="middle">350</text>
+<line x1="200" y1="488" x2="630" y2="488" class="axis"/>
+<text x="630" y="528" class="small muted" text-anchor="end">seconds, 100k announcements, 100 payments, 100 ms RTT</text>
+<text x="20" y="96" class="label ink" text-anchor="start" font-weight="600">i7-13700K (Bazzite), Bun</text>
+<text x="190" y="119" class="label ink" text-anchor="end">1-block pages</text>
+<rect x="200" y="103" width="215.9" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>i7-13700K, 1-block pages, sequential verify: 20.54 s of 175.7 s total</title></rect>
+<rect x="200" y="106" width="120.7" height="16" class="s1" rx="2"><title>i7-13700K, 1-block pages, Network: 98.28 s</title></rect>
+<line x1="320.7" y1="106" x2="320.7" y2="122" class="gap" stroke-width="2"/>
+<rect x="320.7" y="106" width="66.1" height="16" class="s2" rx="2"><title>i7-13700K, 1-block pages, Scan: 53.80 s</title></rect>
+<line x1="386.8" y1="106" x2="386.8" y2="122" class="gap" stroke-width="2"/>
+<rect x="386.8" y="106" width="12.7" height="16" class="s3" rx="2"><title>i7-13700K, 1-block pages, Verify, batched: 10.35 s</title></rect>
+<line x1="399.6" y1="106" x2="399.6" y2="122" class="gap" stroke-width="2"/>
+<text x="423.9" y="119" class="small ink" text-anchor="start">166 s, 176 s sequential</text>
+<text x="190" y="149" class="label ink" text-anchor="end">16-block pages</text>
+<rect x="200" y="133" width="117.9" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>i7-13700K, 16-block pages, sequential verify: 20.55 s of 95.9 s total</title></rect>
+<rect x="200" y="136" width="28.7" height="16" class="s1" rx="2"><title>i7-13700K, 16-block pages, Network: 23.35 s</title></rect>
+<line x1="228.7" y1="136" x2="228.7" y2="152" class="gap" stroke-width="2"/>
+<rect x="228.7" y="136" width="62.4" height="16" class="s2" rx="2"><title>i7-13700K, 16-block pages, Scan: 50.82 s</title></rect>
+<line x1="291.1" y1="136" x2="291.1" y2="152" class="gap" stroke-width="2"/>
+<rect x="291.1" y="136" width="6.3" height="16" class="s3" rx="2"><title>i7-13700K, 16-block pages, Verify, batched: 5.11 s</title></rect>
+<line x1="297.4" y1="136" x2="297.4" y2="152" class="gap" stroke-width="2"/>
+<text x="325.9" y="149" class="small ink" text-anchor="start">81 s, 96 s</text>
+<text x="190" y="179" class="label ink" text-anchor="end">64-block pages</text>
+<rect x="200" y="163" width="111.1" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>i7-13700K, 64-block pages, sequential verify: 20.54 s of 90.4 s total</title></rect>
+<rect x="200" y="166" width="24.1" height="16" class="s1" rx="2"><title>i7-13700K, 64-block pages, Network: 19.61 s</title></rect>
+<line x1="224.1" y1="166" x2="224.1" y2="182" class="gap" stroke-width="2"/>
+<rect x="224.1" y="166" width="60.1" height="16" class="s2" rx="2"><title>i7-13700K, 64-block pages, Scan: 48.88 s</title></rect>
+<line x1="284.1" y1="166" x2="284.1" y2="182" class="gap" stroke-width="2"/>
+<rect x="284.1" y="166" width="1.7" height="16" class="s3" rx="2"><title>i7-13700K, 64-block pages, Verify, batched: 1.39 s</title></rect>
+<line x1="285.8" y1="166" x2="285.8" y2="182" class="gap" stroke-width="2"/>
+<text x="319.1" y="179" class="small ink" text-anchor="start">71 s, 90 s</text>
+<text x="190" y="209" class="label ink" text-anchor="end">256-block pages</text>
+<rect x="200" y="193" width="108.3" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>i7-13700K, 256-block pages, sequential verify: 20.52 s of 88.2 s total</title></rect>
+<rect x="200" y="196" width="22.9" height="16" class="s1" rx="2"><title>i7-13700K, 256-block pages, Network: 18.67 s</title></rect>
+<line x1="222.9" y1="196" x2="222.9" y2="212" class="gap" stroke-width="2"/>
+<rect x="222.9" y="196" width="58.6" height="16" class="s2" rx="2"><title>i7-13700K, 256-block pages, Scan: 47.72 s</title></rect>
+<line x1="281.6" y1="196" x2="281.6" y2="212" class="gap" stroke-width="2"/>
+<rect x="281.6" y="196" width="0.6" height="16" class="s3" rx="2"><title>i7-13700K, 256-block pages, Verify, batched: 0.47 s</title></rect>
+<line x1="282.1" y1="196" x2="282.1" y2="212" class="gap" stroke-width="2"/>
+<text x="316.3" y="209" class="small ink" text-anchor="start">68 s, 88 s</text>
+<text x="20" y="246" class="label ink" text-anchor="start" font-weight="600">Cortex-A76 (Turing RK1), Bun</text>
+<text x="190" y="269" class="label ink" text-anchor="end">1-block pages</text>
+<rect x="200" y="253" width="402" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>Cortex-A76, 1-block pages, sequential verify: 20.62 s of 327.2 s total</title></rect>
+<rect x="200" y="256" width="121.1" height="16" class="s1" rx="2"><title>Cortex-A76, 1-block pages, Network: 98.55 s</title></rect>
+<line x1="321.1" y1="256" x2="321.1" y2="272" class="gap" stroke-width="2"/>
+<rect x="321.1" y="256" width="246.7" height="16" class="s2" rx="2"><title>Cortex-A76, 1-block pages, Scan: 200.76 s</title></rect>
+<line x1="567.7" y1="256" x2="567.7" y2="272" class="gap" stroke-width="2"/>
+<rect x="567.7" y="256" width="12.8" height="16" class="s3" rx="2"><title>Cortex-A76, 1-block pages, Verify, batched: 10.41 s</title></rect>
+<line x1="580.5" y1="256" x2="580.5" y2="272" class="gap" stroke-width="2"/>
+<text x="610" y="269" class="small ink" text-anchor="start">317 s, 327 s</text>
+<text x="190" y="299" class="label ink" text-anchor="end">16-block pages</text>
+<rect x="200" y="283" width="287.6" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>Cortex-A76, 16-block pages, sequential verify: 20.77 s of 234.1 s total</title></rect>
+<rect x="200" y="286" width="29.2" height="16" class="s1" rx="2"><title>Cortex-A76, 16-block pages, Network: 23.78 s</title></rect>
+<line x1="229.2" y1="286" x2="229.2" y2="302" class="gap" stroke-width="2"/>
+<rect x="229.2" y="286" width="230.5" height="16" class="s2" rx="2"><title>Cortex-A76, 16-block pages, Scan: 187.62 s</title></rect>
+<line x1="459.7" y1="286" x2="459.7" y2="302" class="gap" stroke-width="2"/>
+<rect x="459.7" y="286" width="6.5" height="16" class="s3" rx="2"><title>Cortex-A76, 16-block pages, Verify, batched: 5.27 s</title></rect>
+<line x1="466.2" y1="286" x2="466.2" y2="302" class="gap" stroke-width="2"/>
+<text x="495.6" y="299" class="small ink" text-anchor="start">223 s, 234 s</text>
+<text x="190" y="329" class="label ink" text-anchor="end">64-block pages</text>
+<rect x="200" y="313" width="277.7" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>Cortex-A76, 64-block pages, sequential verify: 20.78 s of 226.1 s total</title></rect>
+<rect x="200" y="316" width="24.7" height="16" class="s1" rx="2"><title>Cortex-A76, 64-block pages, Network: 20.07 s</title></rect>
+<line x1="224.7" y1="316" x2="224.7" y2="332" class="gap" stroke-width="2"/>
+<rect x="224.7" y="316" width="225.5" height="16" class="s2" rx="2"><title>Cortex-A76, 64-block pages, Scan: 183.57 s</title></rect>
+<line x1="450.2" y1="316" x2="450.2" y2="332" class="gap" stroke-width="2"/>
+<rect x="450.2" y="316" width="1.8" height="16" class="s3" rx="2"><title>Cortex-A76, 64-block pages, Verify, batched: 1.46 s</title></rect>
+<line x1="452" y1="316" x2="452" y2="332" class="gap" stroke-width="2"/>
+<text x="485.7" y="329" class="small ink" text-anchor="start">212 s, 226 s</text>
+<text x="190" y="359" class="label ink" text-anchor="end">256-block pages</text>
+<rect x="200" y="343" width="278.4" height="22" class="axis" rx="3" fill="none" stroke-width="1.5"><title>Cortex-A76, 256-block pages, sequential verify: 20.76 s of 226.6 s total</title></rect>
+<rect x="200" y="346" width="23.3" height="16" class="s1" rx="2"><title>Cortex-A76, 256-block pages, Network: 19.00 s</title></rect>
+<line x1="223.3" y1="346" x2="223.3" y2="362" class="gap" stroke-width="2"/>
+<rect x="223.3" y="346" width="219.9" height="16" class="s2" rx="2"><title>Cortex-A76, 256-block pages, Scan: 178.99 s</title></rect>
+<line x1="443.2" y1="346" x2="443.2" y2="362" class="gap" stroke-width="2"/>
+<rect x="443.2" y="346" width="0.6" height="16" class="s3" rx="2"><title>Cortex-A76, 256-block pages, Verify, batched: 0.51 s</title></rect>
+<line x1="443.9" y1="346" x2="443.9" y2="362" class="gap" stroke-width="2"/>
+<text x="486.4" y="359" class="small ink" text-anchor="start">204 s, 227 s</text>
+<text x="20" y="396" class="label ink" text-anchor="start" font-weight="600">Device bench runs, 256-block pages</text>
+<text x="20" y="412" class="small muted" text-anchor="start">scan measured in browser; network and verify modelled</text>
+<text x="190" y="435" class="label ink" text-anchor="end">iPhone 17 Pro DuckDuckGo</text>
+<rect x="200" y="422" width="23.1" height="16" class="s1" rx="2" fill-opacity="0.35" stroke-width="1"><title>iPhone 17 Pro DuckDuckGo, Network: 18.84 s (modelled)</title></rect>
+<line x1="223.1" y1="422" x2="223.1" y2="438" class="gap" stroke-width="2"/>
+<rect x="223.1" y="422" width="66.7" height="16" class="s2" rx="2"><title>iPhone 17 Pro DuckDuckGo, Scan: 54.30 s</title></rect>
+<line x1="289.9" y1="422" x2="289.9" y2="438" class="gap" stroke-width="2"/>
+<rect x="289.9" y="422" width="0.6" height="16" class="s3" rx="2" fill-opacity="0.35" stroke-width="1"><title>iPhone 17 Pro DuckDuckGo, Verify, batched: 0.49 s (modelled)</title></rect>
+<line x1="290.5" y1="422" x2="290.5" y2="438" class="gap" stroke-width="2"/>
+<text x="298.5" y="435" class="small ink" text-anchor="start">~74 s</text>
+<text x="190" y="465" class="label ink" text-anchor="end">i7-13700K Firefox</text>
+<rect x="200" y="452" width="23.1" height="16" class="s1" rx="2" fill-opacity="0.35" stroke-width="1"><title>i7-13700K Firefox, Network: 18.84 s (modelled)</title></rect>
+<line x1="223.1" y1="452" x2="223.1" y2="468" class="gap" stroke-width="2"/>
+<rect x="223.1" y="452" width="147.4" height="16" class="s2" rx="2"><title>i7-13700K Firefox, Scan: 120.00 s</title></rect>
+<line x1="370.6" y1="452" x2="370.6" y2="468" class="gap" stroke-width="2"/>
+<rect x="370.6" y="452" width="0.6" height="16" class="s3" rx="2" fill-opacity="0.35" stroke-width="1"><title>i7-13700K Firefox, Verify, batched: 0.49 s (modelled)</title></rect>
+<line x1="371.2" y1="452" x2="371.2" y2="468" class="gap" stroke-width="2"/>
+<text x="379.2" y="465" class="small ink" text-anchor="start">~139 s</text>
 </svg>

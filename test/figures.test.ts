@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { CHAIN_LABELS, benchLines, benchResults, chainCount, chainLatest, feedAgreed, parseCsv, refreshSnapshots } from '../src/figures/data.ts';
 import { renderTables } from '../src/figures/tables.ts';
-import { FIGURES, scanBudget, scanVsVolume } from '../src/figures/figures.ts';
+import { FIGURES, pagedBreakdown, scanBudget, scanVsVolume } from '../src/figures/figures.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { HOSTS, hostName } from '../src/device-bench/recorded.ts';
 
@@ -62,8 +62,8 @@ describe('figures and tables', () => {
       expect(svg).toMatch(/class="s1" stroke-width="[\d.]+" stroke-dasharray="2 3"/);
       expect(svg).not.toContain('<polygon');
     }
-    for (const row of ['>i7-13700K: 52 s SDK, 0.87 s native ×4<', '>Cortex-A76: 3.0 min SDK, 5 s native ×4<', '>iPhone 17 Pro: 56 s SDK, 9 s WASM<']) expect(FIGURES['scan-vs-volume.svg']!()).toContain(row);
-    expect(FIGURES['scan-vs-volume.svg']!()).not.toContain('Firefox: ');
+    // The Umbra-on-Polygon readout lists every drawn run, SDK / fastest.
+    for (const row of ['>i7-13700K Bun: 52 s / 0.87 s<', '>Cortex-A76 Bun: 3.0 min / 5 s<', '>iPhone 17 Pro DuckDuckGo: 56 s / 9 s<', '>i7-13700K Firefox: 2.1 min / 12 s<']) expect(FIGURES['scan-vs-volume.svg']!()).toContain(row);
     expect(FIGURES['scan-budget.svg']!()).toContain('DoS-PerfOMR recipient');
     expect(HOSTS.filter(h => h.reference).map(h => h.short)).toEqual(['i7-13700K', 'Cortex-A76', 'iPhone 17 Pro']);
   });
@@ -74,20 +74,28 @@ describe('figures and tables', () => {
     const extra = [['Pixel 9', 3], ['Galaxy S24', 2.5], ['ThinkPad X1', 0.9], ['Steam Deck', 2.2], ['Mac mini M4', 0.3], ['Moto G', 6]] as const;
     const bench = benchLines([...benchResults(), ...extra.map(([d, ms]) => run(d, 'Chrome 140.0', ms))]);
     for (const svg of [scanVsVolume(bench), scanBudget(bench)]) {
-      expect(svg).toContain('>10 runs; labelled: hosts, reference machines, fastest and slowest submission<');
+      expect(svg).toContain('>10 runs, 6 labelled<');
       for (const label of ['>Mac mini M4 Chrome 0.30 ms<', '>Moto G Chrome 6.00 ms<', '>i7-13700K Firefox 1.20 ms<', '>iPhone 17 Pro DuckDuckGo 0.54 ms<']) expect(svg).toContain(label);
-      for (const absent of ['>Pixel 9 Chrome', '>Galaxy S24 Chrome', '>ThinkPad X1 Chrome']) expect(svg).not.toContain(absent);
+      for (const absent of ['>Pixel 9 Chrome 3.00 ms<', '>Galaxy S24 Chrome 2.50 ms<', '>ThinkPad X1 Chrome 0.90 ms<']) expect(svg).not.toContain(absent);
       // Every run is still drawn, thin; new machines take the next palette slots, which the style then defines.
       expect(svg.match(/stroke-width="1.2"/g)!.length).toBeGreaterThanOrEqual(16);
       for (const cls of ['s4', 's8']) expect(svg).toContain(`.${cls} {`);
     }
+    // The Umbra readout still lists every drawn run, labelled or not.
+    for (const [device] of extra) expect(scanVsVolume(bench)).toContain(`>${device} Chrome: `);
   });
 
-  test('paged-breakdown draws batched verification with the sequential total outlined, labelled once', () => {
+  test('paged-breakdown: hosts measured, batched with the sequential total outlined; device runs modelled and marked', () => {
     const svg = FIGURES['paged-breakdown.svg']!();
-    for (const label of ['Batched, verification stops mattering', 'Verify, batched', 'total with sequential verify', 'i7-13700K (Bazzite)', 'Cortex-A76 (Turing RK1)']) expect(svg).toContain(label);
+    for (const label of ['Where a cold rescan spends its time', 'Verify, batched', 'total with sequential verify', 'i7-13700K (Bazzite), Bun', 'Cortex-A76 (Turing RK1), Bun',
+      'scan measured in browser; network and verify modelled', '>iPhone 17 Pro DuckDuckGo<', '>i7-13700K Firefox<']) expect(svg).toContain(label);
     expect(svg.match(/ s sequential</g)!.length).toBe(1);
     expect(svg.match(/fill="none" stroke-width="1.5"><title>/g)!.length).toBe(8);
+    // Modelled segments are drawn lighter and say so; the measured scan is not.
+    expect(svg.match(/\(modelled\)<\/title>/g)!.length).toBe(2 * benchLines().filter(b => b.engines.sdk).length);
+    // A device without a run of the harness's engine is left out, by name.
+    const extra = pagedBreakdown(benchLines([...benchResults(), { device: 'Pixel 9', browser: 'Chrome 140.0', jit: 'on', runs: [{ engine: 'wasm', count: 1000, msPerAnnouncement: 0.2, scanMs: 200 }] }]));
+    expect(extra).toContain('No SDK run, left out: Pixel 9 Chrome');
   });
 
   test('feed-bytes keeps the byte bars and drops the format search', () => {

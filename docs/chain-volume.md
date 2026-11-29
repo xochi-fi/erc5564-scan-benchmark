@@ -25,17 +25,17 @@ Yes on all seven chains. Of 190 endpoints probed, 105 answer `eth_getLogs` and 7
 ## Weekly refresh
 
 <!-- generated:chain-volume-refresh -->
-| Chain | Recorded 2026-11-26 | Latest 2026-11-29 | Per month | Status |
+| Chain | Recorded 2026-11-26 | Latest 2026-11-28 | Per month | Status |
 | --- | ---: | ---: | ---: | --- |
-| Ethereum | 298 | 303 | 12.3 | agree |
-| Base | 679 | 686 | 23.9 | agree |
+| Ethereum | 298 | 302 | 12.3 | agree |
+| Base | 679 | 685 | 23.9 | agree |
 | Arbitrum One | 19 | 19 | 2.1 | agree |
 | OP Mainnet | 2 | 2 | 0.5 | agree |
 | Gnosis | 3 | 3 | 0.2 | agree |
 | Polygon PoS | 9 | 9 | 1.3 | agree |
-| Sepolia | 1,039 | 1,047 | 36.3 | agree |
+| Sepolia | 1,039 | 1,040 | 36.1 | agree |
 
-Still silent on 2026-11-29: Base `rpc.degenprotocol.io`, `base.daybreak-rpc.network`, `rpc.baseazul.dev`; OP Mainnet `public.1rpc.io`. Detail per endpoint and vantage is in [2026-11-29.json](../data/chain-volume/refresh/2026-11-29.json).
+Still silent on 2026-11-28: Base `base.daybreak-rpc.network`, `rpc.baseazul.dev`; OP Mainnet `public.1rpc.io`. Base `rpc.degenprotocol.io` returned every known announcement this time, after empty answers on 2026-11-26. Detail per endpoint and vantage is in [2026-11-28.json](../data/chain-volume/refresh/2026-11-28.json).
 <!-- /generated:chain-volume-refresh -->
 
 ## Wallet guidance

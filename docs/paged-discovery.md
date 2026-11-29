@@ -2,7 +2,7 @@
 
 What does a wallet pay to find its payments by paging through history over JSON-RPC?
 
-On a fast link the scan dominates; on a slow link page size sets the network cost. Verification costs two round trips per payment, or one per page when batched.
+On a fast link the scan dominates; on a slow link page size sets the network cost. Verification costs two round trips per payment, or one per page when batched; batched with 256-block pages, it is under 1% of a cold rescan.
 
 ## Cold rescans (median [min–max], n = 3)
 
@@ -82,7 +82,7 @@ On a fast link the scan dominates; on a slow link page size sets the network cos
 <!-- /generated:paged-batched -->
 
 ![Network, scan and batched verify time for 100k cold rescans](figures/paged-breakdown.svg)
-<sub>Public profile, 100 payments; the outline is the same run with sequential verify.</sub>
+<sub>Public profile, 100 payments; outline: the same run with sequential verify. Device rows: scan measured in a browser, the rest modelled.</sub>
 
 ```sh
 scripts/paged-discovery.sh batched-bazzite          # or batched-turing, batched-smoke

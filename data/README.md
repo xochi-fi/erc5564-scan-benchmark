@@ -10,7 +10,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [browser-discovery/](browser-discovery/) | [Browser discovery](../docs/browser-discovery.md): browser samples and their reference |
 | [rpc-recovery/](rpc-recovery/) | [RPC recovery](../docs/rpc-recovery.md): live and loopback captures and the reference |
 | [spam-cost/](spam-cost/) | [Spam cost](../docs/spam-cost.md): per-chain gas, fee and price inputs |
-| [stealth-gas/](stealth-gas/) | [Stealth gas](../docs/stealth-gas.md): per-chain gas, spends, Umbra token and ETH summaries and the live Sepolia runs |
+| [stealth-gas/](stealth-gas/) | [Stealth gas](../docs/stealth-gas.md): per-chain gas, spends and the block times of their heads, Umbra token and ETH summaries and the live Sepolia runs |
 | [omission-cause/](omission-cause/) | [Omission cause](../docs/omission-cause.md): per-chain query answers |
 | [freshness/](freshness/) | [Freshness](../docs/freshness.md): per-chain header samples and the published feed's lag |
 | [device-bench/](device-bench/) | [Device bench](../docs/device-bench.md): accepted submissions; `proxy/`, Cortex-A76 runs |

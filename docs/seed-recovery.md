@@ -15,7 +15,7 @@ A seed-only restore gets back every published announcement from the feed in seco
 <!-- /generated:seed-recovery -->
 
 <!-- generated:seed-recovery-base -->
-Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (151 requests for the 381 Base addresses in feed A; 382 in the census); rescan logs only on request.
+Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (151 requests for the 381 Base addresses in the repo's recorded feed A; the census read 382 from the published feed); rescan logs only on request.
 
 Base rescan of the oldest scheme-1 address, 2026-11-28, one provider, 1,000-block pages, two filters: 5 transfers, 0 failed requests. Request time is 93,144 × the mean of 600 timed requests (105 ms, 2026-11-29). CoinGecko's list has 2 of its 3 held tokens; no keyless Base indexer answered.
 <!-- /generated:seed-recovery-base -->

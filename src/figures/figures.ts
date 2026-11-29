@@ -120,7 +120,8 @@ export function machineLines(cpu: boolean, bench: BenchLine[] = benchLines()): R
     const head = engineHeadlines()[i]!;
     const def = hostByLabel(head.host)!;
     const base = { ...blank, machine: def.short, runtime: 'Bun', cls: colourOf(def.name), bun: true, known: true, reference: def.reference };
-    lines.push({ ...base, panel: 'sdk', engine: 'sdk', rate: (h.before + h.after) / 2 / 1e5, note: [],
+    // The rate is the headline SDK rate the README and hardware table give; the controls are marks.
+    lines.push({ ...base, panel: 'sdk', engine: 'sdk', rate: head.sdk, note: [],
       marks: [[1e5, h.before, '100k control before'], [1e5, h.after, '100k control after'], [1e6, h.million, '1M run']] });
     const { engine, threads } = cpu ? { engine: 'native', threads: 1 } : head.best;
     const point = (count: number) => engines.find(r => r.host === head.host && r.engine === engine && r.threads === threads && r.count === count && r.case === 'zero')!.medianMs / 1000;
@@ -522,8 +523,8 @@ function costFrontier(): string {
   };
   const one = (values: number[]) => median(values)!;
   const points: Point[] = [
-    { label: 'Two identical feeds, two hosts', requests: one(remote.gets), unit: 'GET', found: one(remote.observed), verified: true,
-      time: `${sec(one(remote.elapsedMs))} over the network (${fmt(one(feed['dual-cold'].elapsedMs), 1)} ms on loopback)`, place: 'above' },
+    { label: 'Two feeds, two hosts', requests: one(remote.gets), unit: 'GET', found: one(remote.observed), verified: true,
+      time: `${sec(one(remote.elapsedMs))} over the network (${fmt(one(feed['dual-cold'].elapsedMs), 1)} ms on loopback)`, place: 'below' },
     live('Tenderly alone', 'live-healthy-single', 'single', 'above'),
     // The Bun client run sits one request from the browser run; the shared label covers both.
     { label: 'Tenderly alone, Bun client', requests: one(feed['rpc-cold'].posts), unit: 'POST', found: one(feed['rpc-cold'].observed), verified: false,

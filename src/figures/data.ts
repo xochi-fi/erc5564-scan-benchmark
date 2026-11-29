@@ -132,9 +132,8 @@ export const PARALLEL_WORKERS = MAX_WORKERS;
 export function backfillCost(chain: string) {
   const run = bestRetrieval(chain);
   const workers = run.strategy === 'parallel' ? PARALLEL_WORKERS : 1;
-  const probe = readJson(`data/chain-volume/probe/${chain}.json`).endpoints.reduce((n: number, e: any) => n + e.requests, 0) as number;
   return { measuredAt: run.measuredAt as string, strategy: run.strategy as string, requests: run.result.requests as number, requestMs: run.result.fetchMs as number,
-    wallMs: run.result.totalMs as number, workers, idleShare: 1 - run.result.fetchMs / (workers * run.result.totalMs), probeRequests: probe };
+    wallMs: run.result.totalMs as number, workers };
 }
 
 /** Weekly refresh: the 2026-11-26 baseline plus every agreed increment in data/chain-volume/refresh/. */
@@ -349,10 +348,17 @@ const SPAM_NATIVE: Record<string, string | null> = {
 const SPAM_NATIVE_LABEL: Record<string, string> = { ethereum: 'ETH', xdai: 'xDAI', 'polygon-ecosystem-token': 'POL' };
 /** Announcements per batch transaction assumed for the batched cost; the fixed per-transaction gas is spread over it. */
 export const SPAM_BATCH = 1000;
-const BLOCK_SECONDS: Record<string, number> = { ethereum: 12, base: 2, arbitrum: 0.25, optimism: 2, gnosis: 5, polygon: 2, sepolia: 12 };
+/** Seconds per block from the first and last recorded `latest` headers of the freshness run (data/freshness/<chain>.json). */
+export function blockSeconds(chain: string) {
+  const ok = readJson(`data/freshness/${chain}.json`).samples.filter((s: any) => s.latest.block);
+  const [a, b] = [ok[0].latest.block, ok.at(-1).latest.block];
+  return (b.timestamp - a.timestamp) / (b.number - a.number);
+}
 
 export interface SpamCost {
   chain: string; measuredAt: string; url: string;
+  /** Block time of the newest block in the fee window. */
+  feeWindowEnd: string;
   directGas: number; marginalGas: number; batchedGas: number; receiptGas: number[];
   baseFeeWei: number; tipWei: number; l1FeeWeiPerTx: number; native: string | null; nativeUsd: number | null;
   /** USD per announcement, batched; null on a testnet. */
@@ -378,9 +384,9 @@ export function spamCost(): { chains: SpamCost[]; pricesAt: string; priceSource:
     const native = SPAM_NATIVE[chain]!;
     const nativeUsd = native ? prices.body[native].usd as number : null;
     const wei = batchedGas * (baseFeeWei + tipWei) + l1FeeWeiPerTx / SPAM_BATCH;
-    const daily = (d.head.gasLimit as number) * 86400 / BLOCK_SECONDS[chain]!;
+    const daily = (d.head.gasLimit as number) * 86400 / blockSeconds(chain);
     return {
-      chain, measuredAt: d.measuredAt, url: d.url, directGas, marginalGas, batchedGas,
+      chain, measuredAt: d.measuredAt, url: d.url, feeWindowEnd: new Date(d.head.timestamp * 1000).toISOString(), directGas, marginalGas, batchedGas,
       receiptGas: d.receipts.filter((r: any) => r.gasUsed && r.to === '0x55649e01b5df198d18d95b5cc5051630cfd45564' && r.announcerLogs === 1).map((r: any) => r.gasUsed),
       baseFeeWei, tipWei, l1FeeWeiPerTx, native: native ? SPAM_NATIVE_LABEL[native]! : null, nativeUsd,
       usdPerAnnouncement: nativeUsd === null ? null : wei / 1e18 * nativeUsd,
@@ -438,7 +444,7 @@ export function stealthFeeWindow(capUsd = 0.02) {
   const extra = stealthGas().find(c => c.chain === 'ethereum')!.extra;
   const [option, dearest] = Object.entries(extra).sort((a, b) => b[1]!.usd! - a[1]!.usd!)[0]!;
   const median = f.baseFeeWei + f.tipWei, capWei = median * capUsd / dearest!.usd!;
-  return { measuredAt: d.measuredAt as string, blocks: prices.length, option, usd: dearest!.usd!, fullUsd: dearest!.fullUsd!, medianWei: median, capWei,
+  return { measuredAt: d.measuredAt as string, windowEnd: f.feeWindowEnd, blocks: prices.length, option, usd: dearest!.usd!, fullUsd: dearest!.fullUsd!, medianWei: median, capWei,
     minWei: Math.min(...prices), maxWei: Math.max(...prices), under: prices.filter(p => p < capWei).length, ethUsd: f.nativeUsd! };
 }
 
@@ -692,8 +698,10 @@ export function publishLag() {
       beforeNext: c.published.slice(0, -1).map((p: any, i: number) => commits[i + 1]! - p.finalizedTime) as number[],
       stuck: low.map((n: number, i: number) => i > 0 && n === low[i - 1]) as boolean[] };
   });
-  const snapshots = (d.snapshots as { measuredAt: string; chains: Record<string, any> }[]).map(sn => ({ measuredAt: sn.measuredAt,
-    chains: Object.fromEntries(Object.entries(sn.chains).map(([k, v]) => [k, v.raw as { finalized: number; blocksBehind: number; secondsBehind: number }])) }));
+  // Every host a snapshot read: raw.githubusercontent.com serves the branch, jsDelivr caches it.
+  type Served = { finalized: number; blocksBehind: number; secondsBehind: number };
+  const snapshots = (d.snapshots as { measuredAt: string; chains: Record<string, any> }[]).flatMap(sn => (['raw', 'jsdelivr'] as const).map(host => ({ measuredAt: sn.measuredAt, host,
+    chains: Object.fromEntries(Object.entries(sn.chains).map(([k, v]) => [k, v[host] as Served])) })));
   const cache = (name: string) => Number(/s-maxage=(\d+)/.exec(d.snapshots.at(-1).chains.base[name].cacheControl ?? '')?.[1]);
   return { since: d.since as string, cron: d.cron as string, commits: d.commits as { at: string }[], gaps, chains, snapshots, cdnCacheS: { jsdelivr: cache('jsdelivr') } };
 }

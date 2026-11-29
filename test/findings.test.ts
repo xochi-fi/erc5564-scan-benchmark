@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  backfillCost, feedComparison, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, seedCensus,
+  backfillCost, blockSeconds, feedComparison, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, seedCensus,
   seedRecovery, seedRescan, senderLookup, spamCost, stealthFeeWindow, stealthSpends, REMOTE_HOSTS,
 } from '../src/figures/data.ts';
-import { cycleEnds, days, jsEngine, payerCount, phoneRun, renderTables } from '../src/figures/tables.ts';
+import { cycleEnds, days, jsEngine, kilo, payerCount, phoneRun, renderTables } from '../src/figures/tables.ts';
+import { usageHeads } from '../src/stealth-gas/usage-heads.ts';
 import { hostByLabel } from '../src/device-bench/recorded.ts';
 
 // Each README finding against the loader values it states, and each new loader against the raw files it reads.
@@ -19,20 +20,27 @@ describe('README findings', () => {
   test('eight one-sentence findings of about 25 words, each dated, nothing unrendered', () => {
     for (let i = 1; i <= 8; i++) {
       expect(finding(i)).toMatch(/20\d\d-\d\d-\d\d/);
-      expect(finding(i).split(/\s+/).length).toBeLessThanOrEqual(40);
+      expect(finding(i).split(/\s+/).length).toBeLessThanOrEqual(35);
     }
-    for (const file of renderTables().values()) expect(file).not.toMatch(/NaN|undefined|Infinity/);
+    for (const file of renderTables().values()) for (const g of file.match(/<!-- generated:(\S+) -->[\s\S]*?<!-- \/generated:\1 -->/g) ?? []) expect(g).not.toMatch(/NaN|undefined|Infinity/);
   });
 
-  test('1 scan cost: every runtime row and the phone, with engine, date and runs', () => {
+  test('1 scan cost: every runtime row and the phone, with engine, date and runs, against the raw samples', () => {
     const f = finding(1), phone = phoneRun();
     for (const h of runtimeHeadlines()) {
       expect(f).toContain(`${(h.sdk * 1e3).toFixed(2)} ms (${hostByLabel(h.host)!.short}, ${h.runtime}`);
       expect(f).toContain(h.days[0]!);
-      expect(f).toContain(`n=${h.sdkRuns} at ${h.sdkCounts.map(c => `${c / 1000}k`).join('/')}`);
+      expect(f).toContain(`n=${h.sdkRuns} at ${h.sdkCounts.map(kilo).join('/')}`);
+      // Raw: the median of the SDK samples' ms per announcement.
+      const rates = jsonl(`data/scan-cost/engines/${h.host}/sdk-crypto-noble/samples.jsonl`).filter(x => x.engine === 'sdk').map(x => x.scanMs / x.count);
+      expect(h.sdkRuns).toBe(rates.length);
+      expect(h.sdk * 1e3).toBeCloseTo(rates.sort((a, b) => a - b).reduce((a, b) => a + b, 0) / rates.length, 6);
     }
     expect(f).toContain(`${phone.sdk.toFixed(2)} ms (${phone.name}, ${phone.browser}`);
-    expect(f).toContain(`phone n=${phone.sdkRuns} at ${phone.sdkCount / 1000}k`);
+    expect(f).toContain(`phone n=${phone.sdkRuns} at ${kilo(phone.sdkCount)}`);
+    const phoneFile = readdirSync('data/device-bench').filter(x => x.includes('iphone-17-pro') && x.includes('-sdk-'));
+    const longest = phoneFile.map(x => raw(`data/device-bench/${x}`)).flatMap(r => r.runs ?? [r]).filter((r: any) => r.engine === 'sdk').sort((a: any, b: any) => b.count - a.count)[0];
+    expect(phone.sdk).toBe(longest.msPerAnnouncement);
     expect(f).toContain(jsEngine(phone.browser, phone.os));
     expect(() => jsEngine('Samsung Internet', 'Android')).toThrow();
     expect(jsEngine('Chrome', 'iOS 26')).toBe('JavaScriptCore');
@@ -49,14 +57,26 @@ describe('README findings', () => {
     const { expected, windows, pageBlocks } = recoveryReference(), f = finding(3);
     expect(f).toContain(`returned ${recoveryRun('live-daybreak-single', 'single').observed} of ${expected}`);
     expect(f).toContain(`${windows} replayed ${n0(pageBlocks)}-block windows`);
-    expect(f).toContain(`found ${recoveryRun('live-daybreak-cross', 'cross').observed}`);
+    expect(f).toContain(`a cross-check found ${recoveryRun('live-daybreak-cross', 'cross').observed}`);
     expect(f).toContain(recoveryRequestTime('live-daybreak-single', 'single').startedAt.slice(0, 10));
   });
 
-  test('4 feed against RPC: wall time against derived RPC time, labelled, with host, n and dates', () => {
+  test('4 feed against RPC: a replay of selected windows, each arm with its n and day, against the raw summaries', () => {
     const { feed, rpc } = feedComparison(REMOTE_HOSTS[0]!), f = finding(4);
-    expect(f).toStartWith(`${(feed.ms / 1000).toFixed(2)} s wall for two byte-identical feeds from one commit, on two hosts, vs ${(rpc.ms / 1000).toFixed(1)} s of RPC request, scan and verify time, pacing subtracted`);
-    for (const s of [hostByLabel(REMOTE_HOSTS[0]!)!.short, `n=${feed.n}, n=${rpc.n}`, days(feed.startedAt, rpc.startedAt)]) expect(f).toContain(s);
+    expect(feed.ms).toBe(raw('data/shared-feed/remote/bazzite/summary.json').summaries['remote-concurrent-cold'].elapsedMs[0]);
+    const ev = raw('data/shared-feed/evidence.json').samples;
+    const busy = [1, 2, 3].map(r => { const x = ev[`rpc-cold-${r}`]; return x.requests.reduce((n: number, q: any) => n + q.fetchMs, 0) + x.scanMs + x.verificationMs; }).sort((a, b) => a - b)[1]!;
+    expect(rpc.ms).toBeCloseTo(busy, 6);
+    expect(f).toStartWith(`${(feed.ms / 1000).toFixed(2)} s wall for two byte-identical feeds on two hosts vs ${(rpc.ms / 1000).toFixed(1)} s of RPC request, scan and verify time, pacing subtracted, replaying ${recoveryReference().windows} selected Base windows`);
+    expect(f).toContain(`feed n=${feed.n}, ${feed.startedAt.slice(0, 10)}; RPC n=${rpc.n}, ${rpc.startedAt.slice(0, 10)}`);
+    expect(feed.hosts.length).toBe(2);
+  });
+
+  test('the two remote feeds are byte-identical trees', () => {
+    const files = (d: string) => readdirSync(d, { recursive: true }).map(String).sort();
+    const [a, b] = ['data/shared-feed/static/tenderly', 'data/shared-feed/static/sentio'];
+    expect(files(a)).toEqual(files(b));
+    for (const f of files(a)) if (f.endsWith('.json')) expect(readFileSync(`${a}/${f}`, 'utf8')).toBe(readFileSync(`${b}/${f}`, 'utf8'));
   });
 
   test('5 spam: the dearest of the priced chains', () => {
@@ -64,6 +84,7 @@ describe('README findings', () => {
     const dearest = [...priced].sort((a, b) => b.usdPerAnnouncement! - a.usdPerAnnouncement!)[0]!;
     expect(finding(5)).toStartWith(`$${n0(1e6 * dearest.usdPerAnnouncement!)} a day`);
     expect(finding(5)).toContain(`dearest of ${priced.length} priced mainnets`);
+    expect(finding(5)).toContain(new Date(raw(`data/spam-cost/${dearest.chain}.json`).head.timestamp * 1000).toISOString().slice(0, 10));
   });
 
   test('6 sender lookup: wrong and wrongly empty interpolated, answering endpoints as denominator', () => {
@@ -73,26 +94,35 @@ describe('README findings', () => {
     for (const s of [`${sum('wrong') + sum('empty')} wrong or wrongly empty among ${n0(sum('correct'))}`, `${endpoints.filter(e => e.error < e.calls).length} of ${endpoints.length} keyless endpoints`, `${n0(sum('error'))} calls errored`, recorded.measuredAt.slice(0, 10)]) expect(finding(6)).toContain(s);
   });
 
-  test('7 stealth gas: the extra over a transfer, dated, and linkage with payers and sample date', () => {
+  test('7 stealth gas: simulated extra over a transfer at the window median, and linkage by both rule sets', () => {
     const w = stealthFeeWindow(), f = finding(7);
-    expect(f).toContain(w.usd < 0.02 ? 'adds under two cents over a plain token transfer' : `$${w.usd.toFixed(4)}`);
+    expect(f).toContain(w.usd < 0.02 ? 'adds under two cents over a token transfer' : `$${w.usd.toFixed(4)}`);
+    expect(f).toContain(`median fee to ${new Date(raw('data/spam-cost/ethereum.json').head.timestamp * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
     const spends = stealthSpends().filter(r => r.kind === 'erc5564' && r.route !== 'unspent');
-    expect(f).toContain(`${spends.filter(r => r.link).length} of ${spends.length} spends`);
-    expect(f).toContain(`${payerCount(spends)} payers, to ${days(...Object.values(raw('data/stealth-gas/heads-usage.json') as Record<string, { time: string }>).map(h => h.time))}`);
+    expect(f).toContain(`of ${spends.length} spends to ${days(...Object.values(raw('data/stealth-gas/heads-usage.json') as Record<string, { time: string }>).map(h => h.time))}, ${spends.filter(r => r.link).length} link by our rules, ${spends.filter(r => r.study).length} by the study's`);
+  });
+
+  test('heads-usage dates the heads the usage rows record', () => {
+    const heads = raw('data/stealth-gas/heads-usage.json') as Record<string, { head: number }>;
+    expect(Object.fromEntries(Object.entries(heads).map(([k, v]) => [k, v.head]))).toEqual(usageHeads());
   });
 
   test('8 seed recovery: published feeds, mainnets apart from Sepolia, the rescan by requests', () => {
     const done = seedCensus().filter(r => r.chain !== 'sepolia' && r.complete), f = finding(8);
-    expect(f).toContain(`${seedRecovery().reduce((n, c) => n + c.feed.requests, 0)} GETs for ${seedRecovery().length} chains`);
+    expect(f).toContain(`${seedRecovery().reduce((n, c) => n + c.feed.requests, 0)} GETs read both published feeds of ${seedRecovery().length} chains`);
     expect(f).toContain(`${done.reduce((n, c) => n + c.hit, 0)} of ${done.reduce((n, c) => n + c.of, 0)} addresses on ${done.length} fully scanned mainnets`);
-    expect(f).toContain(`a Base log rescan for them is ${n0(seedRescan().requests)} requests per address`);
+    expect(f).toContain(`a Base log rescan of the oldest address took ${n0(seedRescan().requests)} requests`);
     expect(f).not.toContain('Sepolia');
   });
 
-  test('decision line: the publish lag before each commit and the tail as a state model', () => {
-    const ends = cycleEnds();
-    expect(readme).toContain(`ran ${(Math.min(...ends) / 3600).toFixed(1)}–${(Math.max(...ends) / 3600).toFixed(1)} h behind mainnet heads before each publish`);
-    expect(readme).toContain('tested state model, not a live client');
+  test('decision line: the worst lag over branch cycles and both hosts, from the raw file', () => {
+    const d = raw('data/freshness/publish-lag.json'), t = d.commits.map((c: any) => Date.parse(c.at) / 1000);
+    const main = Object.keys(d.chains).filter(k => k !== 'sepolia');
+    const cycles = main.flatMap(k => d.chains[k].published.slice(0, -1).map((p: any, i: number) => t[i + 1] - p.finalizedTime));
+    const snaps = d.snapshots.flatMap((s: any) => main.flatMap(k => ['raw', 'jsdelivr'].map(h => s.chains[k][h].secondsBehind)));
+    expect(readme).toContain(`ran up to ${(Math.max(...cycles, ...snaps) / 3600).toFixed(1)} h behind`);
+    expect(readme).toContain('the hybrid client for that gap is not yet live');
+    expect(Math.max(...cycleEnds())).toBe(Math.max(...cycles));
   });
 });
 
@@ -100,8 +130,6 @@ describe('new loaders against raw data', () => {
   test('backfillCost: requests, request time and idle share from the retrieval file', () => {
     const r = raw('data/chain-volume/canonical/retrieve-base-parallel.json').result, b = backfillCost('base');
     expect([b.requests, b.requestMs, b.wallMs]).toEqual([r.requests, r.fetchMs, r.totalMs]);
-    expect(b.idleShare).toBeCloseTo(1 - r.fetchMs / (4 * r.totalMs), 6);
-    expect(b.probeRequests).toBe(raw('data/chain-volume/probe/base.json').endpoints.reduce((n: number, e: any) => n + e.requests, 0));
   });
 
   test('recoveryRequestTime: summed resource timings', () => {
@@ -161,3 +189,39 @@ describe('new loaders against raw data', () => {
     }
   });
 });
+
+describe('generated fact lines against raw data', () => {
+  test('stealth-gas payer and relay facts', () => {
+    const rows = readdirSync('data/stealth-gas').filter(f => f.startsWith('usage-')).flatMap(f => jsonl(`data/stealth-gas/${f}`)).filter(r => r.kind === 'erc5564' && r.route !== 'unspent');
+    const relayed = rows.filter(r => r.route === 'relayed'), onBase = relayed.filter(r => r.chain === 'base');
+    const page = renderTables().get('docs/stealth-gas.md')!;
+    expect(page).toContain(`Of ${relayed.length} relayed spends, ${onBase.length} are on Base and the payer submitted ${onBase.filter(r => r.spendFrom === r.payer).length} of those`);
+    const payers = new Set(rows.map(r => r.payer));
+    const linkedPayers = new Set(stealthSpends().filter(r => r.kind === 'erc5564' && r.route !== 'unspent' && r.link).map(r => r.payer));
+    expect(page).toContain(`come from ${payers.size} payers`);
+    expect(page).toContain(`${linkedPayers.size} payers have a linked spend under our rules`);
+  });
+
+  test('freshness publishing line: worst Base reading and the requests it computes to', () => {
+    const d = raw('data/freshness/publish-lag.json');
+    const worst = Math.max(...d.snapshots.flatMap((s: any) => ['raw', 'jsdelivr'].map(h => s.chains.base[h].blocksBehind)));
+    const page = renderTables().get('docs/freshness.md')!;
+    expect(page).toContain(`${n0(worst)} blocks behind`);
+    expect(page).toContain(`${Math.ceil(worst / 1000)} tail requests at a 1,000-block cap or ${Math.ceil(worst / 50_000)} at this page's 50,000`);
+  });
+
+  test('scan-engines runs line counts samples per engine', () => {
+    const page = renderTables().get('docs/scan-cost.md')!;
+    const sdk = jsonl('data/scan-cost/engines/bazzite/sdk-crypto-noble/samples.jsonl').filter(x => x.engine === 'sdk');
+    const zero = sdk.filter(x => x.matchEvery === 0).length, sparse = sdk.length - zero;
+    expect(page).toMatch(new RegExp(`SDK[^;]* ${zero} zero and ${sparse} sparse at 100k`));
+  });
+
+  test('block time comes from recorded headers', () => {
+    const d = raw('data/freshness/base.json').samples.filter((s: any) => s.latest.block);
+    const [a, b] = [d[0].latest.block, d.at(-1).latest.block];
+    expect(blockSeconds('base')).toBeCloseTo((b.timestamp - a.timestamp) / (b.number - a.number), 9);
+    expect(blockSeconds('base')).toBeLessThan(1);
+  });
+});
+

@@ -13,7 +13,7 @@ Yes in these windows: a two-provider cross-check recovers every announcement Day
 | Tenderly single | 48 / 48 | 70 | 0 | 9.58 s | 18.82 s |
 | Tenderly + Sentio, Pocket on standby | 48 / 48 | 142 | 0 | 39.03 s | 28.76 s |
 
-One run per strategy, 2026-11-26. On one provider the client's gap sets the wall time: 70 POSTs in a row wait at least 69 × 270 ms = 18.6 s. Cross-checks run providers side by side, so the slower provider's request time sets theirs.
+One run per strategy, 2026-11-26. On one provider the client's gap sets the wall time: 70 POSTs in a row wait at least 69 × 270 ms = 18.6 s. Tenderly + Sentio is set by Sentio's request time; Daybreak + Tenderly by the gap plus 39 Sentio fallback pages.
 <!-- /generated:recovery-live -->
 
 ![Announcements accepted over wall time for each live strategy](figures/live-timeline.svg)

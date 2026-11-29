@@ -6,7 +6,7 @@ A shared feed. In the replay below the feed recovered every announcement far fas
 
 ## Decision
 
-Clients fetch every finalized [feed](feed-format.md) page, scan locally, and retry a window when the two feeds disagree; an RPC tail shows newer announcements as pending. The feed ran hours behind head, and the tail is not yet run live ([freshness](freshness.md)). Revisit past the [budgets](../METHODS.md#decision-budgets).
+Clients fetch every finalized [feed](feed-format.md) page, scan locally, and retry a window when the two feeds disagree; an RPC tail shows newer announcements as pending. The feed ran hours behind head, and the hybrid client is not yet run live ([freshness](freshness.md)). Revisit past the [budgets](../METHODS.md#decision-budgets).
 
 <!-- generated:omr-schemes -->
 | Scheme | Detector ms/msg, 1 / 2 threads | Recipient ms | Clue bytes | DoS-resistant |

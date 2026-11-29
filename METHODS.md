@@ -191,7 +191,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Batched gas | State override: a loop contract calls it 1 and 101 times; marginal gas plus the fixed cost over 1,000 |
 | Fee per gas | Median base fee and 10th-percentile tip, last 1,024 blocks (`eth_feeHistory`) |
 | L1 fee | OP Mainnet, Base: `GasPriceOracle.getL1Fee` of one call over 1,000. Arbitrum: in `eth_estimateGas` |
-| Block gas | Latest `gasLimit` × blocks per day; not a cap on Arbitrum |
+| Block gas | Latest `gasLimit` × blocks per day, block time from the first and last freshness headers; not a cap on Arbitrum |
 | Price | One CoinGecko quote |
 
 ## Chain volume
@@ -279,7 +279,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Relayers | Umbra `withdrawTokenOnBehalf`; ERC-2612 `permit` naming the relayer, then two `transferFrom`, gas summed |
 | ERC-4337 | Simple7702Account, EntryPoint v0.8, EIP-7702 authorization on first use; Circle Paymaster v0.8 on its real state with a USDC permit and its 10% surcharge; a bundle counts only if `UserOperationEvent` reports success |
 | L1 fee, fee per gas | OP Stack `getL1Fee`, Arbitrum `NodeInterface.gasEstimateL1Component`, per transaction; fees and price from [spam cost](#spam-cost) |
-| ERC-5564 sample | Every scheme-1 announcement in feed A on six mainnets; paid if its transaction moves a token to the stealth address or leaves it ETH; spend and funding blocks by bisecting nonce and balances |
+| ERC-5564 sample | Every scheme-1 announcement in feed A on six mainnets; paid if its transaction moves a token to the stealth address or leaves it ETH; spend and funding blocks by bisecting nonce and balances; dated by each chain's head block time (`stealth-gas:usage-heads`) |
 | Umbra sample | 20 latest `TokenWithdrawal` logs per mainnet; relayed when the sender is not the stealth address |
 | Umbra history | Every `TokenWithdrawal` log, newest first, ≤6,000 requests per chain, resumable |
 | Umbra ETH | `Announcement` logs with the native-asset marker; each stealth address's first outgoing transaction. Gnosis: every address. Ethereum: the newest addresses through a nonce check and Routescan `txlist` until its keyless quota stopped the run, then a seeded random sample of the rest. Elsewhere a seeded random sample (`umbra-eth-v1`) by nonce bisection on archive RPC, ≤6,000 requests; spends before Arbitrum Nitro or OP Bedrock are unresolved. Keyless Blockscout answered HTTP 429. Each stratum scales to its addresses; intervals: Wilson 95% on sampled strata; unresolved spends count at the resolved rate |

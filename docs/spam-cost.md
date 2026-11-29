@@ -8,11 +8,11 @@ Little: the table gives the daily price per chain. Every wallet then pays the sc
 | Chain | Gas, direct / batched | Base + p10 tip (gwei) | Native (USD) | 100k/day | 1M/day | Block gas at 1M/day |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Ethereum | 28,443 / 5,630 | 0.046 + 4.7e-6 | ETH 1,663.21 | $43.48 | $435 | 1.3% |
-| Base | 28,443 / 5,630 | 0.005 + 4.3e-4 | ETH 1,663.21 | $5.09 | $50.86 | 0.3% |
+| Base | 28,443 / 5,630 | 0.005 + 4.3e-4 | ETH 1,663.21 | $5.09 | $50.86 | 0.03% |
 | Arbitrum One | 28,733 / 5,631 | 0.020 + 0 | ETH 1,663.21 | $18.73 | $187 | — |
 | OP Mainnet | 28,443 / 5,630 | 6.1e-6 + 5.0e-8 | ETH 1,663.21 | <$0.01 | $0.06 | 0.3% |
 | Gnosis | 28,443 / 5,630 | 1.0e-8 + 1.0e-9 | xDAI 1.00 | <$0.01 | <$0.01 | 1.9% |
-| Polygon PoS | 28,443 / 5,630 | 250 + 75 | POL 0.078 | $14.24 | $142 | 0.1% |
+| Polygon PoS | 28,443 / 5,630 | 250 + 75 | POL 0.078 | $14.24 | $142 | 0.06% |
 | Sepolia | 34,046 / 5,548 | 1.3e-8 + 1.0e-6 | testnet | free | free | 0.4% |
 <!-- /generated:spam-cost -->
 

@@ -84,7 +84,9 @@ function scanEnginesRuns() {
     for (const [e, text] of each) groups.set(text, [...(groups.get(text) ?? []), ENGINE_SHORT[e]!]);
     return [...groups].map(([text, engines]) => `${list(engines)} ${text}`).join('; ');
   };
-  return runtimes.map(r => `Runtime: ${r} (${jsEngine(r)}), ${days(...rows.filter(x => x.runtime === r).map(x => x.startedAt))}; the SDK and noble rows use \`@noble/secp256k1\` ${noble}. Runs per cell and host: ${per(r)}.`).join('\n\n');
+  const phone = phoneRun();
+  return [...runtimes.map(r => `Runtime: ${r} (${jsEngine(r)}), ${days(...rows.filter(x => x.runtime === r).map(x => x.startedAt))}; the SDK and noble rows use \`@noble/secp256k1\` ${noble}. Runs per cell and host: ${per(r)}.`),
+    `The README's ${phone.name} rate is ${phone.browser} (${jsEngine(phone.browser, phone.os)}), n=${phone.sdkRuns} at ${kilo(phone.sdkCount)}, ${phone.day} ([device bench](device-bench.md)).`].join('\n\n');
 }
 
 // ---- paged discovery ----------------------------------------------------------
@@ -397,54 +399,46 @@ export function phoneRun() {
   return { name: label.short, browser, os: String(e.os ?? ''), sdk: e.ms.sdk!, wasm: e.ms.wasm!, sdkRuns: behind.length, sdkCount: size,
     day: days(...behind.map(r => String(r.startedAt))) };
 }
-/** Finding 1: every SDK rate with its machine and runtime, its JavaScript engine, dates and run counts. */
+/** Finding 1: every SDK rate with its machine, and the JavaScript engine they ran on; runtime, dates and runs are on the scan-cost page. */
 function scanFinding() {
   const phone = phoneRun();
   const rows = [
-    ...runtimeHeadlines().map(h => ({ machine: hostByLabel(h.host)!.short, runtime: h.runtime, engine: jsEngine(h.runtime), sdk: h.sdk * 1e3, days: h.days, n: `n=${h.sdkRuns} at ${h.sdkCounts.map(kilo).join('/')}`, host: true })),
-    { machine: phone.name, runtime: phone.browser, engine: jsEngine(phone.browser, phone.os), sdk: phone.sdk, days: [phone.day], n: `n=${phone.sdkRuns} at ${kilo(phone.sdkCount)}`, host: false },
+    ...runtimeHeadlines().map(h => ({ machine: `${hostByLabel(h.host)!.short}${runtimeHeadlines().filter(x => x.host === h.host).length > 1 ? ` ${h.runtime}` : ''}`, engine: jsEngine(h.runtime), sdk: h.sdk * 1e3 })),
+    { machine: phone.name, engine: jsEngine(phone.browser, phone.os), sdk: phone.sdk },
   ];
   const one = new Set(rows.map(r => r.engine)).size === 1;
-  const rates = rows.map(r => `${fixed(r.sdk, 2)} ms (${r.machine}, ${r.runtime}${one ? '' : `, ${r.engine}`})`);
-  const hostN = [...new Set(rows.filter(r => r.host).map(r => r.n))];
-  const n = hostN.length === 1 ? `hosts ${hostN[0]}, phone ${rows.filter(r => !r.host).map(r => r.n).join(', ')}` : rows.map(r => `${r.machine} ${r.n}`).join(', ');
-  return `ScopeLift SDK scan per announcement: ${rates.join(', ')}${one ? `, all ${rows[0]!.engine}` : ''} (${days(...rows.flatMap(r => r.days))}; ${n}).`;
+  const rates = rows.map(r => `${fixed(r.sdk, 2)} ms (${r.machine}${one ? '' : `, ${r.engine}`})`);
+  return `ScopeLift SDK scan per announcement: ${rates.join(', ')}${one ? `, all ${rows[0]!.engine}` : ''} ([scan cost](docs/scan-cost.md)).`;
 }
 const numberWord = (n: number) => ['no', 'one', 'two', 'three', 'four'][n] ?? String(n);
-/** README findings: one sentence each, every number from the loaders the pages use, with its date and sample size. */
+/** README findings: the claim, its number and the words that stop it being misread; each links to the page that dates it and gives its sample size. */
 export function findings(): string[] {
   const b = backfillCost('base');
-  const { expected, windows, pageBlocks } = recoveryReference();
+  const { expected, windows } = recoveryReference();
   const daybreak = recoveryRun('live-daybreak-single', 'single'), cross = recoveryRun('live-daybreak-cross', 'cross');
-  const live = ['live-daybreak-single', 'live-daybreak-cross'].map(n => recoveryRequestTime(n, n.endsWith('single') ? 'single' : 'cross').startedAt);
   const { feed, rpc } = feedComparison(REMOTE_HOSTS[0]!);
   const seed = seedRecovery();
   const priced = spamCost().chains.filter(c => c.usdPerAnnouncement !== null), dearest = [...priced].sort((x, y) => y.usdPerAnnouncement! - x.usdPerAnnouncement!)[0]!;
-  const { endpoints, recorded } = senderLookup();
+  const { endpoints } = senderLookup();
   const sum = (k: 'correct' | 'error' | 'wrong' | 'empty') => endpoints.reduce((n, e) => n + e[k], 0);
   const w = stealthFeeWindow();
   const spends = stealthSpends().filter(r => r.kind === 'erc5564' && r.route !== 'unspent');
-  const heads = Object.values(readJson<Record<string, { time: string }>>('data/stealth-gas/heads-usage.json')).map(h => h.time);
-  const census = seedCensus().filter(r => r.chain !== 'sepolia' && r.complete);
-  const min = (ms: number) => `${fixed(ms / 60_000, 0)} min`;
-  const blocks = `${fixed(pageBlocks, 0)}-block`;
   return [
     scanFinding(),
-    `${fixed(b.requests, 0)} requests and ${min(b.requestMs)} of summed request time backfilled Base over keyless RPC (${days(b.measuredAt)}, one run; ${min(b.wallMs)} paced over ${b.workers} workers).`,
-    `Daybreak returned ${daybreak.observed} of ${expected} known Base announcements in ${windows} replayed ${blocks} windows without an error; a cross-check found ${cross.observed} (${days(...live)}, one run each).`,
-    `${fixed(feed.ms / 1000, 2)} s wall for two byte-identical feeds on ${numberWord(feed.hosts.length)} hosts vs ${fixed(rpc.ms / 1000, 1)} s of RPC request, scan and verify time, pacing subtracted, replaying ${windows} selected Base windows (${hostByLabel(REMOTE_HOSTS[0]!)!.short}; feed n=${feed.n}, ${days(feed.startedAt)}; RPC n=${rpc.n}, ${days(rpc.startedAt)}).`,
-    `$${fixed(1e6 * dearest.usdPerAnnouncement!, 0)} a day buys 1M batched spam announcements on the dearest of ${priced.length} priced mainnets (${CHAIN_LABELS[dearest.chain]}; median fee of the 1,024 blocks to ${utc(dearest.feeWindowEnd)}).`,
-    `${fixed(sum('wrong') + sum('empty'), 0)} wrong or wrongly empty among ${fixed(sum('correct'), 0)} ERC-6538 lookup answers from ${endpoints.filter(e => e.error < e.calls).length} of ${endpoints.length} keyless endpoints; ${fixed(sum('error'), 0)} calls errored (${days(recorded.measuredAt)}).`,
-    `Simulated stealth-address gas adds ${w.usd < 0.02 ? 'under two cents' : `$${w.usd.toFixed(4)}`} over a token transfer at Ethereum's median fee to ${utc(w.windowEnd)}; of ${spends.length} spends to ${days(...heads)}, ${spends.filter(r => r.link).length} link by our rules, ${spends.filter(r => r.study).length} by the study's.`,
-    `Seed-only restore: ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs read both published feeds of ${seed.length} chains; unannounced tokens reached ${fixed(census.reduce((n, r) => n + r.hit, 0), 0)} of ${fixed(census.reduce((n, r) => n + r.of, 0), 0)} addresses on ${census.length} fully scanned mainnets; a Base log rescan of the oldest address took ${fixed(seedRescan().requests, 0)} requests (${days(...seed.map(c => c.measuredAt), seedBase().measuredAt)}).`,
+    `${fixed(b.requests, 0)} requests and ${fixed(b.requestMs / 60_000, 0)} min of request time to backfill Base over keyless RPC ([chain volume](docs/chain-volume.md)).`,
+    `Daybreak returned ${daybreak.observed} of ${expected} known Base announcements without an error; a cross-check found ${cross.observed === expected ? `all ${expected}` : cross.observed} ([RPC recovery](docs/rpc-recovery.md)).`,
+    `${fixed(feed.ms / 1000, 2)} s for ${numberWord(feed.hosts.length)} feeds vs ${fixed(rpc.ms / 1000, 1)} s of RPC request, scan and verify time, replaying ${windows} Base windows ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).`,
+    `$${fixed(1e6 * dearest.usdPerAnnouncement!, 0)} a day buys 1M spam announcements on the dearest mainnet ([spam cost](docs/spam-cost.md)).`,
+    `${fixed(sum('wrong') + sum('empty'), 0)} wrong answers in ${fixed(sum('correct'), 0)} ERC-6538 lookups from ${endpoints.filter(e => e.error < e.calls).length} keyless endpoints ([sender lookup](docs/sender-lookup.md)).`,
+    `Stealth-address gas adds ${w.usd < 0.02 ? 'under two cents' : `$${w.usd.toFixed(4)}`} over a token transfer; ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address ([stealth gas](docs/stealth-gas.md)).`,
+    `Seed-only restore reads both feeds in ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs; unannounced tokens need a log rescan, ${fixed(seedRescan().requests, 0)} requests for the oldest Base address ([seed recovery](docs/seed-recovery.md)).`,
   ];
 }
 const findingsList = () => findings().map((f, i) => `${i + 1}. ${f}`).join('\n');
 function decision() {
   const lag = publishLag(), worst = Math.max(...cycleEnds(), ...lag.snapshots.flatMap(sn => Object.entries(sn.chains).filter(([k]) => k !== 'sepolia').map(([, v]) => v.secondsBehind)));
-  return ['> **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree.\\',
-    '> At current volume OMR costs servers more than it saves phones.\\',
-    `> The published feed ran up to ${fixed(worst / 3600, 1)} h behind (${days(...lag.commits.map(c => c.at), ...lag.snapshots.map(x => x.measuredAt))}); the hybrid client for that gap is not yet live.\\`,
+  return ['> **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree; at current volume OMR costs servers more than it saves phones.\\',
+    `> The published feed ran ${worst >= 3600 ? 'hours' : 'minutes'} behind head, and the hybrid client for that gap is not yet live ([freshness](docs/freshness.md)).\\`,
     '> [Decision](docs/shared-feed.md#decision)'].join('\n');
 }
 

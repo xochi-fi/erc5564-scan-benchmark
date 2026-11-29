@@ -1,9 +1,8 @@
 # ERC-5564 scan benchmark
 
 <!-- generated:decision -->
-> **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree.\
-> At current volume OMR costs servers more than it saves phones.\
-> The published feed ran up to 14.3 h behind (2026-11-28 to 29); the hybrid client for that gap is not yet live.\
+> **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree; at current volume OMR costs servers more than it saves phones.\
+> The published feed ran hours behind head, and the hybrid client for that gap is not yet live ([freshness](docs/freshness.md)).\
 > [Decision](docs/shared-feed.md#decision)
 <!-- /generated:decision -->
 
@@ -14,14 +13,14 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ## Findings
 
 <!-- generated:findings -->
-1. ScopeLift SDK scan per announcement: 0.48 ms (i7-13700K, Bun), 1.75 ms (Cortex-A76, Bun), 0.54 ms (iPhone 17 Pro, DuckDuckGo), all JavaScriptCore (2026-11-28; hosts n=2 at 100k, phone n=1 at 10k).
-2. 16,296 requests and 48 min of summed request time backfilled Base over keyless RPC (2026-11-26, one run; 28 min paced over 4 workers).
-3. Daybreak returned 0 of 48 known Base announcements in 68 replayed 1,000-block windows without an error; a cross-check found 48 (2026-11-26, one run each).
-4. 0.34 s wall for two byte-identical feeds on two hosts vs 6.9 s of RPC request, scan and verify time, pacing subtracted, replaying 68 selected Base windows (i7-13700K; feed n=9, 2026-11-28; RPC n=3, 2026-11-27).
-5. $435 a day buys 1M batched spam announcements on the dearest of 6 priced mainnets (Ethereum; median fee of the 1,024 blocks to 2026-11-28 00:29 UTC).
-6. 0 wrong or wrongly empty among 1,086 ERC-6538 lookup answers from 113 of 149 keyless endpoints; 568 calls errored (2026-11-28).
-7. Simulated stealth-address gas adds under two cents over a token transfer at Ethereum's median fee to 2026-11-28 00:29 UTC; of 55 spends to 2026-11-28, 33 link by our rules, 14 by the study's.
-8. Seed-only restore: 65 GETs read both published feeds of 7 chains; unannounced tokens reached 36 of 315 addresses on 5 fully scanned mainnets; a Base log rescan of the oldest address took 93,144 requests (2026-11-28).
+1. ScopeLift SDK scan per announcement: 0.48 ms (i7-13700K), 1.75 ms (Cortex-A76), 0.54 ms (iPhone 17 Pro), all JavaScriptCore ([scan cost](docs/scan-cost.md)).
+2. 16,296 requests and 48 min of request time to backfill Base over keyless RPC ([chain volume](docs/chain-volume.md)).
+3. Daybreak returned 0 of 48 known Base announcements without an error; a cross-check found all 48 ([RPC recovery](docs/rpc-recovery.md)).
+4. 0.34 s for two feeds vs 6.9 s of RPC request, scan and verify time, replaying 68 Base windows ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).
+5. $435 a day buys 1M spam announcements on the dearest mainnet ([spam cost](docs/spam-cost.md)).
+6. 0 wrong answers in 1,086 ERC-6538 lookups from 113 keyless endpoints ([sender lookup](docs/sender-lookup.md)).
+7. Stealth-address gas adds under two cents over a token transfer; 33 of 55 spends link to a known address ([stealth gas](docs/stealth-gas.md)).
+8. Seed-only restore reads both feeds in 65 GETs; unannounced tokens need a log rescan, 93,144 requests for the oldest Base address ([seed recovery](docs/seed-recovery.md)).
 <!-- /generated:findings -->
 
 ![Outcome per strategy, fault and endpoint](docs/figures/outcome-matrix.svg)

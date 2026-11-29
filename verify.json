@@ -3,14 +3,14 @@
   "chain": "ethereum",
   "chainId": 1,
   "finalized": [
-   26517008,
-   26517008
+   26519337,
+   26519337
   ],
   "announcements": [
    303,
    303
   ],
-  "agreedTo": 26517008,
+  "agreedTo": 26519337,
   "agreedAnnouncements": 303,
   "disagreement": null,
   "pending": false
@@ -19,14 +19,14 @@
   "chain": "base",
   "chainId": 8453,
   "finalized": [
-   63587449,
-   63587449
+   63727773,
+   63727773
   ],
   "announcements": [
    693,
    693
   ],
-  "agreedTo": 63587449,
+  "agreedTo": 63727773,
   "agreedAnnouncements": 693,
   "disagreement": null,
   "pending": false
@@ -35,14 +35,14 @@
   "chain": "arbitrum",
   "chainId": 42161,
   "finalized": [
-   528399759,
-   528399759
+   528491898,
+   528491898
   ],
   "announcements": [
    19,
    19
   ],
-  "agreedTo": 528399759,
+  "agreedTo": 528491898,
   "agreedAnnouncements": 19,
   "disagreement": null,
   "pending": false
@@ -51,14 +51,14 @@
   "chain": "optimism",
   "chainId": 10,
   "finalized": [
-   160154558,
-   160154732
+   160168476,
+   160168725
   ],
   "announcements": [
    2,
    2
   ],
-  "agreedTo": 160154558,
+  "agreedTo": 160168476,
   "agreedAnnouncements": 2,
   "disagreement": null,
   "pending": false
@@ -67,14 +67,14 @@
   "chain": "gnosis",
   "chainId": 100,
   "finalized": [
-   49520660,
-   49520660
+   49526189,
+   49526189
   ],
   "announcements": [
    3,
    3
   ],
-  "agreedTo": 49520660,
+  "agreedTo": 49526189,
   "agreedAnnouncements": 3,
   "disagreement": null,
   "pending": false
@@ -83,14 +83,14 @@
   "chain": "polygon",
   "chainId": 137,
   "finalized": [
-   98135845,
-   98135841
+   98154496,
+   98154495
   ],
   "announcements": [
    9,
    9
   ],
-  "agreedTo": 98135841,
+  "agreedTo": 98154495,
   "agreedAnnouncements": 9,
   "disagreement": null,
   "pending": false
@@ -99,14 +99,14 @@
   "chain": "sepolia",
   "chainId": 11155111,
   "finalized": [
-   12226639,
+   12235293,
    12226700
   ],
   "announcements": [
-   1040,
+   1044,
    1040
   ],
-  "agreedTo": 12226639,
+  "agreedTo": 12226700,
   "agreedAnnouncements": 1040,
   "disagreement": null,
   "pending": false

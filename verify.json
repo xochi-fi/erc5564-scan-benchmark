@@ -3,14 +3,14 @@
   "chain": "ethereum",
   "chainId": 1,
   "finalized": [
-   26519337,
-   26519337
+   26523230,
+   26523230
   ],
   "announcements": [
    303,
    303
   ],
-  "agreedTo": 26519337,
+  "agreedTo": 26523230,
   "agreedAnnouncements": 303,
   "disagreement": null,
   "pending": false
@@ -19,14 +19,14 @@
   "chain": "base",
   "chainId": 8453,
   "finalized": [
-   63727773,
-   63727773
+   63961925,
+   63961925
   ],
   "announcements": [
    693,
    693
   ],
-  "agreedTo": 63727773,
+  "agreedTo": 63961925,
   "agreedAnnouncements": 693,
   "disagreement": null,
   "pending": false
@@ -35,14 +35,14 @@
   "chain": "arbitrum",
   "chainId": 42161,
   "finalized": [
-   528491898,
-   528491898
+   528646471,
+   528646471
   ],
   "announcements": [
    19,
    19
   ],
-  "agreedTo": 528491898,
+  "agreedTo": 528646471,
   "agreedAnnouncements": 19,
   "disagreement": null,
   "pending": false
@@ -51,14 +51,14 @@
   "chain": "optimism",
   "chainId": 10,
   "finalized": [
-   160168476,
-   160168725
+   160192008,
+   160192187
   ],
   "announcements": [
    2,
    2
   ],
-  "agreedTo": 160168476,
+  "agreedTo": 160192008,
   "agreedAnnouncements": 2,
   "disagreement": null,
   "pending": false
@@ -68,7 +68,7 @@
   "chainId": 100,
   "finalized": [
    49526189,
-   49526189
+   49535452
   ],
   "announcements": [
    3,
@@ -83,14 +83,14 @@
   "chain": "polygon",
   "chainId": 137,
   "finalized": [
-   98154496,
-   98154495
+   98185834,
+   98185835
   ],
   "announcements": [
    9,
    9
   ],
-  "agreedTo": 98154495,
+  "agreedTo": 98185834,
   "agreedAnnouncements": 9,
   "disagreement": null,
   "pending": false
@@ -99,11 +99,11 @@
   "chain": "sepolia",
   "chainId": 11155111,
   "finalized": [
-   12235293,
+   12238990,
    12226700
   ],
   "announcements": [
-   1044,
+   1047,
    1040
   ],
   "agreedTo": 12226700,

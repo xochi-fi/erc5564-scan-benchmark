@@ -6,8 +6,8 @@
  "deployBlock": 15502414,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 63727773,
-  "hash": "0x3346c4d9e7dece590f9db87e0b34dc3a1bf4631338845bd215b52d9bde91e39a"
+  "number": 63961925,
+  "hash": "0xb5bb78df57d156681020b4596dc71ba14908b487925355d5dfd492b55d05eb87"
  },
  "pages": [
   {
@@ -300,7 +300,7 @@
   },
   {
    "from": 63502414,
-   "to": 63727773,
+   "to": 63961925,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -311,7 +311,7 @@
    "https://base.gateway.tenderly.co",
    "https://base.api.pocket.network"
   ],
-  "builtAt": "2026-11-29T07:28:05.682Z",
+  "builtAt": "2026-11-29T20:32:32.735Z",
   "code": "src/feed/build-a.ts"
  }
 }

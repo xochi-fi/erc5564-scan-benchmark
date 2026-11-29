@@ -1,7 +1,7 @@
 {
  "feed": "b",
- "startedAt": "2026-11-29T07:27:04.988Z",
- "finishedAt": "2026-11-29T07:29:11.379Z",
+ "startedAt": "2026-11-29T20:30:37.329Z",
+ "finishedAt": "2026-11-29T20:33:46.618Z",
  "chains": [
   {
    "chain": "ethereum",
@@ -9,14 +9,14 @@
     "https://eth.api.pocket.network",
     "https://mainnet.rpc.sentio.xyz"
    ],
-   "published": 26519337,
+   "published": 26523230,
    "newPages": 1,
    "stop": null,
    "requests": [
-    68,
-    481
+    83,
+    485
    ],
-   "elapsedMs": 126390.447128
+   "elapsedMs": 127514.197593
   },
   {
    "chain": "base",
@@ -24,14 +24,14 @@
     "https://base.rpc.sentio.xyz",
     "https://base.api.pocket.network"
    ],
-   "published": 63727773,
+   "published": 63961925,
    "newPages": 1,
    "stop": null,
    "requests": [
-    229,
-    26
+    463,
+    49
    ],
-   "elapsedMs": 59974.72294
+   "elapsedMs": 121203.235739
   },
   {
    "chain": "arbitrum",
@@ -39,14 +39,14 @@
     "https://public-arb-mainnet.fastnode.io",
     "https://arb-one.api.pocket.network"
    ],
-   "published": 528491898,
-   "newPages": 2,
+   "published": 528646471,
+   "newPages": 1,
    "stop": null,
    "requests": [
-    11,
-    106
+    5,
+    21
    ],
-   "elapsedMs": 29930.829083999997
+   "elapsedMs": 6845.031207
   },
   {
    "chain": "optimism",
@@ -54,14 +54,14 @@
     "https://optimism.public.blockpi.network/v1/rpc/public",
     "https://optimism.rpc.sentio.xyz"
    ],
-   "published": 160168725,
+   "published": 160192187,
    "newPages": 1,
    "stop": null,
    "requests": [
-    18,
-    75
+    22,
+    98
    ],
-   "elapsedMs": 19768.031934
+   "elapsedMs": 25791.869903
   },
   {
    "chain": "gnosis",
@@ -69,14 +69,14 @@
     "https://gnosis.oat.farm",
     "https://gnosis.api.pocket.network"
    ],
-   "published": 49526189,
+   "published": 49535452,
    "newPages": 1,
    "stop": null,
    "requests": [
-    21,
-    21
+    22,
+    22
    ],
-   "elapsedMs": 5814.227799
+   "elapsedMs": 6459.969352
   },
   {
    "chain": "polygon",
@@ -84,14 +84,14 @@
     "https://poly.api.pocket.network",
     "https://matic.rpc.sentio.xyz"
    ],
-   "published": 98154495,
+   "published": 98185835,
    "newPages": 1,
    "stop": null,
    "requests": [
-    52,
-    269
+    714,
+    301
    ],
-   "elapsedMs": 104721.90770099999
+   "elapsedMs": 189287.490124
   },
   {
    "chain": "sepolia",
@@ -106,7 +106,7 @@
     3,
     5
    ],
-   "elapsedMs": 18097.580809
+   "elapsedMs": 17054.728177
   }
  ]
 }

@@ -14,7 +14,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ## Findings
 
 <!-- generated:findings -->
-1. 0.48 ms (i7-13700K), 1.75 ms (Cortex-A76) per announcement with the ScopeLift SDK in Bun, 0.54 ms on an iPhone 17 Pro (DuckDuckGo); libsecp256k1 is 3.9× and 4.1× faster as WASM, 15.4× and 10.5× native, 6.2× as WASM on the phone. JavaScriptCore and @noble/secp256k1 only; SDK n=2 per host at 100k, 2026-11-28.
+1. ScopeLift SDK on @noble/secp256k1, per announcement: 0.48 ms on i7-13700K, Bun (JavaScriptCore); 1.75 ms on Cortex-A76, Bun (JavaScriptCore); 0.54 ms on iPhone 17 Pro, DuckDuckGo (JavaScriptCore). libsecp256k1 is faster by i7-13700K Bun 3.9× WASM, 15.4× native; Cortex-A76 Bun 4.1× WASM, 10.5× native; iPhone 17 Pro DuckDuckGo 6.2× WASM. SDK n=2 per host at 100k, 2026-11-28.
 2. 16,296 requests and 48 min of summed request time: keyless Base backfill, 2026-11-26, one run, not counting the 633-request probe that chose the endpoints. Paced wall time 28 min over 4 workers, 57% of it idle. Other chains take seconds.
 3. 0 of 48: Base announcements Daybreak returns, without error, in 68 replayed 1,000-block windows (2026-11-26, one run per strategy). Two providers recover all.
 4. 0.34 s vs 6.9 s to replay 68 selected 1,000-block Base windows (48 announcements): one feed on two hosts, 36 GETs (n=9, 2026-11-28), against one RPC provider's 71 POSTs without pacing (n=3, 2026-11-27). The published feed's full history: 65 GETs and 6.9 s for 7 chains, one after another (2026-11-28).

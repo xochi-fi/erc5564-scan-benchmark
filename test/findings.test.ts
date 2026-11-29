@@ -4,7 +4,7 @@ import {
   backfillCost, engineHeadlines, feedComparison, freshness, readJson, recoveryReference, recoveryRun, seedCensus, seedRecovery, seedRescan,
   senderLookup, spamCost, stealthFeeWindow, stealthSpends, REMOTE_HOSTS,
 } from '../src/figures/data.ts';
-import { phoneRun } from '../src/figures/tables.ts';
+import { JS_ENGINE, phoneRun } from '../src/figures/tables.ts';
 
 // Each README finding against the loader values it states: a hand edit or a data change that leaves the sentence stale fails here.
 const readme = readFileSync('README.md', 'utf8');
@@ -18,12 +18,14 @@ describe('README findings', () => {
     for (let i = 1; i <= 8; i++) expect(finding(i)).toMatch(/20\d\d-\d\d-\d\d/);
   });
 
-  test('1 scan cost: per-engine rates, the engine and the SDK sample size', () => {
+  test('1 scan cost: each rate with its machine, runtime and engine, read from data', () => {
     const [i7, a76] = engineHeadlines(), phone = phoneRun(), f = finding(1);
-    for (const s of [`${(i7!.sdk * 1e3).toFixed(2)} ms`, `${(a76!.sdk * 1e3).toFixed(2)} ms`, `${phone.sdk.toFixed(2)} ms`,
-      `${(i7!.sdk / i7!.wasm).toFixed(1)}×`, `${(a76!.sdk / a76!.wasm).toFixed(1)}×`, `${(i7!.sdk / i7!.native).toFixed(1)}×`,
-      `${(a76!.sdk / a76!.native).toFixed(1)}×`, `${(phone.sdk / phone.wasm).toFixed(1)}×`, 'JavaScriptCore', 'n=2 per host at 100k']) expect(f).toContain(s);
-    expect(f).not.toMatch(/6–15×/);
+    for (const s of [`${(i7!.sdk * 1e3).toFixed(2)} ms on i7-13700K, Bun (JavaScriptCore)`, `${(a76!.sdk * 1e3).toFixed(2)} ms on Cortex-A76, Bun (JavaScriptCore)`,
+      `${phone.sdk.toFixed(2)} ms on ${phone.name}, ${phone.browser} (${JS_ENGINE[phone.browser]})`,
+      `i7-13700K Bun ${(i7!.sdk / i7!.wasm).toFixed(1)}× WASM, ${(i7!.sdk / i7!.native).toFixed(1)}× native`,
+      `Cortex-A76 Bun ${(a76!.sdk / a76!.wasm).toFixed(1)}× WASM, ${(a76!.sdk / a76!.native).toFixed(1)}× native`,
+      `${(phone.sdk / phone.wasm).toFixed(1)}× WASM`, '@noble/secp256k1', 'n=2 per host at 100k']) expect(f).toContain(s);
+    expect(f).not.toMatch(/6–15×| only/);
   });
 
   test('2 Base backfill: requests and summed request time first, paced wall time labelled', () => {

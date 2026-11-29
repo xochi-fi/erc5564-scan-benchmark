@@ -344,6 +344,23 @@ function feedBuildTable() {
 // ---- README summary tables ----------------------------------------------------
 
 const x1 = (v: number) => `${fixed(v, 1)}×`;
+/** The JavaScript engine under each runtime a rate was measured in. */
+export const JS_ENGINE: Record<string, string> = {
+  Bun: 'JavaScriptCore', Node: 'V8', Deno: 'V8', Chrome: 'V8', Chromium: 'V8', Edge: 'V8', Brave: 'V8',
+  Firefox: 'SpiderMonkey', Safari: 'JavaScriptCore', DuckDuckGo: 'JavaScriptCore',
+};
+/** Finding 1: every headline rate with its machine, runtime and engine, read from the scan-engine and device-bench data. */
+function scanFinding(sdkN: number, day: string) {
+  const phone = phoneRun();
+  const rows = [
+    ...engineHeadlines().map(h => ({ machine: hostByLabel(h.host)!.short, runtime: String((h as { runtime?: string }).runtime ?? 'Bun'), sdk: h.sdk * 1e3, wasm: h.wasm * 1e3, native: h.native * 1e3 as number | null })),
+    { machine: phone.name, runtime: phone.browser, sdk: phone.sdk, wasm: phone.wasm, native: null },
+  ];
+  const where = (r: typeof rows[number]) => `${r.machine}, ${r.runtime} (${JS_ENGINE[r.runtime] ?? 'engine not recorded'})`;
+  const sdk = rows.map(r => `${fixed(r.sdk, 2)} ms on ${where(r)}`).join('; ');
+  const fast = rows.map(r => `${r.machine} ${r.runtime} ${x1(r.sdk / r.wasm)} WASM${r.native === null ? '' : `, ${x1(r.sdk / r.native)} native`}`).join('; ');
+  return `ScopeLift SDK on @noble/secp256k1, per announcement: ${sdk}. libsecp256k1 is faster by ${fast}. SDK n=${sdkN} per host at 100k, ${day}.`;
+}
 /** The iPhone reference run: its SDK and WASM rates and the day it ran. */
 export function phoneRun() {
   const label = HOSTS.find(h => h.browser && h.reference)!;
@@ -353,7 +370,7 @@ export function phoneRun() {
 }
 /** README findings: one line each, every number from the loaders the pages use, with what it counts, its date and its sample size. */
 export function findings(): string[] {
-  const [i7, a76] = engineHeadlines(), phone = phoneRun();
+  const [i7] = engineHeadlines();
   const sdkN = scanEngines().filter(r => r.host === i7!.host && r.engine === 'sdk').reduce((n, r) => n + r.samples, 0);
   const engineDay = readJson(`data/scan-cost/engines/${i7!.host}/sdk-crypto-noble/run.json`).startedAt.slice(0, 10);
   const b = backfillCost('base');
@@ -372,7 +389,7 @@ export function findings(): string[] {
   const min = (ms: number) => `${fixed(ms / 60_000, 0)} min`, h = (ms: number) => `${fixed(ms / 3_600_000, 1)} h`;
   const ms = (s: number) => fixed(s * 1e3, 2);
   return [
-    `${ms(i7!.sdk)} ms (${hostByLabel(i7!.host)!.short}), ${ms(a76!.sdk)} ms (${hostByLabel(a76!.host)!.short}) per announcement with the ScopeLift SDK in Bun, ${fixed(phone.sdk, 2)} ms on an ${phone.name} (${phone.browser}); libsecp256k1 is ${x1(i7!.sdk / i7!.wasm)} and ${x1(a76!.sdk / a76!.wasm)} faster as WASM, ${x1(i7!.sdk / i7!.native)} and ${x1(a76!.sdk / a76!.native)} native, ${x1(phone.sdk / phone.wasm)} as WASM on the phone. JavaScriptCore and @noble/secp256k1 only; SDK n=${sdkN} per host at 100k, ${engineDay}.`,
+    scanFinding(sdkN, engineDay),
     `${fixed(b.requests, 0)} requests and ${min(b.requestMs)} of summed request time: keyless Base backfill, ${b.measuredAt.slice(0, 10)}, one run, not counting the ${fixed(b.probeRequests, 0)}-request probe that chose the endpoints. Paced wall time ${min(b.wallMs)} over ${b.workers} workers, ${fixed(100 * b.idleShare, 0)}% of it idle. Other chains take seconds.`,
     `${daybreak.observed} of ${expected}: Base announcements Daybreak returns, without error, in ${windows} replayed 1,000-block windows (${recoveryRequestTime('live-daybreak-single', 'single').startedAt.slice(0, 10)}, one run per strategy). Two providers recover ${cross.observed === expected ? 'all' : `${cross.observed}`}.`,
     `${fixed(feed.ms / 1000, 2)} s vs ${fixed(rpc.ms / 1000, 1)} s to replay ${windows} selected 1,000-block Base windows (${expected} announcements): one feed on two hosts, ${feed.gets} GETs (n=${feed.n}, ${feed.startedAt.slice(0, 10)}), against one RPC provider's ${rpc.posts} POSTs without pacing (n=${rpc.n}, ${rpc.startedAt.slice(0, 10)}). The published feed's full history: ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs and ${fixed(seed.reduce((n, c) => n + c.feed.fetchMs, 0) / 1000, 1)} s for ${seed.length} chains, one after another (${seed[0]!.measuredAt.slice(0, 10)}).`,

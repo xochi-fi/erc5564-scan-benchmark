@@ -1,22 +1,20 @@
 import { appendFileSync } from 'node:fs';
+import { openPage } from '../shared/page.ts';
 import { origin, rpc, scope } from './config.ts';
 
-const [cli, page, referencePath, output, count = '3'] = Bun.argv.slice(2);
+const [referencePath, output, count = '3'] = Bun.argv.slice(2);
 const rounds = Number(count);
-if (!cli || !page || !referencePath || !output || !Number.isSafeInteger(rounds) || rounds < 1) {
-  throw new Error('Usage: bun run browser-discovery ORCA_CLI PAGE REFERENCE_JSON OUTPUT_DIR [ROUNDS]');
+if (!referencePath || !output || !Number.isSafeInteger(rounds) || rounds < 1) {
+  throw new Error('Usage: bun run browser-discovery REFERENCE_JSON OUTPUT_DIR [ROUNDS]');
 }
 const { agreed, scope: referenceScope, headHash, identities } = await Bun.file(referencePath).json();
 if (!agreed || JSON.stringify(referenceScope) !== JSON.stringify(scope) || !headHash || !identities?.length) {
   throw new Error('Need an agreed reference for this fixed scope');
 }
-const evalPage = (expression: string) => {
-  const result = Bun.spawnSync([cli, 'eval', '--page', page, '--expect-url', `${origin}/`, '--expression', expression, '--json']);
-  if (result.exitCode !== 0) throw new Error(result.stdout.toString() || result.stderr.toString());
-  return JSON.parse(result.stdout.toString()).result.result;
-};
+const page = await openPage(`${origin}/`);
+const evalPage = (expression: string) => page.evaluate(expression) as Promise<any>;
 const startedAt = new Date().toISOString();
-const controls = JSON.parse(evalPage('discovery.controls("http://127.0.0.1:8765")'));
+const controls = JSON.parse(await evalPage('discovery.controls("http://127.0.0.1:8765")'));
 const controlEvents = await (await fetch(`${origin}/control-events`)).json() as { method: string; path: string }[];
 if (controls[0]?.status !== 200 || controls[1]?.error?.kind !== 'fetch-rejection' ||
     !controlEvents.some(event => event.path === '/allow' && event.method === 'OPTIONS') ||
@@ -26,7 +24,7 @@ if (controls[0]?.status !== 200 || controls[1]?.error?.kind !== 'fetch-rejection
   throw new Error('CORS enforcement control failed');
 }
 const revision = Bun.spawnSync(['git', 'rev-parse', 'HEAD']).stdout.toString().trim();
-await Bun.write(`${output}/run.json`, JSON.stringify({ startedAt, rounds, origin, scope, rpc, revision, controls, controlEvents }, null, 2));
+await Bun.write(`${output}/run.json`, JSON.stringify({ startedAt, rounds, origin, scope, rpc, revision, driver: page.driver, controls, controlEvents }, null, 2));
 const suite = Object.entries(rpc);
 let incompleteHarness = false;
 for (let repetition = 1; repetition <= rounds; repetition++) {
@@ -44,7 +42,7 @@ for (let repetition = 1; repetition <= rounds; repetition++) {
           requests: result.requestCount, exact: result.completeness.exact });
       })()`;
       try {
-        console.log(sample, evalPage(expression));
+        console.log(sample, await evalPage(expression));
         if (!await Bun.file(`${output}/${sample}`).exists()) throw new Error('Raw sample missing');
       } catch (error) {
         incompleteHarness = true;
@@ -55,4 +53,5 @@ for (let repetition = 1; repetition <= rounds; repetition++) {
     }
   }
 }
+await page.close();
 if (incompleteHarness) process.exitCode = 1;

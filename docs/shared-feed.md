@@ -40,14 +40,17 @@ Sources: [2021/1256](https://eprint.iacr.org/2021/1256) §1, §4.2, §8.1, §9.1
 ## Feed against live RPC
 
 <!-- generated:shared-feed -->
-| Host | Mode | Feed, sequential GETs (ms) | Feed, concurrent GETs (ms) | RPC request, scan and verify time, unpaced (ms) | GET / POST | Decoded bytes, feed (compressed) / RPC |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| i7-13700K (Bazzite) | Cold | 351.6 [336.7–4,272] | 337.3 [329.6–341.0] | 6,895 [6,652–8,020] | 36 / 71 | 92,134 (22,302) / 83,147 |
-| i7-13700K (Bazzite) | Warm | 212.6 [201.7–1,687] | 198.3 [194.1–206.7] | 3,860 [3,808–4,021] | 20 / 39 | 55,492 (12,976) / 58,987 |
-| Cortex-A76 (Turing RK1) node 3 | Cold | 492.4 [463.9–526.0] | 476.6 [452.7–505.2] | 8,482 [8,454–9,698] | 36 / 71 | 92,134 (22,302) / 83,561 |
-| Cortex-A76 (Turing RK1) node 3 | Warm | 315.7 [282.8–906.8] | 283.1 [247.8–373.8] | 4,413 [3,989–5,141] | 20 / 39 | 55,492 (12,976) / 59,401 |
+| Arm | Providers or hosts | Complete rounds | Wall time, ms | Request time, summed, ms | Scan and verify, ms | Requests | Bytes, decoded / wire | Found |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Feed, two hosts, concurrent GETs | raw.githubusercontent.com, jsDelivr | 9 of 9 | 494.2 [444.1–701.6] | 8,177 [7,037–9,721] | 37.9 [37.4–40.5] | 36 | 92,134 / 22,302 | 48 of 48 |
+| RPC, one provider | base.gateway.tenderly.co | 9 of 9 | 34,622 [34,605–34,694] | 6,908 [6,626–7,487] | 43.6 [42.5–46.2] | 70 | 79,790 / 32,767 | 48 of 48 |
+| RPC, three providers at once | base.gateway.tenderly.co, base.rpc.sentio.xyz, base.api.pocket.network | 8 of 9 | 12,344 [12,218–15,379] | 13,437 [11,925–76,014] | 43.3 [40.6–48.0] | 74 | 124,313 / 76,286 | 48 of 48 |
+| RPC, two providers cross-checked | base.gateway.tenderly.co, base.rpc.sentio.xyz | 8 of 9 | 34,750 [34,725–34,951] | 26,316 [22,394–37,035] | 45.8 [43.8–77.9] | 140 | 159,650 / 65,953 | 48 of 48 |
+| Published feed, Base full history | raw.githubusercontent.com | 9 of 9 | 5,087 [746.6–5,420] | 5,086 [566.4–5,236] | 218.3 [214.6–228.1] | 25 | 246,670 / 126,451 | 693 announcements |
+| Base backfill over keyless RPC, recorded 2026-11-26 | 4 workers | 1 of 1 | 28 min | 48 min | - | 16,296 | - | 679 announcements |
+| RPC, a fourth provider at once | none | - | - | - | - | - | - | not run, 2026-11-29: base-rpc.publicnode.com: HTTP 403; 8453.rpc.thirdweb.com: HTTP 429; rpc.degenprotocol.io: 31 of 48, no error; base.public.blockpi.network: pruned history unavailable: requested 46544281, earliest available 51000000; base.drpc.org: HTTP 400; base-public.nodies.app: Block range too large: maximum allowed is 50 blocks; rpc.baseazul.dev: Block range too large: maximum allowed is 50 blocks |
 
-Median [min–max]. Feed: 9 runs per host on 2026-11-28; RPC: 3 runs per host on 2026-11-27, one provider. Feed: two byte-identical feeds from one commit, on raw.githubusercontent.com and cdn.jsdelivr.net. RPC wire bytes were not recorded.
+Median [min–max] over complete rounds, i7-13700K (Bazzite), pinned, 2026-11-29: arms interleaved in rotating order, a fresh process each. RPC wall time is paced at one request per 500 ms per provider; feed and RPC ask for gzip. 16 of 45 samples ran beside other unpinned processes above one core ([per-sample load](../data/shared-feed/compare/bazzite.samples.jsonl)). Rounds that came back short or stopped: rpc-3-4 (base.api.pocket.network eth_getBlockByNumber: pruned history unavailable below 56500000), rpc-cross-1 (base.gateway.tenderly.co eth_getLogs HTTP 429).
 <!-- /generated:shared-feed -->
 
 - The replay covers selected windows, not full history ([method](../METHODS.md#shared-feed), [full history](seed-recovery.md)).
@@ -57,6 +60,8 @@ Median [min–max]. Feed: 9 runs per host on 2026-11-28; RPC: 3 runs per host on
 taskset -c 4-7 bun run shared-feed results/shared-feed-replay
 bun run shared-feed:verify data/shared-feed/evidence.json
 bun run shared-feed:static
+HOST_LABEL=bazzite taskset -c 0,2,4,6 bun run shared-feed:compare results/compare 9   # live, about 14 min
+bun run shared-feed:compare --candidates   # the fourth-provider check
 ROUNDS=9 bun run shared-feed:remote results/remote https://raw.githubusercontent.com/xochi-fi/erc5564-scan-benchmark/COMMIT/data/shared-feed/static/tenderly/ https://cdn.jsdelivr.net/gh/xochi-fi/erc5564-scan-benchmark@COMMIT/data/shared-feed/static/sentio/
 bun run shared-feed:remote-verify data/shared-feed/remote/bazzite/samples.jsonl
 taskset -c 4-7 bun run shared-feed:tune data/shared-feed/autoresearch/feed-bytes.params.json 9

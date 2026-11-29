@@ -56,7 +56,7 @@ async function feed(chainId: number) {
   return { requests, bytes, fetchMs, agreedTo, rows };
 }
 
-const toLogs = (rows: Row[]): AnnouncementLog[] => decodeAnnouncements(rows.map(r => ({
+export const toLogs = (rows: Row[]): AnnouncementLog[] => decodeAnnouncements(rows.map(r => ({
   address: ANNOUNCER, blockHash: r.blockHash, blockNumber: hex(r.block), data: r.data, logIndex: hex(r.logIndex),
   topics: [ANNOUNCEMENT_TOPIC, ...r.topics], transactionHash: r.txHash, transactionIndex: hex(r.txIndex),
 })));

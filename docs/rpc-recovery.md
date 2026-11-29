@@ -41,7 +41,7 @@ Daybreak returns no announcements in 6,120 successful 2,000-block pages through 
 
 ```sh
 bun run rpc-recovery:serve data/rpc-recovery/reference.json results/rpc-recovery-replay
-bun run rpc-recovery "$ORCA_CLI" PAGE_ID data/rpc-recovery/reference.json results/rpc-recovery-replay   # all, live or fixture
+bun run rpc-recovery data/rpc-recovery/reference.json results/rpc-recovery-replay   # all, live or fixture
 bun run rpc-recovery:verify data/rpc-recovery/reference.json results/rpc-recovery-replay > results/rpc-recovery-replay/summary.json
 bun run rpc-recovery:verify data/rpc-recovery/reference.json data/rpc-recovery   # recorded samples
 bun run rpc-recovery:reference results/rpc-recovery-replay/reference-rediscovery.json   # recapture

@@ -10,6 +10,7 @@ import { expand as expandSpends, type SpendSummary } from '../stealth-gas/spends
 import { MAX_WORKERS } from '../chain-volume/run.ts';
 import { PACING_MS as RECOVERY_PACING } from '../rpc-recovery/config.ts';
 import { PACING_MS as RESCAN_PACING } from '../seed-recovery/base-scan.ts';
+import { summarize } from '../shared-feed/compare.ts';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const path = (relative: string) => `${ROOT}${relative}`;
@@ -247,18 +248,10 @@ export function rpcUnpaced(host = '') {
   return { cold: of('cold'), warm: of('warm') };
 }
 
-/** Remote feed against live RPC on one host: what each arm counts, its date and its sample size. */
-export function feedComparison(host: string) {
-  const rpcDir = host === 'bazzite' ? '' : host;
-  const remote = readJson(`data/shared-feed/remote/${host}/summary.json`);
-  const header = JSON.parse(readFileSync(path(`data/shared-feed/remote/${host}/samples.jsonl`), 'utf8').split('\n', 1)[0]!);
-  const rpc = rpcUnpaced(rpcDir).cold;
-  const r = feedSummary(rpcDir)['rpc-cold'], f = remote.summaries['remote-concurrent-cold'] as RemoteSummary;
-  return {
-    feed: { startedAt: header.startedAt as string, n: remote.rounds as number, ms: f.elapsedMs[0]!, gets: f.gets[0]!, bytes: f.responseBytes[0]!, wireBytes: f.wireBytes[0]!,
-      hosts: (remote.urls as string[]).map(u => new URL(u).host) },
-    rpc: { startedAt: feedEvidence(rpcDir).startedAt as string, n: rpc.length, ms: median(rpc.map(x => x.busyMs))!, posts: r.posts[0]!, bytes: median(r.responseBytes)! },
-  };
+/** The interleaved feed-against-RPC session (bun run shared-feed:compare) and the fourth-provider check, per host. */
+export const COMPARE_HOST = 'bazzite';
+export function feedVsRpc(host = COMPARE_HOST) {
+  return { ...summarize(readFileSync(path(`data/shared-feed/compare/${host}.samples.jsonl`), 'utf8')), candidates: readJson('data/shared-feed/compare/candidates.json') };
 }
 
 // ---- scan engines -------------------------------------------------------------

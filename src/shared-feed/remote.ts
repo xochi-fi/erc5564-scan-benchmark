@@ -1,11 +1,11 @@
 // run.ts's dual-feed scan against the static feeds over the network, one process per sample.
 import { mkdir, readFile, rename } from 'node:fs/promises';
-import { hostname, release } from 'node:os';
+import { release } from 'node:os';
 import { getAnnouncementsForUser } from '@scopelift/stealth-address-sdk';
 import { generateFixture } from '../shared/fixtures.ts';
 import { decodeAnnouncements, type RawLog } from '../shared/raw-logs.ts';
 import { scope } from '../shared/base-windows.ts';
-import { waitForCooldown } from '../shared/host.ts';
+import { hostLabel, waitForCooldown } from '../shared/host.ts';
 import { compact, digest, expand, loadReference, warmPage, type Feed } from './feed.ts';
 import { writeSamples, type Request } from './remote-format.ts';
 
@@ -122,14 +122,14 @@ if (command === 'child') {
   console.log(JSON.stringify(await child(output!, name!, Number(limit), fetchMode!, urls)));
 } else {
   const [output, ...urls] = [command, ...args];
-  if (!output || urls.length !== 2 || !/^(bazzite|turing-node-[123])$/.test(hostname()) || !urls.every(url => url.startsWith('https://') && url.endsWith('/'))) {
-    throw new Error('Usage on Bazzite or a Turing node: bun run shared-feed:remote NEW_OUTPUT_DIR HTTPS_FEED_1/ HTTPS_FEED_2/');
+  if (!output || urls.length !== 2 || !urls.every(url => url.startsWith('https://') && url.endsWith('/'))) {
+    throw new Error('Usage: [HOST_LABEL=name] bun run shared-feed:remote NEW_OUTPUT_DIR HTTPS_FEED_1/ HTTPS_FEED_2/');
   }
   await mkdir(output, { recursive: false });
   const feed = await loadReference();
   const cooldownC = Number(process.env.COOLDOWN_C ?? 70);
   const allowed = (await Bun.file('/proc/self/status').text()).match(/^Cpus_allowed_list:\s*(\S+)$/m)?.[1] ?? null;
-  const evidence = { startedAt: new Date().toISOString(), host: hostname(), kernel: release(), bun: Bun.version,
+  const evidence = { startedAt: new Date().toISOString(), host: hostLabel(), kernel: release(), bun: Bun.version,
     cpusAllowed: allowed, cooldownC, feedId: feed.id, urls, rounds: Number(process.env.ROUNDS ?? 9),
     sharedHost: process.env.SHARED_HOST ?? null, samples: {} as Record<string, unknown> };
   async function sample(label: string, name: string, limit: number, fetchMode: string) {

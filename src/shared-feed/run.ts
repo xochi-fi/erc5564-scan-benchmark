@@ -1,16 +1,16 @@
 import { mkdir, readFile, rename } from 'node:fs/promises';
-import { hostname, release } from 'node:os';
+import { release } from 'node:os';
 import { generateFixture } from '../shared/fixtures.ts';
 import { decodeAnnouncements, type RawLog } from '../shared/raw-logs.ts';
 import { getAnnouncementsForUser } from '@scopelift/stealth-address-sdk';
 import { filter, hex } from '../shared/announcer.ts';
 import { rpc, scope } from '../shared/base-windows.ts';
 import { compact, digest, endpoint, expand, loadReference, warmPage, type Feed } from './feed.ts';
-import { waitForCooldown } from '../shared/host.ts';
+import { hostLabel, waitForCooldown } from '../shared/host.ts';
 
 const [output] = Bun.argv.slice(2);
-if (!output || !/^(bazzite|turing-node-[123])$/.test(hostname())) {
-  throw new Error('Usage on Bazzite or a Turing node: bun run shared-feed NEW_OUTPUT_DIR');
+if (!output) {
+  throw new Error('Usage: [HOST_LABEL=name] bun run shared-feed NEW_OUTPUT_DIR');
 }
 await mkdir(output, { recursive: false });
 const evidencePath = `${output}/evidence.json`;
@@ -238,7 +238,7 @@ async function cpus() {
 
 type Sample = Awaited<ReturnType<typeof scan>> & { thermal: Awaited<ReturnType<typeof thermalGate>> };
 const evidence = {
-  startedAt: new Date().toISOString(), host: hostname(), kernel: release(), bun: Bun.version, cpus: await cpus(),
+  startedAt: new Date().toISOString(), host: hostLabel(), kernel: release(), bun: Bun.version, cpus: await cpus(),
   cooldownC, manifest: feed.manifest, feedId: feed.id, buildMs, validation, samples: {} as Record<string, Sample>,
 };
 async function sample(label: string, ...args: Parameters<typeof scan>) {

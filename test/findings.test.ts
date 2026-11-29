@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  backfillCost, blockSeconds, feedComparison, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, seedCensus,
+  backfillCost, blockSeconds, feedVsRpc, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, seedCensus,
   seedBase, seedRecovery, seedRescan, senderLookup, spamCost, stealthFeeWindow, stealthSpends, REMOTE_HOSTS,
 } from '../src/figures/data.ts';
 import { cycleEnds, days, jsEngine, kilo, payerCount, phoneRun, renderTables } from '../src/figures/tables.ts';
 import { usageHeads } from '../src/stealth-gas/usage-heads.ts';
+import { readSamples } from '../src/shared-feed/remote-format.ts';
 import { hostByLabel } from '../src/device-bench/recorded.ts';
 
 // Each README finding against the loader values it states, and each new loader against the raw files it reads.
@@ -64,15 +65,18 @@ describe('README findings', () => {
     expect(renderTables().get('docs/rpc-recovery.md')!).toContain(`One run per strategy, ${recoveryRequestTime('live-daybreak-single', 'single').startedAt.slice(0, 10)}`);
   });
 
-  test('4 feed against RPC: a replay, against the raw summaries; n and dates on the page', () => {
-    const { feed, rpc } = feedComparison(REMOTE_HOSTS[0]!), f = finding(4);
-    expect(feed.ms).toBe(raw('data/shared-feed/remote/bazzite/summary.json').summaries['remote-concurrent-cold'].elapsedMs[0]);
-    const ev = raw('data/shared-feed/evidence.json').samples;
-    const busy = [1, 2, 3].map(r => { const x = ev[`rpc-cold-${r}`]; return x.requests.reduce((n: number, q: any) => n + q.fetchMs, 0) + x.scanMs + x.verificationMs; }).sort((a, b) => a - b)[1]!;
-    expect(rpc.ms).toBeCloseTo(busy, 6);
-    expect(f).toStartWith(`${(feed.ms / 1000).toFixed(2)} s for two feeds vs ${(rpc.ms / 1000).toFixed(1)} s of RPC request, scan and verify time, replaying ${recoveryReference().windows} Base windows`);
-    expect(renderTables().get('docs/shared-feed.md')!).toContain(`Feed: ${feed.n} runs per host on ${feed.startedAt.slice(0, 10)}; RPC: ${rpc.n} runs per host on ${rpc.startedAt.slice(0, 10)}`);
-    expect(feed.hosts.length).toBe(2);
+  test('4 feed against RPC: the interleaved session against its raw samples; n, providers and date on the page', () => {
+    const d = feedVsRpc(), f = finding(4), feed = d.arms.feed!, rpc = d.arms.rpc!;
+    const { header, samples } = readSamples(readFileSync('data/shared-feed/compare/bazzite.samples.jsonl', 'utf8'));
+    const dropped = new Set(((header.replaced ?? []) as { label: string }[]).map(r => r.label));
+    const ok = (arm: string) => Object.values(samples).filter((s: any) => s.arm === arm && !dropped.has(s.label) && !s.stop) as any[];
+    const med = (xs: number[]) => xs.sort((a, b) => a - b)[(xs.length - 1) >> 1]! / 2 + xs.sort((a, b) => a - b)[xs.length >> 1]! / 2;
+    expect(feed.elapsedMs[0]).toBeCloseTo(med(ok('feed').map(s => s.elapsedMs)), 0);
+    expect(rpc.requestMs[0]).toBeCloseTo(med(ok('rpc').map(s => s.requests.reduce((n: number, q: any) => n + q.fetchMs, 0))), 0);
+    expect(f).toStartWith(`${(feed.elapsedMs[0]! / 1000).toFixed(2)} s for two feeds vs ${(rpc.requestMs[0]! / 1000).toFixed(1)} s of RPC request time (${(rpc.elapsedMs[0]! / 1000).toFixed(0)} s paced), replaying ${recoveryReference().windows} Base windows`);
+    const page = renderTables().get('docs/shared-feed.md')!;
+    expect(page).toContain(`${String(d.startedAt).slice(0, 10)}: arms interleaved`);
+    expect(page).toContain(`${feed.n} of ${feed.n + feed.incomplete.length}`);
   });
 
   test('the two remote feeds are byte-identical trees', () => {

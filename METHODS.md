@@ -73,14 +73,13 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 ## Browser runs
 
 ```sh
-ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
-"$ORCA_CLI" tab profile create --label 'LABEL' --scope isolated --json
-"$ORCA_CLI" tab create --url http://127.0.0.1:PORT/ --worktree current --profile PROFILE_ID --headless --json
+bun x playwright install chromium   # once
 ```
 
 | Item | Rule |
 | --- | --- |
-| Runner | Takes `"$ORCA_CLI"`, the page ID and a fresh output directory, after the experiment's server starts |
+| Runner | Opens the served page in headless Playwright Chromium and records the driver in `run.json`, after the experiment's server starts |
+| Recorded samples | Made in Orca's Electron Chromium 150 before the Playwright runner; a rerun records its own browser |
 | Network | Chromium calls providers directly, without credentials |
 | Caches | One profile serves all samples, so caches can shorten later timings |
 
@@ -238,6 +237,9 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Remote feeds | Two byte-identical feeds from one commit, on two hosts: `data/shared-feed/static/` at `7b78192`, built from Tenderly's and Sentio's answers, on raw.githubusercontent.com and jsDelivr; slow raw GitHub edges make the sequential maxima |
 | RPC without pacing | Rounds 1–3 of `evidence.json`, one provider: summed request time plus scan and verification of paced runs, the client's [pacing](#live-rpc) subtracted |
 | Bytes | Feed: decoded bodies, compressed wire bytes in brackets; RPC: decoded bodies |
+| Interleaved session | `shared-feed:compare`: per round, each arm in a fresh process in rotating order; a round counts only if every page matches the reference, others are listed |
+| RPC arms | One provider; three providers with one request in flight each (no fourth keyless provider served these windows, [candidates](data/shared-feed/compare/candidates.json)); Tenderly and Sentio cross-checked. Each host ≥500 ms between request starts; RPC asks for gzip and wire bytes are the body as received |
+| Full history | The published `feed` branch's Base manifests and pages, both sides, from raw.githubusercontent.com |
 
 ### Decision budgets
 

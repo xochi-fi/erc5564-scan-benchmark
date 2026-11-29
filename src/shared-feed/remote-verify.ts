@@ -19,8 +19,8 @@ const evidence = { ...header, samples: raw } as unknown as {
   rounds?: number; sharedHost?: string | null; samples: Record<string, Sample>;
 };
 const feed = await loadReference();
-assert.match(evidence.host, /^(bazzite|turing-node-[123])$/);
-if (evidence.host !== 'bazzite') assert.equal(evidence.cpusAllowed, '4-7');
+assert.ok(typeof evidence.host === 'string' && evidence.host.length > 0);
+if (/^turing-node-[123]$/.test(evidence.host)) assert.equal(evidence.cpusAllowed, '4-7');
 assert.equal(evidence.bun, '1.4.4');
 assert.equal(evidence.feedId, feed.id);
 assert.equal(evidence.urls.length, 2);

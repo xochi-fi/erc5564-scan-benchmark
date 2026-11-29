@@ -5,14 +5,17 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
-  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
+  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, type FeedKey, type Row,
   spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER,
   seedDerive, seedRecovery, seedBase, seedWallets,
-  backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, feedComparison, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS,
+  backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS, feedVsRpc,
 } from './data.ts';
-import { SHORT_RUN_MS } from './data.ts';
+import { SHORT_RUN_MS, COMPARE_HOST } from './data.ts';
+import { readSamples } from '../shared-feed/remote-format.ts';
 import { FRESHNESS_CHAINS } from '../freshness/run.ts';
+import { ARMS } from '../shared-feed/compare.ts';
+
 import { median } from '../shared/stats.ts';
 import { latestEntries } from '../sender-lookup/registry.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
@@ -297,42 +300,31 @@ function recoveryFaultTable() {
 
 // ---- shared feed --------------------------------------------------------------
 
-const MODE: Record<string, string> = { cold: 'Cold', warm: 'Warm' };
-const one = (values: number[], what: string) => {
-  if (new Set(values).size !== 1) throw new Error(`shared-feed: ${what} varies across samples: ${values}`);
-  return values[0]!;
-};
-const feedMedian = (values: number[]) => ms(median(values)!);
-const feedSpread = (values: number[]) => {
-  const { median, min, max } = spreadOf(values);
-  return `${ms(median)} [${ms(min)}–${ms(max)}]`;
-};
-const REMOTE_LABEL: Record<string, [label: string, rpcDir: string]> = { bazzite: [hostName('bazzite'), ''], 'turing-node-3': [hostName('turing-node-3'), 'turing-node-3'] };
-/** Remote feed (sequential and concurrent GETs) against live RPC without its pacing wait, per host and mode. */
-function feedTable() {
-  const rows: string[][] = [];
-  for (const host of REMOTE_HOSTS) {
-    const [label, rpcDir] = REMOTE_LABEL[host]!;
-    const remote = remoteSummary(host);
-    const rpc = feedSummary(rpcDir);
-    for (const mode of ['cold', 'warm'] as const) {
-      const seq = remote[`remote-${mode}`];
-      const con = remote[`remote-concurrent-${mode}`];
-      const r = rpc[`rpc-${mode}`];
-      rows.push([label, MODE[mode]!, feedSpread(seq.elapsedMs), feedSpread(con.elapsedMs), feedSpread(rpcUnpaced(rpcDir)[mode].map(row => row.busyMs)),
-        `${one(seq.gets, 'gets')} / ${one(r.posts, 'posts')}`,
-        `${fixed(one(seq.responseBytes, 'response bytes'), 0)} (${fixed(one(seq.wireBytes, 'wire bytes'), 0)}) / ${fixed(one(r.responseBytes, 'response bytes'), 0)}`]);
-    }
-  }
-  const runs = REMOTE_HOSTS.map(host => feedComparison(host));
-  const day = (iso: string) => iso.slice(0, 10);
-  const { feed, rpc } = runs[0]!;
-  return `${table(['Host', 'Mode', 'Feed, sequential GETs (ms)', 'Feed, concurrent GETs (ms)', 'RPC request, scan and verify time, unpaced (ms)', 'GET / POST',
-    'Decoded bytes, feed (compressed) / RPC'], ['l', 'l', 'r', 'r', 'r', 'r', 'r'], rows)}\n\n`
-    + `Median [min–max]. Feed: ${feed.n} runs per host on ${[...new Set(runs.map(r => day(r.feed.startedAt)))].join(', ')}; RPC: ${rpc.n} runs per host on ${[...new Set(runs.map(r => day(r.rpc.startedAt)))].join(', ')}, one provider. `
-    + `Feed: two byte-identical feeds from one commit, on ${feed.hosts.join(' and ')}. RPC wire bytes were not recorded.`;
+/** The interleaved session: each arm's median [min-max] over its complete rounds, the recorded Base backfill, and the fourth-provider check. */
+function feedVsRpcTable() {
+  const KNOWN_ANNOUNCEMENTS = recoveryReference().expected;
+  const d = feedVsRpc(), b = backfillCost('base');
+  const host = (u: string) => new URL(u).host;
+  const sp = (x: number[]) => (x.every(Number.isFinite) ? `${ms(x[0]!)} [${ms(x[1]!)}–${ms(x[2]!)}]` : '-');
+  const by: Record<string, string> = { feed: 'raw.githubusercontent.com, jsDelivr', full: 'raw.githubusercontent.com' };
+  const rows = Object.entries(d.arms).map(([arm, a]) => [ARMS[arm as keyof typeof ARMS].label, a.endpoints ? (a.endpoints as string[]).map(host).join(', ') : by[arm]!,
+    `${a.n} of ${a.n + a.incomplete.length}`, sp(a.elapsedMs), sp(a.requestMs), sp(a.scanVerifyMs), a.n ? fixed(a.requests[0]!, 0) : '-',
+    a.n ? `${fixed(a.bytes[0]!, 0)} / ${a.wireBytes ? fixed(a.wireBytes[0]!, 0) : '-'}` : '-',
+    a.n === 0 ? '-' : arm === 'full' ? `${fixed(a.announcements ?? 0, 0)} announcements` : `${a.found ?? KNOWN_ANNOUNCEMENTS} of ${KNOWN_ANNOUNCEMENTS}`]);
+  rows.push([`Base backfill over keyless RPC, recorded ${b.measuredAt.slice(0, 10)}`, `${b.workers} workers`, '1 of 1', `${fixed(b.wallMs / 60_000, 0)} min`, `${fixed(b.requestMs / 60_000, 0)} min`, '-',
+    fixed(b.requests, 0), '-', `${fixed(bestRetrieval('base').result.count, 0)} announcements`]);
+  const failed = (d.candidates.candidates as Record<string, any>[]).map(c => `${c.host}: ${c.chainId !== 'ok' ? c.chainId : c.pinnedHead !== 'ok' ? c.pinnedHead.replace(/^.*"message":"([^"]*)".*$/, '$1')
+    : c.failed ? c.firstError.replace(/^.*"message":"([^"]*?)(\.| on your).*$/, '$1') : `${c.found} of ${KNOWN_ANNOUNCEMENTS}, no error`}`);
+  rows.push(['RPC, a fourth provider at once', 'none', '-', '-', '-', '-', '-', '-', `not run, ${d.candidates.measuredAt.slice(0, 10)}: ${failed.join('; ')}`]);
+  const reason = (stop: string) => stop.replace(/^Error: /, '').replace(/ failed: .*"message":"([^"]*)".*$/, ': $1').replace(/: requested \d+, earliest available (\d+)/, ' below $1');
+  const short = Object.values(d.arms).flatMap(a => a.incomplete.map((r: any) => `${r.label} (${r.stop ? reason(r.stop) : `${r.observed} of ${KNOWN_ANNOUNCEMENTS}`})`));
+  const { samples } = readSamples(readFileSync(`${ROOT}data/shared-feed/compare/${COMPARE_HOST}.samples.jsonl`, 'utf8'));
+  const loaded = Object.values(samples).filter((x: any) => (x.hostLoad?.maxOtherCpuPct ?? 0) > 100);
+  return `${table(['Arm', 'Providers or hosts', 'Complete rounds', 'Wall time, ms', 'Request time, summed, ms', 'Scan and verify, ms', 'Requests', 'Bytes, decoded / wire', 'Found'],
+    ['l', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'l'], rows)}\n\n`
+    + `Median [min–max] over complete rounds, ${hostName(String(d.host))}, pinned, ${String(d.startedAt).slice(0, 10)}: arms interleaved in rotating order, a fresh process each. RPC wall time is paced at one request per ${d.pacingMs} ms per provider; feed and RPC ask for gzip. ${loaded.length} of ${Object.keys(samples).length} samples ran beside other unpinned processes above one core ([per-sample load](../data/shared-feed/compare/${COMPARE_HOST}.samples.jsonl)). `
+    + (short.length ? `Rounds that came back short or stopped: ${short.join(', ')}.` : 'Every round of every arm found all known announcements.');
 }
-
 
 // ---- feed ---------------------------------------------------------------------
 
@@ -410,13 +402,17 @@ function scanFinding() {
   const rates = rows.map(r => `${fixed(r.sdk, 2)} ms (${r.machine}${one ? '' : `, ${r.engine}`})`);
   return `ScopeLift SDK scan per announcement: ${rates.join(', ')}${one ? `, all ${rows[0]!.engine}` : ''} ([scan cost](docs/scan-cost.md)).`;
 }
+/** Finding 4: the interleaved session; arms, n, providers and dates are on the shared-feed page. */
+function replayFinding(windows: number) {
+  const d = feedVsRpc(), f = d.arms.feed!, r = d.arms.rpc!;
+  return `${fixed(f.elapsedMs[0]! / 1000, 2)} s for two feeds vs ${fixed(r.requestMs[0]! / 1000, 1)} s of RPC request time (${fixed(r.elapsedMs[0]! / 1000, 0)} s paced), replaying ${windows} Base windows ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).`;
+}
 const numberWord = (n: number) => ['no', 'one', 'two', 'three', 'four'][n] ?? String(n);
 /** README findings: the claim, its number and the words that stop it being misread; each links to the page that dates it and gives its sample size. */
 export function findings(): string[] {
   const b = backfillCost('base');
   const { expected, windows } = recoveryReference();
   const daybreak = recoveryRun('live-daybreak-single', 'single'), cross = recoveryRun('live-daybreak-cross', 'cross');
-  const { feed, rpc } = feedComparison(REMOTE_HOSTS[0]!);
   const seed = seedRecovery();
   const priced = spamCost().chains.filter(c => c.usdPerAnnouncement !== null), dearest = [...priced].sort((x, y) => y.usdPerAnnouncement! - x.usdPerAnnouncement!)[0]!;
   const { endpoints } = senderLookup();
@@ -427,7 +423,7 @@ export function findings(): string[] {
     scanFinding(),
     `${fixed(b.requests, 0)} requests and ${fixed(b.requestMs / 60_000, 0)} min of request time to backfill Base over keyless RPC ([chain volume](docs/chain-volume.md)).`,
     `Daybreak returned ${daybreak.observed} of ${expected} known Base announcements without an error; a cross-check found ${cross.observed === expected ? `all ${expected}` : cross.observed} ([RPC recovery](docs/rpc-recovery.md)).`,
-    `${fixed(feed.ms / 1000, 2)} s for ${numberWord(feed.hosts.length)} feeds vs ${fixed(rpc.ms / 1000, 1)} s of RPC request, scan and verify time, replaying ${windows} Base windows ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).`,
+    replayFinding(windows),
     `$${fixed(1e6 * dearest.usdPerAnnouncement!, 0)} a day buys 1M spam announcements on the dearest mainnet ([spam cost](docs/spam-cost.md)).`,
     `${fixed(sum('wrong') + sum('empty'), 0)} wrong answers in ${fixed(sum('correct'), 0)} ERC-6538 lookups from ${endpoints.filter(e => e.error < e.calls).length} keyless endpoints ([sender lookup](docs/sender-lookup.md)).`,
     `Stealth-address gas adds ${w.usd < 0.02 ? 'under two cents' : `$${w.usd.toFixed(4)}`} over a token transfer; ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address ([stealth gas](docs/stealth-gas.md)).`,
@@ -780,7 +776,7 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'recovery-faults': ['docs/rpc-recovery.md', recoveryFaultTable],
   'omr-schemes': ['docs/shared-feed.md', omrTable],
   privacy: ['docs/shared-feed.md', privacyTable],
-  'shared-feed': ['docs/shared-feed.md', feedTable],
+  'shared-feed': ['docs/shared-feed.md', feedVsRpcTable],
   'spam-cost': ['docs/spam-cost.md', spamTable],
   'stealth-gas': ['docs/stealth-gas.md', stealthGasTable],
   'stealth-gas-facts': ['docs/stealth-gas.md', stealthFacts],

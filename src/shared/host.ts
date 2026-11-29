@@ -1,4 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import type { MemorySnapshot } from './model.ts';
 
 export function memorySnapshot(): MemorySnapshot {
@@ -16,6 +17,9 @@ export async function readJsonl(path: string): Promise<Record<string, unknown>[]
     throw error;
   }
 }
+
+/** The host name recorded with a run: HOST_LABEL, else the short hostname. Recorded, never checked. */
+export const hostLabel = () => process.env.HOST_LABEL ?? hostname().split('.')[0]!;
 
 /** Hottest sysfs thermal zone in °C, or null where none is readable. */
 export async function maxThermalC(): Promise<number | null> {

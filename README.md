@@ -16,7 +16,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 1. ScopeLift SDK scan per announcement: 0.48 ms (i7-13700K), 1.75 ms (Cortex-A76), 0.54 ms (iPhone 17 Pro), all JavaScriptCore ([scan cost](docs/scan-cost.md)).
 2. 16,296 requests and 48 min of request time to backfill Base over keyless RPC ([chain volume](docs/chain-volume.md)).
 3. Daybreak returned 0 of 48 known Base announcements without an error; a cross-check found all 48 ([RPC recovery](docs/rpc-recovery.md)).
-4. 0.34 s for two feeds vs 6.9 s of RPC request, scan and verify time, replaying 68 Base windows ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).
+4. 0.49 s for two feeds vs 6.9 s of RPC request time (35 s paced), replaying 68 Base windows ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).
 5. $435 a day buys 1M spam announcements on the dearest mainnet ([spam cost](docs/spam-cost.md)).
 6. 0 wrong answers in 1,086 ERC-6538 lookups from 113 keyless endpoints ([sender lookup](docs/sender-lookup.md)).
 7. Stealth-address gas adds under two cents over a token transfer; 33 of 55 spends link to a known address ([stealth gas](docs/stealth-gas.md)).

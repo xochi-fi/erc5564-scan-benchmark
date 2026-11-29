@@ -78,7 +78,8 @@ bun x playwright install chromium   # once
 
 | Item | Rule |
 | --- | --- |
-| Runner | Opens the served page in headless Playwright Chromium and records the driver in `run.json`, after the experiment's server starts |
+| Runner | Opens the served page in headless Playwright Chromium and records the driver in `run.json` (rpc-recovery: `run-<suite>.json`), after the experiment's server starts |
+| Rerun under Playwright | rpc-recovery's fixture suite; browser-discovery's controls and one fresh and one resume sample against the loopback replay of its reference. Neither live suite |
 | Recorded samples | Made in Orca's Electron Chromium 150 before the Playwright runner; a rerun records its own browser |
 | Network | Chromium calls providers directly, without credentials |
 | Caches | One profile serves all samples, so caches can shorten later timings |
@@ -88,6 +89,7 @@ bun x playwright install chromium   # once
 | Item | Value |
 | --- | --- |
 | Port, revision | 8764, `9ba009890e71f3509489ffe5365cbc733264bf6f` |
+| Replay | Port 8766: the first reference capture's answers, logs filtered by range; `browser-discovery ... replay` sends nothing to a provider |
 | Range | Base blocks 62,241,130–62,246,129, 500-block pages; resume from block 62,244,130 |
 | Canonical announcements | 2, in the resume range; PublicNode and Tenderly agree ([reference](data/browser-discovery/reference.json)) |
 | Synthetic matches and decoys | 2 each, blocks 62,244,879 and 62,245,879; every completed run finds both |
@@ -234,12 +236,12 @@ bun x playwright install chromium   # once
 | Item | Rule |
 | --- | --- |
 | Windows | The [RPC-recovery windows](docs/rpc-recovery.md#windows) in 17 pages of four, a fresh process per run; warm catch-up starts after window 32 |
-| Remote feeds | Two byte-identical feeds from one commit, on two hosts: `data/shared-feed/static/` at `7b78192`, built from Tenderly's and Sentio's answers, on raw.githubusercontent.com and jsDelivr; slow raw GitHub edges make the sequential maxima |
-| RPC without pacing | Rounds 1–3 of `evidence.json`, one provider: summed request time plus scan and verification of paced runs, the client's [pacing](#live-rpc) subtracted |
-| Bytes | Feed: decoded bodies, compressed wire bytes in brackets; RPC: decoded bodies |
-| Interleaved session | `shared-feed:compare`: per round, each arm in a fresh process in rotating order; a round counts only if every page matches the reference, others are listed |
-| RPC arms | One provider; three providers with one request in flight each (no fourth keyless provider served these windows, [candidates](data/shared-feed/compare/candidates.json)); Tenderly and Sentio cross-checked. Each host ≥500 ms between request starts; RPC asks for gzip and wire bytes are the body as received |
-| Full history | The published `feed` branch's Base manifests and pages, both sides, from raw.githubusercontent.com |
+| Remote feeds | Two byte-identical feeds from one commit, on two hosts: `data/shared-feed/static/` at `7b78192`, built from Tenderly's and Sentio's answers, on raw.githubusercontent.com and jsDelivr |
+| Session | `shared-feed:compare`: the chosen arms each round, each in a fresh process, in rotating order; a round counts only if every reference page matches, others are listed. The runner reads load average and other node or bun processes' CPU every 2 s |
+| Pacing | Paced arms start requests to one host at least 500 ms apart and do not wait for the answer, so a slower answer overlaps the next. The all-at-once feed arm sends its 36 GETs unpaced |
+| Arms | All at once: both feeds, all pages together. Same basis: one feed host and one RPC provider, one request at a time. Three RPC providers ([no fourth answered](data/shared-feed/compare/candidates.json)); Tenderly and Sentio cross-checked |
+| Full history | Both manifests of the published `feed` branch, then each page from feed A when the manifests' digests match, one GET at a time; the branch commit is recorded |
+| Bytes | Response bodies, decoded and as received; paced arms ask for gzip or brotli, the all-at-once arm takes the runtime's default; headers and request bodies are not counted |
 
 ### Decision budgets
 

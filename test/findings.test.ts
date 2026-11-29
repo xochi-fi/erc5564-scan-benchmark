@@ -2,11 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
   backfillCost, blockSeconds, feedVsRpc, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, seedCensus,
-  seedBase, seedRecovery, seedRescan, senderLookup, spamCost, stealthFeeWindow, stealthSpends, REMOTE_HOSTS,
+  seedBase, seedRecovery, seedRescan, senderLookup, spamCost, stealthFeeWindow, stealthSpends, COMPARE_FILES,
 } from '../src/figures/data.ts';
 import { cycleEnds, days, jsEngine, kilo, payerCount, phoneRun, renderTables } from '../src/figures/tables.ts';
 import { usageHeads } from '../src/stealth-gas/usage-heads.ts';
 import { readSamples } from '../src/shared-feed/remote-format.ts';
+import { complete, summarize, verify } from '../src/shared-feed/compare.ts';
 import { hostByLabel } from '../src/device-bench/recorded.ts';
 
 // Each README finding against the loader values it states, and each new loader against the raw files it reads.
@@ -65,18 +66,28 @@ describe('README findings', () => {
     expect(renderTables().get('docs/rpc-recovery.md')!).toContain(`One run per strategy, ${recoveryRequestTime('live-daybreak-single', 'single').startedAt.slice(0, 10)}`);
   });
 
-  test('4 feed against RPC: the interleaved session against its raw samples; n, providers and date on the page', () => {
-    const d = feedVsRpc(), f = finding(4), feed = d.arms.feed!, rpc = d.arms.rpc!;
-    const { header, samples } = readSamples(readFileSync('data/shared-feed/compare/bazzite.samples.jsonl', 'utf8'));
-    const dropped = new Set(((header.replaced ?? []) as { label: string }[]).map(r => r.label));
-    const ok = (arm: string) => Object.values(samples).filter((s: any) => s.arm === arm && !dropped.has(s.label) && !s.stop) as any[];
-    const med = (xs: number[]) => xs.sort((a, b) => a - b)[(xs.length - 1) >> 1]! / 2 + xs.sort((a, b) => a - b)[xs.length >> 1]! / 2;
-    expect(feed.elapsedMs[0]).toBeCloseTo(med(ok('feed').map(s => s.elapsedMs)), 0);
-    expect(rpc.requestMs[0]).toBeCloseTo(med(ok('rpc').map(s => s.requests.reduce((n: number, q: any) => n + q.fetchMs, 0))), 0);
-    expect(f).toStartWith(`${(feed.elapsedMs[0]! / 1000).toFixed(2)} s for two feeds vs ${(rpc.requestMs[0]! / 1000).toFixed(1)} s of RPC request time (${(rpc.elapsedMs[0]! / 1000).toFixed(0)} s paced), replaying ${recoveryReference().windows} Base windows`);
+  test('4 feed against RPC: one request at a time on both sides, and both feeds at once, against the raw samples', () => {
+    const f = finding(4);
+    const raw = (file: string) => readSamples(readFileSync(file, 'utf8'));
+    const med = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); return (v[(v.length - 1) >> 1]! + v[v.length >> 1]!) / 2; };
+    const counted = (file: string, arm: string) => Object.values(raw(file).samples).filter((s: any) => s.arm === arm && complete(s, recoveryReference().expected)) as any[];
+    const reqMs = (s: any) => s.requests.reduce((n: number, q: any) => n + q.fetchMs, 0);
+    const feedSeq = med(counted(COMPARE_FILES['same-basis'], 'feed-seq').map(reqMs)), rpc = med(counted(COMPARE_FILES['same-basis'], 'rpc').map(reqMs));
+    const atOnce = med(counted(COMPARE_FILES.all, 'feed').map(s => s.elapsedMs));
+    expect(f).toStartWith(`${recoveryReference().windows} Base windows, one request at a time: feed ${(feedSeq / 1000).toFixed(1)} s, RPC ${(rpc / 1000).toFixed(1)} s request time; both feeds at once: ${(atOnce / 1000).toFixed(2)} s`);
+    for (const session of ['all', 'same-basis'] as const) {
+      const d = feedVsRpc(session);
+      for (const [arm, a] of Object.entries(d.arms)) expect(a.n).toBe(counted(COMPARE_FILES[session], arm).length);
+    }
+  });
+
+  test('compare samples verify offline, and missing host load renders as not recorded', async () => {
+    for (const file of Object.values(COMPARE_FILES)) expect(await verify(readFileSync(file, 'utf8'))).toEqual([]);
+    const text = readFileSync(COMPARE_FILES['same-basis'], 'utf8').trim().split('\n').map(l => { const o = JSON.parse(l); delete o.hostLoad; return JSON.stringify(o); }).join('\n');
+    expect(Object.values(summarize(text).arms).every(a => a.load === null)).toBe(true);
     const page = renderTables().get('docs/shared-feed.md')!;
-    expect(page).toContain(`${String(d.startedAt).slice(0, 10)}: arms interleaved`);
-    expect(page).toContain(`${feed.n} of ${feed.n + feed.incomplete.length}`);
+    expect(page).not.toContain('host load not recorded');
+    expect(page).toContain('other node or bun processes');
   });
 
   test('the two remote feeds are byte-identical trees', () => {

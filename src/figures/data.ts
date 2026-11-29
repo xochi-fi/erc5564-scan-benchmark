@@ -227,32 +227,13 @@ export const feedBytesLog = () => readFileSync(path('data/shared-feed/autoresear
 export const feedSummary = (host = '') =>
   readJson<{ summaries: Record<FeedKey, FeedSummary> }>(`data/shared-feed/${host ? `${host}/` : ''}summary.json`).summaries;
 
-/** Hosts with a remote-feed run, as directory names under data/shared-feed/remote/. */
-export const REMOTE_HOSTS = ['bazzite', 'turing-node-3'];
-export type RemoteSummary = FeedSummary & { wireBytes: number[]; cacheHits: number[]; feed1PageMs: number[]; feed2PageMs: number[] };
-export const remoteSummary = (host: string) =>
-  readJson<{ summaries: Record<`remote-${'' | 'concurrent-'}${'cold' | 'warm'}`, RemoteSummary> }>(`data/shared-feed/remote/${host}/summary.json`).summaries;
-
 /**
- * Live RPC samples without the client's own pacing: the recorded request, scan and verification
- * time, which are sequential in rpc mode. What is left of the wall time is the ≥275 ms start-to-start
- * wait (plus checkpoint writes, under 1 ms per page).
+ * The interleaved feed-against-RPC sessions (bun run shared-feed:compare): `all` ran every arm on 2026-11-29; `same-basis`
+ * ran one feed host and one RPC provider, both one request at a time on the same pacing. Plus the fourth-provider check.
  */
-export function rpcUnpaced(host = '') {
-  const samples = feedEvidence(host).samples as Record<string, { elapsedMs: number; scanMs: number; verificationMs: number; requests: { fetchMs: number }[] }>;
-  const of = (mode: 'cold' | 'warm') => [1, 2, 3].map(round => {
-    const s = samples[`rpc-${mode}-${round}`]!;
-    const busyMs = s.requests.reduce((sum, r) => sum + r.fetchMs, 0) + s.scanMs + s.verificationMs;
-    return { busyMs, waitMs: s.elapsedMs - busyMs, elapsedMs: s.elapsedMs };
-  });
-  return { cold: of('cold'), warm: of('warm') };
-}
-
-/** The interleaved feed-against-RPC session (bun run shared-feed:compare) and the fourth-provider check, per host. */
-export const COMPARE_HOST = 'bazzite';
-export function feedVsRpc(host = COMPARE_HOST) {
-  return { ...summarize(readFileSync(path(`data/shared-feed/compare/${host}.samples.jsonl`), 'utf8')), candidates: readJson('data/shared-feed/compare/candidates.json') };
-}
+export const COMPARE_FILES = { all: 'data/shared-feed/compare/bazzite.samples.jsonl', 'same-basis': 'data/shared-feed/compare/bazzite-same-basis.samples.jsonl' } as const;
+export const feedVsRpc = (session: keyof typeof COMPARE_FILES = 'all') => summarize(readFileSync(path(COMPARE_FILES[session]), 'utf8'));
+export const fourthProvider = () => readJson('data/shared-feed/compare/candidates.json');
 
 // ---- scan engines -------------------------------------------------------------
 

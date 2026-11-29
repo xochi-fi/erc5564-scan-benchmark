@@ -100,7 +100,7 @@ describe('figures and tables', () => {
 
   test('feed-bytes keeps the byte bars and drops the format search', () => {
     const svg = FIGURES['feed-bytes.svg']!();
-    expect(svg).toContain('One feed, cold, optimized');
+    expect(svg).toContain('One feed, optimized');
     for (const absent of ['Format search', 'iteration', 'reverted']) expect(svg).not.toContain(absent);
   });
 

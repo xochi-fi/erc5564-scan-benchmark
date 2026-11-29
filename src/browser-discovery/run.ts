@@ -1,11 +1,11 @@
 import { appendFileSync } from 'node:fs';
 import { openPage } from '../shared/page.ts';
-import { origin, rpc, scope } from './config.ts';
+import { origin, replay, rpc, scope } from './config.ts';
 
-const [referencePath, output, count = '3'] = Bun.argv.slice(2);
+const [referencePath, output, count = '3', only] = Bun.argv.slice(2);
 const rounds = Number(count);
 if (!referencePath || !output || !Number.isSafeInteger(rounds) || rounds < 1) {
-  throw new Error('Usage: bun run browser-discovery REFERENCE_JSON OUTPUT_DIR [ROUNDS]');
+  throw new Error('Usage: bun run browser-discovery REFERENCE_JSON OUTPUT_DIR [ROUNDS] [ENDPOINT,...|replay]');
 }
 const { agreed, scope: referenceScope, headHash, identities } = await Bun.file(referencePath).json();
 if (!agreed || JSON.stringify(referenceScope) !== JSON.stringify(scope) || !headHash || !identities?.length) {
@@ -14,7 +14,7 @@ if (!agreed || JSON.stringify(referenceScope) !== JSON.stringify(scope) || !head
 const page = await openPage(`${origin}/`);
 const evalPage = (expression: string) => page.evaluate(expression) as Promise<any>;
 const startedAt = new Date().toISOString();
-const controls = JSON.parse(await evalPage('discovery.controls("http://127.0.0.1:8765")'));
+const controls = await evalPage('discovery.controls("http://127.0.0.1:8765")') as { status?: number; error?: { kind: string } }[];
 const controlEvents = await (await fetch(`${origin}/control-events`)).json() as { method: string; path: string }[];
 if (controls[0]?.status !== 200 || controls[1]?.error?.kind !== 'fetch-rejection' ||
     !controlEvents.some(event => event.path === '/allow' && event.method === 'OPTIONS') ||
@@ -25,7 +25,10 @@ if (controls[0]?.status !== 200 || controls[1]?.error?.kind !== 'fetch-rejection
 }
 const revision = Bun.spawnSync(['git', 'rev-parse', 'HEAD']).stdout.toString().trim();
 await Bun.write(`${output}/run.json`, JSON.stringify({ startedAt, rounds, origin, scope, rpc, revision, driver: page.driver, controls, controlEvents }, null, 2));
-const suite = Object.entries(rpc);
+// `replay` sends nothing to a provider; otherwise the named endpoints, or all of them.
+const endpoints: Record<string, string> = { ...rpc, replay };
+const suite = only ? only.split(',').map(name => [name, endpoints[name]!] as const) : Object.entries(rpc);
+if (suite.some(([, url]) => !url)) throw new Error(`Unknown endpoint in ${only}`);
 let incompleteHarness = false;
 for (let repetition = 1; repetition <= rounds; repetition++) {
   const offset = (repetition - 1) % suite.length;

@@ -5,9 +5,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   CHAIN_LABELS, ROOT, STRATEGIES, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
-  pagedBatched, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
+  pagedBatched, recoveryReference, recoveryRun, recoveryTimeline, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
-import { benchLines, chainCount, feedAgreed, readJson, SHORT_RUN_MS, type BenchLine, type ChainCount } from './data.ts';
+import { benchLines, chainCount, feedAgreed, feedVsRpc, readJson, SHORT_RUN_MS, type BenchLine, type ChainCount } from './data.ts';
 import { HOSTS, hostByLabel, hostName, hostOf } from '../device-bench/recorded.ts';
 import { stealthLinkage, RECOVERY_PACING_MS } from './data.ts';
 import { FAULTS } from './tables.ts';
@@ -512,8 +512,7 @@ function outcomeMatrix(): string {
 
 function costFrontier(): string {
   const { expected } = recoveryReference();
-  const feed = feedSummary();
-  const remote = remoteSummary(REMOTE_HOSTS[0]!)['remote-concurrent-cold'];
+  const a = feedVsRpc('all').arms, b = feedVsRpc('same-basis').arms;
   const sec = (ms: number) => `${fmt(ms / 1000, 2)} s`;
   type Place = 'above' | 'below' | 'none';
   interface Point { label: string; requests: number; unit: string; found: number; verified: boolean; time: string; place: Place }
@@ -521,14 +520,16 @@ function costFrontier(): string {
     const run = recoveryRun(name, mode);
     return { label, requests: run.requests, unit: 'POST', found: run.observed, verified: mode !== 'single', time: `${sec(run.elapsedMs)} paced`, place };
   };
-  const one = (values: number[]) => median(values)!;
+  // Medians of the compare sessions (docs/shared-feed.md): wall time, and summed request time for the paced arms.
+  const compare = (label: string, arm: any, unit: string, verified: boolean, place: Place, paced: boolean): Point => ({ label, requests: arm.requests[0], unit,
+    found: recoveryReference().expected, verified, place,
+    time: paced ? `${sec(arm.requestMs[0])} request time (${sec(arm.elapsedMs[0])} paced), ${arm.n} rounds` : `${sec(arm.elapsedMs[0])} wall, all at once, ${arm.n} rounds` });
   const points: Point[] = [
-    { label: 'Two feeds, two hosts', requests: one(remote.gets), unit: 'GET', found: one(remote.observed), verified: true,
-      time: `${sec(one(remote.elapsedMs))} over the network (${fmt(one(feed['dual-cold'].elapsedMs), 1)} ms on loopback)`, place: 'below' },
+    compare('Both feeds', a.feed, 'GET', true, 'above', false),
+    compare('One feed', b['feed-seq'], 'GET', false, 'below', true),
     live('Tenderly alone', 'live-healthy-single', 'single', 'above'),
-    // The Bun client run sits one request from the browser run; the shared label covers both.
-    { label: 'Tenderly alone, Bun client', requests: one(feed['rpc-cold'].posts), unit: 'POST', found: one(feed['rpc-cold'].observed), verified: false,
-      time: `${sec(one(rpcUnpaced(REMOTE_HOSTS[0] === 'bazzite' ? '' : REMOTE_HOSTS[0]).cold.map(row => row.busyMs)))} excluding pacing (${sec(one(feedSummary(REMOTE_HOSTS[0] === 'bazzite' ? '' : REMOTE_HOSTS[0])['rpc-cold'].elapsedMs))} paced)`, place: 'none' },
+    // The Bun client sits on the browser run's point; the shared label covers both.
+    compare('Tenderly alone, Bun client', b.rpc, 'POST', false, 'none', true),
     live('Tenderly × Sentio', 'live-healthy-cross', 'cross', 'above'),
     live('Daybreak × Tenderly', 'live-daybreak-cross', 'cross', 'below'),
     live('Daybreak alone', 'live-daybreak-single', 'single', 'above'),
@@ -622,32 +623,25 @@ function liveTimeline(): string {
 // ---- 7. bytes on the wire: feed pages against RPC payloads --------------------
 
 function feedBytes(): string {
-  const summary = feedSummary();
   const log = feedBytesLog();
   const baseline = log.find(r => r.status === 'baseline')!;
   const kept = log.filter(r => r.status === 'keep');
   const best = kept.reduce((a, b) => (b.metric < a.metric ? b : a));
-  const cold = (feedEvidence() as any).samples['dual-cold-1'].requests as any[];
-  const rpc = (feedEvidence() as any).samples['rpc-cold-1'].requests as any[];
-  const sum = (rows: any[]) => rows.reduce((a, r) => a + r.responseBytes, 0);
-  const onePages = sum(cold.filter(r => r.operation === 'page' && r.source === 'feed-1'));
-  if (onePages !== baseline.metric) throw new Error(`shared-feed: recorded pages ${onePages} differ from the search baseline ${baseline.metric}`);
-  const one = (values: number[]) => median(values)!;
+  const a = feedVsRpc('all').arms, b = feedVsRpc('same-basis').arms;
+  // Decoded and compressed response bodies, medians of the compare sessions; the format search's encodings below them.
   const bars: [label: string, raw: number, gzip: number | null, cls: string][] = [
-    ['RPC, cold', one(summary['rpc-cold'].responseBytes), null, 's2'],
-    ['RPC, cold, eth_getLogs only', sum(rpc.filter(r => r.operation === 'eth_getLogs')), null, 's2'],
-    ['Two feeds, cold', one(summary['dual-cold'].responseBytes), one(remoteSummary(REMOTE_HOSTS[0]!)['remote-cold'].wireBytes), 's1'],
-    ['One feed, cold', baseline.metric, Number(baseline.metrics.cold_gzip_bytes), 's1'],
-    ['One feed, cold, optimized', best.metric, Number(best.metrics.cold_gzip_bytes), 's3'],
-    ['RPC, warm', one(summary['rpc-warm'].responseBytes), null, 's2'],
-    ['Two feeds, warm', one(summary['dual-warm'].responseBytes), one(remoteSummary(REMOTE_HOSTS[0]!)['remote-warm'].wireBytes), 's1'],
+    ['RPC, one provider', b.rpc!.bytes[0]!, b.rpc!.wireBytes?.[0] ?? null, 's2'],
+    ['One feed host', b['feed-seq']!.bytes[0]!, b['feed-seq']!.wireBytes?.[0] ?? null, 's1'],
+    ['Two feeds, two hosts', a.feed!.bytes[0]!, a.feed!.wireBytes?.[0] ?? null, 's1'],
+    ['One feed, format search start', baseline.metric, Number(baseline.metrics.cold_gzip_bytes), 's1'],
+    ['One feed, optimized', best.metric, Number(best.metrics.cold_gzip_bytes), 's3'],
   ];
   const W = 760, L = 230, R = 680, T = 76, rowH = 30, barH = 16;
   const max = Math.ceil(Math.max(...bars.map(b => b[1])) / 50000) * 50000;
   const xs = linearScale(0, max, L, R);
   const out: string[] = [
     text(20, 30, 'Response bytes: feeds vs RPC', 'title ink'),
-    ...legend(20, 58, [['s2', 'RPC'], ['s1', 'feed'], ['s3', 'feed, optimized'], ['muted', 'gzip / as served']]),
+    ...legend(20, 58, [['s2', 'RPC'], ['s1', 'feed'], ['s3', 'feed, optimized'], ['muted', 'compressed body']]),
   ];
   const B1 = T + 8 + bars.length * rowH;
   for (let t = 0; t <= max; t += 50000) {
@@ -658,7 +652,7 @@ function feedBytes(): string {
   for (const [label, raw, gzip, cls] of bars) {
     out.push(text(L - 10, y + barH - 2, label, 'label ink', 'end'));
     out.push(rect(L, y, xs(raw) - L, barH, cls, `${label}: ${fmt(raw)} bytes`, ' rx="2"'));
-    if (gzip !== null) out.push(rect(L, y + barH + 1, xs(gzip) - L, 5, 'muted', `${label}, gzip: ${fmt(gzip)} bytes`));
+    if (gzip !== null) out.push(rect(L, y + barH + 1, xs(gzip) - L, 5, 'muted', `${label}, compressed: ${fmt(gzip)} bytes`));
     out.push(text(xs(raw) + 8, y + barH - 2, kilo(raw), 'small ink'));
     y += rowH;
   }

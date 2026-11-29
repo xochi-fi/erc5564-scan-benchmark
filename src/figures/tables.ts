@@ -4,15 +4,14 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
-  CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
+  CHAIN_LABELS, ROOT, browserSamples, num, pagedRepeat, pagedSingle, readCsv, readJson,
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, type FeedKey, type Row,
   spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER,
   seedDerive, seedRecovery, seedBase, seedWallets,
-  backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS, feedVsRpc,
+  backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS, feedVsRpc, fourthProvider,
 } from './data.ts';
-import { SHORT_RUN_MS, COMPARE_HOST } from './data.ts';
-import { readSamples } from '../shared-feed/remote-format.ts';
+import { SHORT_RUN_MS } from './data.ts';
 import { FRESHNESS_CHAINS } from '../freshness/run.ts';
 import { ARMS } from '../shared-feed/compare.ts';
 
@@ -300,30 +299,40 @@ function recoveryFaultTable() {
 
 // ---- shared feed --------------------------------------------------------------
 
-/** The interleaved session: each arm's median [min-max] over its complete rounds, the recorded Base backfill, and the fourth-provider check. */
+/** Two sessions of the feed-against-RPC replay: per arm the median [min-max] over complete rounds, and what each number includes. */
 function feedVsRpcTable() {
-  const KNOWN_ANNOUNCEMENTS = recoveryReference().expected;
-  const d = feedVsRpc(), b = backfillCost('base');
+  const known = recoveryReference().expected;
+  const sessions = [['same-basis', 'B'], ['all', 'A']] as const;
   const host = (u: string) => new URL(u).host;
   const sp = (x: number[]) => (x.every(Number.isFinite) ? `${ms(x[0]!)} [${ms(x[1]!)}–${ms(x[2]!)}]` : '-');
-  const by: Record<string, string> = { feed: 'raw.githubusercontent.com, jsDelivr', full: 'raw.githubusercontent.com' };
-  const rows = Object.entries(d.arms).map(([arm, a]) => [ARMS[arm as keyof typeof ARMS].label, a.endpoints ? (a.endpoints as string[]).map(host).join(', ') : by[arm]!,
-    `${a.n} of ${a.n + a.incomplete.length}`, sp(a.elapsedMs), sp(a.requestMs), sp(a.scanVerifyMs), a.n ? fixed(a.requests[0]!, 0) : '-',
-    a.n ? `${fixed(a.bytes[0]!, 0)} / ${a.wireBytes ? fixed(a.wireBytes[0]!, 0) : '-'}` : '-',
-    a.n === 0 ? '-' : arm === 'full' ? `${fixed(a.announcements ?? 0, 0)} announcements` : `${a.found ?? KNOWN_ANNOUNCEMENTS} of ${KNOWN_ANNOUNCEMENTS}`]);
-  rows.push([`Base backfill over keyless RPC, recorded ${b.measuredAt.slice(0, 10)}`, `${b.workers} workers`, '1 of 1', `${fixed(b.wallMs / 60_000, 0)} min`, `${fixed(b.requestMs / 60_000, 0)} min`, '-',
-    fixed(b.requests, 0), '-', `${fixed(bestRetrieval('base').result.count, 0)} announcements`]);
-  const failed = (d.candidates.candidates as Record<string, any>[]).map(c => `${c.host}: ${c.chainId !== 'ok' ? c.chainId : c.pinnedHead !== 'ok' ? c.pinnedHead.replace(/^.*"message":"([^"]*)".*$/, '$1')
-    : c.failed ? c.firstError.replace(/^.*"message":"([^"]*?)(\.| on your).*$/, '$1') : `${c.found} of ${KNOWN_ANNOUNCEMENTS}, no error`}`);
-  rows.push(['RPC, a fourth provider at once', 'none', '-', '-', '-', '-', '-', '-', `not run, ${d.candidates.measuredAt.slice(0, 10)}: ${failed.join('; ')}`]);
+  const rows: string[][] = [], notes: string[] = [], short: string[] = [];
   const reason = (stop: string) => stop.replace(/^Error: /, '').replace(/ failed: .*"message":"([^"]*)".*$/, ': $1').replace(/: requested \d+, earliest available (\d+)/, ' below $1');
-  const short = Object.values(d.arms).flatMap(a => a.incomplete.map((r: any) => `${r.label} (${r.stop ? reason(r.stop) : `${r.observed} of ${KNOWN_ANNOUNCEMENTS}`})`));
-  const { samples } = readSamples(readFileSync(`${ROOT}data/shared-feed/compare/${COMPARE_HOST}.samples.jsonl`, 'utf8'));
-  const loaded = Object.values(samples).filter((x: any) => (x.hostLoad?.maxOtherCpuPct ?? 0) > 100);
-  return `${table(['Arm', 'Providers or hosts', 'Complete rounds', 'Wall time, ms', 'Request time, summed, ms', 'Scan and verify, ms', 'Requests', 'Bytes, decoded / wire', 'Found'],
-    ['l', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'l'], rows)}\n\n`
-    + `Median [min–max] over complete rounds, ${hostName(String(d.host))}, pinned, ${String(d.startedAt).slice(0, 10)}: arms interleaved in rotating order, a fresh process each. RPC wall time is paced at one request per ${d.pacingMs} ms per provider; feed and RPC ask for gzip. ${loaded.length} of ${Object.keys(samples).length} samples ran beside other unpinned processes above one core ([per-sample load](../data/shared-feed/compare/${COMPARE_HOST}.samples.jsonl)). `
-    + (short.length ? `Rounds that came back short or stopped: ${short.join(', ')}.` : 'Every round of every arm found all known announcements.');
+  for (const [session, tag] of sessions) {
+    const d = feedVsRpc(session);
+    for (const [arm, a] of Object.entries(d.arms)) {
+      const hosts = arm === 'feed' ? d.urls.map(host).join(', ') : arm === 'full' ? 'raw.githubusercontent.com' : (a.endpoints as string[]).map(host).join(', ');
+      rows.push([tag, ARMS[arm as keyof typeof ARMS].label, hosts, `${a.n} of ${a.n + a.incomplete.length}`, sp(a.elapsedMs), sp(a.requestMs), sp(a.scanVerifyMs),
+        a.n ? fixed(a.requests[0]!, 0) : '-', a.n ? `${fixed(a.bytes[0]!, 0)} / ${a.wireBytes ? fixed(a.wireBytes[0]!, 0) : '-'}` : '-']);
+      short.push(...a.incomplete.map((r: any) => `${tag} ${r.label} (${r.stop ? reason(r.stop) : `${r.observed} of ${known}`})`));
+    }
+    const all = Object.values(d.arms), loads = all.every(a => a.load) ? all.flatMap(a => a.load!) : null;
+    const load = loads ? `1-minute load ${fixed(Math.min(...loads.map(l => l.maxLoad1)), 1)}–${fixed(Math.max(...loads.map(l => l.maxLoad1)), 1)}; ${loads.filter(l => l.maxOtherCpuPct > 100).length} of ${loads.length} samples beside other node or bun processes above one core${d.hostLoadNote?.startsWith('Added after') ? ' (recorded from a host log after the run)' : ''}` : 'host load not recorded';
+    notes.push(`${tag}: ${utc(String(d.startedAt))}, ${hostName(String(d.host))}${d.cpusAllowed ? `, CPUs ${d.cpusAllowed}` : ''}, ${d.rounds} rounds; ${load}.`);
+    const full = d.arms.full;
+    if (full) {
+      const sorted = [...full.elapsedAll].sort((x, y) => x - y);
+      const gaps = sorted.slice(1).map((v, i) => v / sorted[i]!), cut = gaps.indexOf(Math.max(...gaps)) + 1;
+      const [fast, slow] = [sorted.slice(0, cut), sorted.slice(cut)];
+      notes.push(`${tag} full history: ${d.feedCommit ? `\`feed\` at ${d.feedCommit.slice(0, 7)}, ` : ''}both manifests, then pages from ${list(full.pageSources!.map(x => x.replace('feed-', 'feed ').toUpperCase().replace('FEED ', 'feed ')))} only, one GET at a time; ${slow.length} rounds took ${fixed(slow[0]! / 1000, 1)}–${fixed(slow.at(-1)! / 1000, 1)} s and ${fast.length} took ${fixed(fast[0]! / 1000, 2)}–${fixed(fast.at(-1)! / 1000, 2)} s.`);
+    }
+  }
+  const c = fourthProvider();
+  const failed = (c.candidates as Record<string, any>[]).map(x => `${x.host} ${x.chainId !== 'ok' ? x.chainId : x.pinnedHead !== 'ok' ? x.pinnedHead.replace(/^.*"message":"pruned history unavailable: requested \d+, earliest available (\d+)".*$/, 'pruned below $1') : x.failed ? x.firstError.replace(/^.*"message":"([^"]*?)(\.| on your).*$/, '$1') : `${x.found} of ${known} without an error`}`);
+  return `${table(['Session', 'Arm', 'Hosts', 'Complete rounds', 'Wall time, ms', 'Request time, summed, ms', 'Scan and verify, ms', 'Requests', 'Bytes: decoded / compressed body'],
+    ['l', 'l', 'l', 'r', 'r', 'r', 'r', 'r', 'r'], rows)}\n\n`
+    + `- ${notes.join(' ')}\n`
+    + `- Wall time runs from an arm's first request to its last scan, scan and verify included. Request time sums each request from start to body read; paced arms start requests to one host at least 500 ms apart and a slower answer overlaps the next, so on several hosts it adds requests that ran together. The all-at-once feed arm is not paced. Paced arms ask for gzip or brotli; that arm takes the runtime's default (gzip from raw.githubusercontent.com, brotli from jsDelivr). Bytes are response bodies; headers and request bodies are not counted.\n`
+    + `- ${short.length ? `Rounds that came back short or stopped, left out: ${short.join(', ')}.` : 'Every round found all known announcements.'} No fourth independent keyless provider answered on ${c.measuredAt.slice(0, 10)} (${failed.join('; ')}; compare the [2026-11-28 recheck](chain-volume.md#weekly-refresh)). The RPC backfill of Base's full history is on [chain volume](chain-volume.md).`;
 }
 
 // ---- feed ---------------------------------------------------------------------
@@ -404,8 +413,9 @@ function scanFinding() {
 }
 /** Finding 4: the interleaved session; arms, n, providers and dates are on the shared-feed page. */
 function replayFinding(windows: number) {
-  const d = feedVsRpc(), f = d.arms.feed!, r = d.arms.rpc!;
-  return `${fixed(f.elapsedMs[0]! / 1000, 2)} s for two feeds vs ${fixed(r.requestMs[0]! / 1000, 1)} s of RPC request time (${fixed(r.elapsedMs[0]! / 1000, 0)} s paced), replaying ${windows} Base windows ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).`;
+  const b = feedVsRpc('same-basis'), feed = b.arms['feed-seq']!, rpcArm = b.arms.rpc!, a = feedVsRpc('all').arms.feed!;
+  const sec = (x: number, d = 1) => `${fixed(x / 1000, d)} s`;
+  return `${windows} Base windows, one request at a time: feed ${sec(feed.requestMs[0]!)}, RPC ${sec(rpcArm.requestMs[0]!)} request time; both feeds at once: ${sec(a.elapsedMs[0]!, 2)} ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).`;
 }
 const numberWord = (n: number) => ['no', 'one', 'two', 'three', 'four'][n] ?? String(n);
 /** README findings: the claim, its number and the words that stop it being misread; each links to the page that dates it and gives its sample size. */

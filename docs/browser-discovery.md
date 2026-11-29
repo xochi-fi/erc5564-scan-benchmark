@@ -22,6 +22,7 @@ Three of six providers complete every run, and a saved checkpoint halves their r
 mkdir -p results/browser-discovery-replay
 bun run browser-discovery:serve results/browser-discovery-replay
 bun run browser-discovery data/browser-discovery/reference.json results/browser-discovery-replay 3
+bun run browser-discovery data/browser-discovery/reference.json results/browser-discovery-check 1 replay   # loopback only, no provider
 bun run browser-discovery:preflight results/browser-discovery-replay/preflight.json
 bun run browser-discovery:reference results/browser-discovery-replay/reference.json   # recapture
 ```

@@ -751,11 +751,13 @@ const baseCost = (scan: Record<string, any>) => {
 };
 
 function seedBaseLine() {
-  const { scan, tokenLists: { uniswap, coingecko } } = seedBase();
+  const { scan, tokenLists: { uniswap } } = seedBase();
   const r = seedRescan();
+  const done = seedRecovery().filter(c => c.chain !== 'sepolia' && c.assets.transfers.complete);
+  const total = (f: (c: Record<string, any>) => number) => done.reduce((n, c) => n + f(c), 0);
   return `Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (${n0(uniswap.requests)} requests for the ${n0(uniswap.holders)} Base addresses in the repo's recorded feed A; the census read ${n0(seedRecovery().find(c => c.chain === 'base')!.assets.stealthAddresses)} from the published feed); rescan logs only on request.\n\n`
-    + `Base rescan of the oldest scheme-1 address, ${r.measuredAt.slice(0, 10)}, one provider, ${n0(r.span)}-block pages, two filters: ${n0(scan.transfers)} transfers, ${n0(scan.failures)} failed requests. `
-    + `Request time is ${n0(r.requests)} × the mean of ${n0(r.sample.n)} timed requests (${fixed(r.sample.meanMs, 0)} ms, ${r.sample.measuredAt.slice(0, 10)}). CoinGecko's list has ${n0(coingecko.heldTokensListed)} of its ${n0(scan.tokensHeldNow)} held tokens; no keyless Base indexer answered.`;
+    + `Base rescan of the oldest scheme-1 address, ${r.measuredAt.slice(0, 10)}, one provider, ${n0(r.span)}-block pages, two filters: ${n0(scan.failures)} failed requests. `
+    + `Request time is ${n0(r.requests)} × the mean of ${n0(r.sample.n)} timed requests (${fixed(r.sample.meanMs, 0)} ms, ${r.sample.measuredAt.slice(0, 10)}). No keyless Base indexer answered. A list sweep checks only listed tokens; the Transfer-log census found ${n0(total(c => c.assets.transfers.unannouncedPairs))} token-address pairs no announcement names, at ${n0(total(c => c.assets.transfers.addressesWithUnannounced))} of ${n0(total(c => c.assets.stealthAddresses))} addresses on ${done.length} fully scanned mainnets.`;
 }
 
 function seedWalletsLine() {

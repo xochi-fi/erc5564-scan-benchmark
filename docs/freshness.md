@@ -25,5 +25,5 @@ A feed-only wallet waits for finality, minutes on most chains, and then for the 
 ```sh
 bun run freshness 30
 git fetch origin feed && bun run freshness:publish-lag
-bun run freshness:live --dir ~/erc5564-feed-live-week   # one poll; appends to polls.jsonl
+bun run freshness:live   # one poll; appends to results/freshness-live/polls.jsonl
 ```

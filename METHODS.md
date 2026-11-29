@@ -58,7 +58,7 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 | Stealth gas | ≥275 ms between request starts; retries after 2–64 s on HTTP 429 or 5xx |
 | Base rescan request sample, feed publish lag | ≥500 ms between request starts |
 | Weekly refresh | ≤4 requests/s per provider, hostnames of one operator together; ≤6,000 requests per endpoint set per chain |
-| Live freshness | ≥500 ms between request starts per operator, no retries, ≤42 requests per poll; every 10 min from 2026-11-29T21:47Z to 2026-12-06T22:00Z on Cortex-A76 (Turing RK1) node 3, little core 1 |
+| Live freshness | ≥500 ms between request starts per operator, ≤45 requests per poll. No retries, except a tail range the endpoint rejects as too wide (narrowed, the span kept) and then one fallback endpoint; after a 429 an operator gets nothing more that poll. Every 10 min from 2026-11-29T21:47Z to 2026-12-06T22:00Z on Cortex-A76 (Turing RK1) node 3, little core 1; revised 2026-11-29 (lines with `v` 2 name their `code`) |
 
 ### Weekly refresh
 

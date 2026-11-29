@@ -285,6 +285,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Umbra ETH | `Announcement` logs with the native-asset marker; each stealth address's first outgoing transaction. Gnosis: every address. Ethereum: the newest addresses through a nonce check and Routescan `txlist` until its keyless quota stopped the run, then a seeded random sample of the rest. Elsewhere a seeded random sample (`umbra-eth-v1`) by nonce bisection on archive RPC, ≤6,000 requests; spends before Arbitrum Nitro or OP Bedrock are unresolved. Keyless Blockscout answered HTTP 429. Each stratum scales to its addresses; intervals: Wilson 95% on sampled strata; unresolved spends count at the resolved rate |
 | Linked | Kovács and Seres 6.1 (destination registered in ERC-6538 or Umbra's registry; Umbra history: Umbra's only), 6.2 (destination is the payer), the payer submitting the spend, or a funder that is the destination, registered, or funds two; 6.3 (shared destination) counts as clustered |
 | Verification | Every recorded spend, and 50 random Umbra history rows per chain, re-read from another provider |
+| Published | Counts per chain, kind, route and rule, payers as cluster numbers (`usage-summary.json`); the rows, which name addresses, are rebuilt into `work/stealth-gas/` |
 | Live Sepolia | Throwaway keys outside the repository; every write checks chain id 11155111. Pimlico's and Candide's public bundlers; Umbra's relayer API; a self-run permit relayer. Gas by phase from Pocket's `debug_traceTransaction`; the stub paymaster replay is the control |
 
 ## Seed recovery

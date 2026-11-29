@@ -178,7 +178,8 @@ describe('new loaders against raw data', () => {
   });
 
   test('payer counts: only recorded payers, never for Umbra', () => {
-    const rows = readdirSync('data/stealth-gas').filter(f => f.startsWith('usage-')).flatMap(f => jsonl(`data/stealth-gas/${f}`));
+    // Raw: the committed aggregate's groups, one row per counted spend.
+    const rows = (raw('data/stealth-gas/usage-summary.json').groups as any[]).flatMap(g => Array(g.count).fill(g)).map(g => ({ ...g, payer: g.payer === null ? null : `p${g.payer}` }));
     const spent = (kind: string) => rows.filter(r => r.kind === kind && r.route !== 'unspent');
     expect(payerCount(spent('umbra'))).toBeNull();
     expect(payerCount(spent('erc5564'))).toBe(new Set(spent('erc5564').map(r => r.payer).filter(Boolean)).size);
@@ -195,10 +196,10 @@ describe('new loaders against raw data', () => {
 
 describe('generated fact lines against raw data', () => {
   test('stealth-gas payer and relay facts', () => {
-    const rows = readdirSync('data/stealth-gas').filter(f => f.startsWith('usage-')).flatMap(f => jsonl(`data/stealth-gas/${f}`)).filter(r => r.kind === 'erc5564' && r.route !== 'unspent');
+    const rows = (raw('data/stealth-gas/usage-summary.json').groups as any[]).flatMap(g => Array(g.count).fill(g)).filter(r => r.kind === 'erc5564' && r.route !== 'unspent');
     const relayed = rows.filter(r => r.route === 'relayed'), onBase = relayed.filter(r => r.chain === 'base');
     const page = renderTables().get('docs/stealth-gas.md')!;
-    expect(page).toContain(`Of ${relayed.length} relayed spends, ${onBase.length} are on Base and the payer submitted ${onBase.filter(r => r.spendFrom === r.payer).length} of those`);
+    expect(page).toContain(`Of ${relayed.length} relayed spends, ${onBase.length} are on Base and the payer submitted ${onBase.filter(r => r.payerSubmitted).length} of those`);
     const payers = new Set(rows.map(r => r.payer));
     const linkedPayers = new Set(stealthSpends().filter(r => r.kind === 'erc5564' && r.route !== 'unspent' && r.link).map(r => r.payer));
     expect(page).toContain(`come from ${payers.size} payers`);

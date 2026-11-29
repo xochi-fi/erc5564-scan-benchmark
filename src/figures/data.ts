@@ -6,6 +6,7 @@ import { readRecorded } from '../sender-lookup/record.ts';
 import { median } from '../shared/stats.ts';
 import { chainState, loadBaseline, loadSnapshots, type ChainState, type RefreshSnapshot } from '../chain-volume/refresh-state.ts';
 import { norm, runsOf } from '../device-bench/recorded.ts';
+import { expand as expandSpends, type SpendSummary } from '../stealth-gas/spends.ts';
 import { MAX_WORKERS } from '../chain-volume/run.ts';
 import { PACING_MS as RECOVERY_PACING } from '../rpc-recovery/config.ts';
 import { PACING_MS as RESCAN_PACING } from '../seed-recovery/base-scan.ts';
@@ -448,33 +449,11 @@ export function stealthFeeWindow(capUsd = 0.02) {
     minWei: Math.min(...prices), maxWei: Math.max(...prices), under: prices.filter(p => p < capWei).length, ethUsd: f.nativeUsd! };
 }
 
-export interface StealthSpend {
-  chain: string; kind: 'erc5564' | 'umbra'; s: string; route: string; payer?: string; dest?: string; funder?: string | null; spendFrom?: string;
-  destRegistrant: boolean | null; funderRegistrant: boolean | null;
-}
 /**
- * Recorded spends (bun run stealth-gas:usage). `link` ties the spend to a known address: Kovács and Seres heuristics
- * 6.1 (registrant) and 6.2 (same sender), the payer submitting the spend, or a gas funder. `clustered`: heuristic 6.3.
+ * Recorded spends without addresses (data/stealth-gas/usage-summary.json, `bun run stealth-gas:summary`): one per counted
+ * spend, with its route, linkage under our rules and under Kovács and Seres 6.1 and 6.2, and its payer as a cluster number.
  */
-export function stealthSpends(): (StealthSpend & { link: string | null; study: '6.1' | '6.2' | null; clustered: boolean })[] {
-  const rows: StealthSpend[] = readdirSync(path('data/stealth-gas')).filter(f => f.startsWith('usage-')).sort()
-    .flatMap(f => readFileSync(path(`data/stealth-gas/${f}`), 'utf8').trim().split('\n').map(l => JSON.parse(l)));
-  const count = (key: (r: StealthSpend) => string | null | undefined) => {
-    const m = new Map<string, Set<string>>();
-    for (const r of rows) { const k = key(r); if (k?.startsWith('0x')) m.set(`${r.chain}:${r.kind}:${k}`, (m.get(`${r.chain}:${r.kind}:${k}`) ?? new Set()).add(r.s)); }
-    return (r: StealthSpend, k: string | null | undefined) => (k ? m.get(`${r.chain}:${r.kind}:${k}`)?.size ?? 0 : 0);
-  };
-  const byDest = count(r => r.dest), byFunder = count(r => (r.funder !== r.payer ? r.funder : null));
-  return rows.map(r => {
-    const ownFunder = r.funder?.startsWith('0x') && r.funder !== r.payer ? r.funder : null;
-    const link = r.destRegistrant ? 'registrant' : r.dest && r.dest === r.payer ? 'same sender'
-      : r.payer && r.spendFrom === r.payer ? 'payer submits'
-      : ownFunder && (ownFunder === r.dest || r.funderRegistrant || byFunder(r, ownFunder) > 1) ? 'gas funder' : null;
-    // Kovács and Seres's own heuristics, without the payer and funder rules this study adds.
-    const study = r.destRegistrant ? '6.1' : r.dest && r.dest === r.payer ? '6.2' : null;
-    return { ...r, link, study, clustered: byDest(r, r.dest) > 1 };
-  });
-}
+export const stealthSpends = () => expandSpends(readJson<SpendSummary>('data/stealth-gas/usage-summary.json'));
 
 /** Wilson score interval (95%) for k successes in n trials. */
 export function wilson(k: number, n: number, z = 1.96): [number, number] {

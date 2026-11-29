@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { encodeAbiParameters, keccak256 } from 'viem';
 import { FAKE_PAYMASTER_CODE, mapSlot, STEALTH } from '../src/stealth-gas/run.ts';
-import { stealthGas, stealthSpends } from '../src/figures/data.ts';
+import { stealthGas } from '../src/figures/data.ts';
 
 describe('stealth gas', () => {
   test('fake paymaster returns (bytes "", uint256 0) as 96 bytes', () => {
@@ -19,11 +19,6 @@ describe('stealth gas', () => {
       // EIP-7702: 25,000 per authorization of an empty account, less the 2,500 saved by the authority being warm.
       if (c.chain !== 'sepolia') expect(c.extra.aaSponsored!.gas - c.extra.aaSponsoredLater!.gas).toBe(22_500);
     }
-  });
-  test('recorded spends parse and every link names a heuristic', () => {
-    const rows = stealthSpends();
-    expect(rows.length).toBeGreaterThan(0);
-    for (const r of rows) expect([null, 'registrant', 'same sender', 'payer submits', 'gas funder']).toContain(r.link);
   });
 });
 

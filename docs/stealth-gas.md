@@ -25,7 +25,7 @@ Default to an ERC-4337 paymaster paid in the token, on an EIP-7702-delegated ste
 - Pimlico requires 1.1 gwei against Sepolia's 15 wei; the self-run relayer is our second throwaway key. Scheme 1 is an EOA, so ERC-4337 needs EIP-7702 ([ERC-5564](https://eips.ethereum.org/EIPS/eip-5564)).
 
 ```sh
-bun run stealth-gas && bun run stealth-gas:usage && bun run stealth-gas:usage-heads && bun run stealth-gas:verify   # usage: archive RPC, about 40 min
+bun run stealth-gas && bun run stealth-gas:usage && bun run stealth-gas:summary && bun run stealth-gas:usage-heads && bun run stealth-gas:verify   # usage: archive RPC, about 40 min; rows stay in work/
 bun run stealth-gas:umbra-history && bun run stealth-gas:umbra-eth   # resumable; hours, Routescan quota
 bun run stealth-gas:sepolia check   # then 4337, 4337-network-fee, umbra, permit: spends from ~/.config/erc5564-bench keys
 ```

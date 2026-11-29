@@ -1,6 +1,6 @@
 // `bun run stealth-gas:usage-heads`: live, read-only, keyless. The block time of each chain's head in the recorded
-// usage rows, which date the spend sample. Writes data/stealth-gas/heads-usage.json.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+// spend sample, which date it. Writes data/stealth-gas/heads-usage.json.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { PoliteHttp } from '../chain-volume/http.ts';
 import { FRESHNESS_CHAINS } from '../freshness/run.ts';
 
@@ -8,17 +8,8 @@ const ROOT = new URL('../../', import.meta.url).pathname;
 const DIR = `${ROOT}data/stealth-gas/`;
 const http = new PoliteHttp({ minIntervalMs: 500 });
 
-/** Per chain, the newest head block the usage rows record. */
-export function usageHeads(dir = DIR) {
-  const heads: Record<string, number> = {};
-  for (const f of readdirSync(dir).filter(f => f.startsWith('usage-') && f.endsWith('.jsonl'))) {
-    for (const line of readFileSync(dir + f, 'utf8').trim().split('\n')) {
-      const r = JSON.parse(line);
-      if (typeof r.head === 'number') heads[r.chain] = Math.max(heads[r.chain] ?? 0, r.head);
-    }
-  }
-  return heads;
-}
+/** Per chain, the newest head block the spend sample records (data/stealth-gas/usage-summary.json). */
+export const usageHeads = (dir = DIR): Record<string, number> => JSON.parse(readFileSync(`${dir}usage-summary.json`, 'utf8')).heads;
 
 if (import.meta.main) {
   const out: Record<string, { head: number; time: string }> = {};

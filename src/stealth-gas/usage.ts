@@ -1,7 +1,8 @@
 // `bun run stealth-gas:usage`: how real stealth addresses paid for gas, from chain state alone.
 // ERC-5564, six mainnets: every announcement in the published feed is checked for a payment and every paid stealth
 // address is classified. Umbra: up to 20 most recent
-// TokenWithdrawal events per chain. Keyless archive RPC, read-only. Writes data/stealth-gas/usage-<chain>.jsonl.
+// TokenWithdrawal events per chain. Keyless archive RPC, read-only. Writes data/stealth-gas/census-<chain>.json and the spend
+// rows, which name third-party addresses, to the git-ignored work/stealth-gas/usage-<chain>.jsonl (`stealth-gas:summary` aggregates them).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { decodeAbiParameters, decodeFunctionData, encodeFunctionData, keccak256, pad, parseAbi, toHex, type Hex } from 'viem';
 import { PoliteHttp } from '../chain-volume/http.ts';
@@ -9,6 +10,7 @@ import { ANNOUNCEMENT_TOPIC, ANNOUNCER } from '../shared/announcer.ts';
 import { SOURCES } from '../real-announcements/fetch.ts';
 import { decodePage, FEED_CHAINS, manifestSchema, pagePath } from '../feed/format.ts';
 import { UMBRA } from './run.ts';
+import { ROWS_DIR } from './spends.ts';
 
 const OUT = new URL('../../data/stealth-gas/', import.meta.url).pathname;
 const http = new PoliteHttp({ minIntervalMs: 275 });
@@ -183,6 +185,7 @@ const UMBRA_DEPLOY: Record<string, number> = { ethereum: 12343914, base: 1076137
 
 if (import.meta.main) {
   mkdirSync(OUT, { recursive: true });
+  mkdirSync(ROWS_DIR, { recursive: true });
   const only = Bun.argv.slice(2).filter(a => !a.startsWith('-'));
   for (const chain of only.length ? only : Object.keys(SOURCES).filter(c => c !== 'sepolia')) {
     const c = new Chain(chain, SOURCES[chain]!.url);
@@ -207,6 +210,6 @@ if (import.meta.main) {
       lines.push(JSON.stringify({ ...r, head, source: new URL(c.url).host }));
     }
     console.log(chain, rows.length, rows.map(r => r.route).join(','));
-    writeFileSync(`${OUT}usage-${chain}.jsonl`, `${lines.join('\n')}\n`);
+    writeFileSync(`${ROWS_DIR}usage-${chain}.jsonl`, `${lines.join('\n')}\n`);
   }
 }

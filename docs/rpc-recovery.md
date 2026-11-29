@@ -5,13 +5,15 @@ Can a browser wallet recover announcements that a provider silently drops?
 Yes in these windows: a two-provider cross-check recovers every announcement Daybreak drops.
 
 <!-- generated:recovery-live -->
-| Live strategy | Accepted / expected logs | RPC POSTs | Third-provider pages | Wall time |
-| --- | ---: | ---: | ---: | ---: |
-| Daybreak, original-width diagnostic | 0 / 48 observed | 36 | 0 | 9.52 s to probe 34 pages |
-| Daybreak single | 0 / 48 | 70 | 0 | 18.69 s |
-| Daybreak + Tenderly, Sentio fallback | 48 / 48 | 181 | 39 | 31.25 s |
-| Tenderly single | 48 / 48 | 70 | 0 | 18.82 s |
-| Tenderly + Sentio, Pocket on standby | 48 / 48 | 142 | 0 | 28.76 s |
+| Live strategy | Accepted / expected logs | RPC POSTs | Third-provider pages | Request time, summed | Wall time, ≥270 ms between requests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Daybreak, original-width diagnostic | 0 / 48 observed | 36 | 0 | 3.21 s | 9.52 s to probe 34 pages |
+| Daybreak single | 0 / 48 | 70 | 0 | 5.91 s | 18.69 s |
+| Daybreak + Tenderly, Sentio fallback | 48 / 48 | 181 | 39 | 34.11 s | 31.25 s |
+| Tenderly single | 48 / 48 | 70 | 0 | 9.58 s | 18.82 s |
+| Tenderly + Sentio, Pocket on standby | 48 / 48 | 142 | 0 | 39.03 s | 28.76 s |
+
+One run per strategy, 2026-11-26. Wall time is mostly the client's own gap: 70 POSTs in a row wait at least 69 × 270 ms = 18.6 s.
 <!-- /generated:recovery-live -->
 
 ![Announcements accepted over wall time for each live strategy](figures/live-timeline.svg)

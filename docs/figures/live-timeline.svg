@@ -32,7 +32,7 @@
 </style>
 <rect class="bg" x="0" y="0" width="760" height="346" rx="6"/>
 <text x="20" y="30" class="title ink" text-anchor="start">Logs accepted over time</text>
-<text x="20" y="56" class="small muted" text-anchor="start">logs accepted, of 48</text>
+<text x="20" y="56" class="small muted" text-anchor="start">logs accepted, of 48; one run each, ≥270 ms between a client's requests to one endpoint</text>
 <line x1="60" y1="76" x2="60" y2="290" class="grid"/>
 <text x="60" y="310" class="small muted" text-anchor="middle">0</text>
 <line x1="197.1" y1="76" x2="197.1" y2="290" class="grid"/>
@@ -47,7 +47,7 @@
 <text x="52" y="81" class="small muted" text-anchor="end">48</text>
 <line x1="60" y1="290" x2="540" y2="290" class="axis"/>
 <line x1="60" y1="76" x2="60" y2="290" class="axis"/>
-<text x="540" y="330" class="small muted" text-anchor="end">seconds</text>
+<text x="540" y="330" class="small muted" text-anchor="end">seconds of paced wall time</text>
 <path d="M60.0,290.0 H68.6 H72.3 H76.0 H79.7 H83.3 H87.1 H90.7 H94.4 H98.1 H101.8 H105.6 H109.2 H112.9 H116.6 H120.3 H124.0 H127.7 H131.4 H135.1 H138.8 H142.5 H146.2 H149.9 H153.6 H157.3 H161.0 H164.7 H168.4 H172.1 H175.8 H179.5 H183.2 H186.9 H190.5 H194.2 H198.0 H201.7 H205.3 H209.1 H212.7 H216.5 H220.1 H223.8 H227.5 H231.2 H234.9 H238.6 H242.3 H246.2 H249.7 H253.4 H257.2 H260.8 H264.5 H268.2 H271.9 H276.3 H279.3 H283.0 H286.7 H290.4 H294.1 H297.8 H301.5 H305.2 H308.9 H312.6 H316.3 H316.3" class="s2" style="fill: none" stroke-width="2"/>
 <circle cx="316.3" cy="290" r="4" class="s2"><title>Daybreak alone: 0/48 at 18.69 s</title></circle>
 <line x1="552" y1="290" x2="570" y2="290" class="s2" stroke-width="2.5"/>

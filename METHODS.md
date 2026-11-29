@@ -56,6 +56,7 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 | RPC recovery | ≥270 ms between request starts |
 | Other live runs | ≥275 ms between request starts |
 | Stealth gas | ≥275 ms between request starts; retries after 2–64 s on HTTP 429 or 5xx |
+| Base rescan request sample, feed publish lag | ≥500 ms between request starts |
 | Weekly refresh | ≤4 requests/s per provider, hostnames of one operator together; ≤6,000 requests per endpoint set per chain |
 
 ### Weekly refresh
@@ -210,6 +211,13 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | --- | --- |
 | Queries | Provider and Tenderly: block header, receipt, Announcer logs over 1, 50 and 1,000 blocks and by block hash, the Announcement topic without an address, every Transfer log in the block, and USDC's |
 
+## Freshness
+
+| Item | Rule |
+| --- | --- |
+| Headers | `latest` and `finalized` every 12 s for 30 min, one keyless endpoint per chain; each sample polls the Announcer tail from finalized + 1 to latest |
+| Publish lag | Per `feed` branch commit, the lower finalized block of feeds A and B and its block time; staleness is head time minus it, just before the next commit and when measured, through raw.githubusercontent.com and jsDelivr |
+
 ## Sender lookup
 
 | Item | Rule |
@@ -226,8 +234,9 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Item | Rule |
 | --- | --- |
 | Windows | The [RPC-recovery windows](docs/rpc-recovery.md#windows) in 17 pages of four, a fresh process per run; warm catch-up starts after window 32 |
-| Remote feeds | `data/shared-feed/static/` at commit `7b78192`; slow raw GitHub edges make the sequential maxima |
-| RPC without pacing | The recorded samples minus the client's [pacing](#live-rpc) |
+| Remote feeds | `data/shared-feed/static/` at commit `7b78192`: the Tenderly- and Sentio-built feeds, byte-identical, on raw.githubusercontent.com and jsDelivr; 9 rounds per host, 2026-11-28; slow raw GitHub edges make the sequential maxima |
+| RPC without pacing | Rounds 1–3 of `evidence.json`, 2026-11-27, one provider: summed request time plus scan and verification, without the client's [pacing](#live-rpc) |
+| Bytes | Feed: decoded bodies, compressed wire bytes in brackets; RPC: decoded bodies |
 
 ### Decision budgets
 
@@ -288,7 +297,8 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Signature variants | High s, hedged nonces, passkeys and Safe signatures in [`derive.json`](data/seed-recovery/derive.json), recomputed by `bun test` |
 | Hardware signers | Ledger ([app-ethereum](https://github.com/LedgerHQ/app-ethereum/blob/692cf0f760171281234b75ae353ad1aa9e03cded/src/features/sign_message/ui_common_sign_message.c#L13-L16)) and Trezor ([firmware](https://github.com/trezor/trezor-firmware/blob/332283ea51a8628d2d9263dcaee5cb5792fdf0aa/crypto/ecdsa.c#L699-L716)) use RFC 6979; read, not run |
 | Assets | Every scheme-1 stealth address per chain, as if one wallet owned them all; token named by ERC-5564 metadata or a 54-byte `viewTag‖01‖token‖amount` layout; Transfer and ERC-1155 logs, 50 addresses per filter, ≤600 requests per chain |
-| Base rescan | First scheme-1 Base address in `data/feed/a`, from its announcement block to 63,389,864; Tenderly 1,000-block pages (Pocket wants a contract address, others cap lower or omit logs); resumable, one page repeated at a restart |
+| Base rescan | First scheme-1 Base address in `data/feed/a`, from its announcement block to 63,389,864; Tenderly 1,000-block pages (Pocket wants a contract address, others cap lower or omit logs); resumable, one page repeated at a restart. Records wall time only |
+| Base request time | The same two requests at 300 evenly spaced windows of that range, each timed; requests × their mean |
 | Token lists | Uniswap default list and CoinGecko's Base list, `balanceOf` through Multicall3, 500 per call |
 | Indexers | Blockscout v2, Routescan, Etherscan v2 without a key |
 

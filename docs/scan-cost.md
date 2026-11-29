@@ -2,7 +2,7 @@
 
 How long does a local ERC-5564 scan take?
 
-Nearly all of the ScopeLift SDK's scan time is pure-JS curve arithmetic. libsecp256k1 does the same check about 4× faster as WASM and 10–15× faster native.
+Nearly all of the ScopeLift SDK's scan time is pure-JS curve arithmetic. In Bun, libsecp256k1 does the same check 3.9× (i7-13700K) and 4.1× (Cortex-A76) faster as WASM, and 15.4× and 10.5× faster native.
 
 <!-- generated:scan-engines -->
 | Engine | Threads | i7-13700K, µs | Speed-up | Cortex-A76 node 1, µs | Speed-up |
@@ -17,7 +17,7 @@ Nearly all of the ScopeLift SDK's scan time is pure-JS curve arithmetic. libsecp
 | libsecp256k1 native | 4 | 8.4 | 57.2× | 50.8 | 34.4× |
 <!-- /generated:scan-engines -->
 
-Cells are the median over the 100k and 1M zero and sparse fixtures, which agree within 9% (one i7-13700K WASM 2-thread run: 14%). Scans are linear: 1M takes 9.9–10.7× as long as 100k ([`results.csv`](../data/scan-cost/results.csv)).
+Every rate here is JavaScriptCore (Bun) with `@noble/secp256k1` 2.3.0 as the JS curve. SDK and noble cells are n=2 per host, one zero and one sparse 100k run; WASM and native cells are the median over three of each at 100k and one of each at 1M, which agree within 9% (one i7-13700K WASM 2-thread run: 14%). Scans are linear: 1M takes 9.9–10.7× as long as 100k ([`results.csv`](../data/scan-cost/results.csv)).
 
 Caveats: thread rows leave out worker start and slice copy (up to 6.3 s at 1M); on aarch64, `secp256k1` 5.0.2 builds libsecp256k1 with 32-bit limbs, so the Cortex-A76 native rows may understate it; both hosts share cores with other work ([controls](../data/scan-cost/engines/)).
 

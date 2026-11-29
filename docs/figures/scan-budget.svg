@@ -32,7 +32,7 @@
 </style>
 <rect class="bg" x="0" y="0" width="800" height="757" rx="6"/>
 <text x="20" y="30" class="title ink" text-anchor="start">CPU per day to scan every announcement</text>
-<text x="20" y="54" class="small muted" text-anchor="start">CPU seconds per day, log scale; grey: OMR from the literature</text>
+<text x="20" y="54" class="small muted" text-anchor="start">CPU seconds per day, log scale; grey: OMR from the literature, timed on a server CPU, not a phone</text>
 <text x="84" y="80" class="label ink" text-anchor="start" font-weight="600">ScopeLift SDK as shipped</text>
 <text x="84" y="98" class="small muted" text-anchor="start">as each runtime ships it</text>
 <line x1="84" y1="110" x2="84" y2="360" class="grid"/>
@@ -133,11 +133,11 @@
 <line x1="447" y1="532" x2="469" y2="532" class="s1" stroke-width="2"/>
 <text x="477" y="537" class="label ink" text-anchor="start">i7-13700K Bun 32 µs</text>
 <line x1="64" y1="557" x2="86" y2="557" class="axis" stroke-width="1.5" stroke-dasharray="2 3"/>
-<text x="94" y="562" class="small muted" text-anchor="start">PerfOMR2 detector</text>
+<text x="94" y="562" class="small muted" text-anchor="start">PerfOMR2 detector, server CPU</text>
 <line x1="64" y1="578" x2="86" y2="578" class="axis" stroke-width="1.5" stroke-dasharray="7 3"/>
-<text x="94" y="583" class="small muted" text-anchor="start">DoS-PerfOMR detector</text>
+<text x="94" y="583" class="small muted" text-anchor="start">DoS-PerfOMR detector, server CPU</text>
 <line x1="64" y1="599" x2="86" y2="599" class="axis" stroke-width="1.5" stroke-dasharray="1 4"/>
-<text x="94" y="604" class="small muted" text-anchor="start">DoS-PerfOMR recipient</text>
+<text x="94" y="604" class="small muted" text-anchor="start">DoS-PerfOMR recipient, server CPU</text>
 <text x="20" y="651" class="label ink" text-anchor="start">Real chains, average announcements per day</text>
 <text x="20" y="677" class="small muted" text-anchor="start">ERC-5564 Announcer, first announcement to 2026-11-29</text>
 <rect x="137.7" y="708" width="160.3" height="14" class="band" rx="3"></rect>

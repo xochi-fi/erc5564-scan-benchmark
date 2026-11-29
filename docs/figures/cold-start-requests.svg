@@ -53,25 +53,25 @@
 <line x1="120" y1="384" x2="720" y2="384" class="axis"/>
 <text x="720" y="424" class="small muted" text-anchor="end">requests, log scale</text>
 <text x="110" y="99" class="label ink" text-anchor="end">Ethereum</text>
-<rect x="120" y="80" width="317" height="11" class="s2" rx="2"><title>Ethereum, Chainlist order: 1,299 requests, 1,556.2 s, 298 logs</title></rect>
-<rect x="120" y="93" width="71.6" height="11" class="s1" rx="2"><title>Ethereum, Probe-informed: 30 requests, 7.6 s, 298 logs</title></rect>
+<rect x="120" y="80" width="317" height="11" class="s2" rx="2"><title>Ethereum, Chainlist order: 1,299 requests, 1,556.2 s paced, 298 logs</title></rect>
+<rect x="120" y="93" width="71.6" height="11" class="s1" rx="2"><title>Ethereum, Probe-informed: 30 requests, 7.6 s paced, 298 logs</title></rect>
 <text x="110" y="149.5" class="label ink" text-anchor="end">Base</text>
-<rect x="121" y="125" width="433.5" height="9" class="s2" rx="2" fill-opacity="0.12" stroke-width="2"><title>Base, Chainlist order: 8,000 requests, 2,051.2 s, stopped after 457 logs</title></rect>
-<rect x="121" y="138" width="433.5" height="9" class="s1" rx="2" fill-opacity="0.12" stroke-width="2"><title>Base, Probe-informed: 8,000 requests, 2,334.1 s, stopped after 462 logs</title></rect>
-<rect x="120" y="150" width="481.8" height="11" class="s3" rx="2"><title>Base, Parallel backfill: 16,296 requests, 1,659.4 s, 679 logs</title></rect>
+<rect x="121" y="125" width="433.5" height="9" class="s2" rx="2" fill-opacity="0.12" stroke-width="2"><title>Base, Chainlist order: 8,000 requests, 2,051.2 s paced, stopped after 457 logs</title></rect>
+<rect x="121" y="138" width="433.5" height="9" class="s1" rx="2" fill-opacity="0.12" stroke-width="2"><title>Base, Probe-informed: 8,000 requests, 2,334.1 s paced, stopped after 462 logs</title></rect>
+<rect x="120" y="150" width="481.8" height="11" class="s3" rx="2"><title>Base, Parallel backfill: 16,296 requests, 1,659.4 s paced, 679 logs</title></rect>
 <text x="110" y="187" class="label ink" text-anchor="end">Arbitrum One</text>
-<rect x="120" y="168" width="124.9" height="11" class="s2" rx="2"><title>Arbitrum One, Chainlist order: 68 requests, 16.9 s, 19 logs</title></rect>
-<rect x="120" y="181" width="107.4" height="11" class="s1" rx="2"><title>Arbitrum One, Probe-informed: 52 requests, 14.2 s, 19 logs</title></rect>
+<rect x="120" y="168" width="124.9" height="11" class="s2" rx="2"><title>Arbitrum One, Chainlist order: 68 requests, 16.9 s paced, 19 logs</title></rect>
+<rect x="120" y="181" width="107.4" height="11" class="s1" rx="2"><title>Arbitrum One, Probe-informed: 52 requests, 14.2 s paced, 19 logs</title></rect>
 <text x="110" y="231" class="label ink" text-anchor="end">OP Mainnet</text>
-<rect x="120" y="212" width="389.2" height="11" class="s2" rx="2"><title>OP Mainnet, Chainlist order: 3,930 requests, 1,104.9 s, 2 logs</title></rect>
-<rect x="120" y="225" width="90.3" height="11" class="s1" rx="2"><title>OP Mainnet, Probe-informed: 40 requests, 10.5 s, 2 logs</title></rect>
+<rect x="120" y="212" width="389.2" height="11" class="s2" rx="2"><title>OP Mainnet, Chainlist order: 3,930 requests, 1,104.9 s paced, 2 logs</title></rect>
+<rect x="120" y="225" width="90.3" height="11" class="s1" rx="2"><title>OP Mainnet, Probe-informed: 40 requests, 10.5 s paced, 2 logs</title></rect>
 <text x="110" y="275" class="label ink" text-anchor="end">Gnosis</text>
-<rect x="120" y="256" width="394.5" height="11" class="s2" rx="2"><title>Gnosis, Chainlist order: 4,268 requests, 4,297.1 s, 3 logs</title></rect>
-<rect x="120" y="269" width="79.7" height="11" class="s1" rx="2"><title>Gnosis, Probe-informed: 34 requests, 17.0 s, 3 logs</title></rect>
+<rect x="120" y="256" width="394.5" height="11" class="s2" rx="2"><title>Gnosis, Chainlist order: 4,268 requests, 4,297.1 s paced, 3 logs</title></rect>
+<rect x="120" y="269" width="79.7" height="11" class="s1" rx="2"><title>Gnosis, Probe-informed: 34 requests, 17.0 s paced, 3 logs</title></rect>
 <text x="110" y="319" class="label ink" text-anchor="end">Polygon PoS</text>
-<rect x="120" y="300" width="390.7" height="11" class="s2" rx="2"><title>Polygon PoS, Chainlist order: 4,026 requests, 1,034.7 s, 9 logs</title></rect>
-<rect x="120" y="313" width="90.3" height="11" class="s1" rx="2"><title>Polygon PoS, Probe-informed: 40 requests, 11.9 s, 9 logs</title></rect>
+<rect x="120" y="300" width="390.7" height="11" class="s2" rx="2"><title>Polygon PoS, Chainlist order: 4,026 requests, 1,034.7 s paced, 9 logs</title></rect>
+<rect x="120" y="313" width="90.3" height="11" class="s1" rx="2"><title>Polygon PoS, Probe-informed: 40 requests, 11.9 s paced, 9 logs</title></rect>
 <text x="110" y="363" class="label ink" text-anchor="end">Sepolia</text>
-<rect x="120" y="344" width="135.5" height="11" class="s2" rx="2"><title>Sepolia, Chainlist order: 80 requests, 66.2 s, 1,039 logs</title></rect>
-<rect x="120" y="357" width="71.6" height="11" class="s1" rx="2"><title>Sepolia, Probe-informed: 30 requests, 8.0 s, 1,039 logs</title></rect>
+<rect x="120" y="344" width="135.5" height="11" class="s2" rx="2"><title>Sepolia, Chainlist order: 80 requests, 66.2 s paced, 1,039 logs</title></rect>
+<rect x="120" y="357" width="71.6" height="11" class="s1" rx="2"><title>Sepolia, Probe-informed: 30 requests, 8.0 s paced, 1,039 logs</title></rect>
 </svg>

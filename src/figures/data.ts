@@ -123,6 +123,17 @@ export function bestRetrieval(chain: string): any {
 export const perMonth = (retrieval: any) =>
   retrieval.result.count / ((Date.parse(retrieval.measuredAt) - Date.parse(retrieval.result.firstTime)) / (30.44 * 86400_000));
 
+/** Parallel Base retrieval: four workers (METHODS "Chain volume"), each paced per host. */
+export const PARALLEL_WORKERS = 4;
+/** A chain's backfill by requests and summed request time; paced wall time and the idle share of worker time are secondary. */
+export function backfillCost(chain: string) {
+  const run = bestRetrieval(chain);
+  const workers = run.strategy === 'parallel' ? PARALLEL_WORKERS : 1;
+  const probe = readJson(`data/chain-volume/probe/${chain}.json`).endpoints.reduce((n: number, e: any) => n + e.requests, 0) as number;
+  return { measuredAt: run.measuredAt as string, strategy: run.strategy as string, requests: run.result.requests as number, requestMs: run.result.fetchMs as number,
+    wallMs: run.result.totalMs as number, workers, idleShare: 1 - run.result.fetchMs / (workers * run.result.totalMs), probeRequests: probe };
+}
+
 /** Weekly refresh: the 2026-11-26 baseline plus every agreed increment in data/chain-volume/refresh/. */
 export const refreshSnapshots = (): RefreshSnapshot[] => loadSnapshots(path('data/chain-volume'));
 export const chainLatest = (chain: string): ChainState => chainState(loadBaseline(path('data/chain-volume'), chain), refreshSnapshots());
@@ -184,6 +195,13 @@ export function recoveryTimeline(name: string, mode: string) {
   const points = (run.windows as any[]).map(w => ({ ms: ends.get(w.from)!, accepted: (accepted += w.accepted.length) }));
   return { elapsedMs: run.elapsedMs as number, points };
 }
+/** Minimum gap between request starts per endpoint in the browser client (METHODS "Live RPC"). */
+export const RECOVERY_PACING_MS = 270;
+/** Summed resource-timing duration of a live run's requests, and its start time. */
+export function recoveryRequestTime(name: string, mode: string) {
+  const run = readJson(`data/rpc-recovery/${name}-${mode}.json`);
+  return { startedAt: run.startedAt as string, requestMs: (run.resourceTimings as { duration: number }[]).reduce((n, t) => n + t.duration, 0) };
+}
 export function recoveryReference() {
   const ref = readJson('data/rpc-recovery/reference.json');
   return { windows: ref.windows.length as number, expected: (ref.expected as unknown[]).length, pageBlocks: ref.scope.pageBlocks as number };
@@ -225,6 +243,20 @@ export function rpcUnpaced(host = '') {
     return { busyMs, waitMs: s.elapsedMs - busyMs, elapsedMs: s.elapsedMs };
   });
   return { cold: of('cold'), warm: of('warm') };
+}
+
+/** Remote feed against live RPC on one host: what each arm counts, its date and its sample size. */
+export function feedComparison(host: string) {
+  const rpcDir = host === 'bazzite' ? '' : host;
+  const remote = readJson(`data/shared-feed/remote/${host}/summary.json`);
+  const header = JSON.parse(readFileSync(path(`data/shared-feed/remote/${host}/samples.jsonl`), 'utf8').split('\n', 1)[0]!);
+  const rpc = rpcUnpaced(rpcDir).cold;
+  const r = feedSummary(rpcDir)['rpc-cold'], f = remote.summaries['remote-concurrent-cold'] as RemoteSummary;
+  return {
+    feed: { startedAt: header.startedAt as string, n: remote.rounds as number, ms: f.elapsedMs[0]!, gets: f.gets[0]!, bytes: f.responseBytes[0]!, wireBytes: f.wireBytes[0]!,
+      hosts: (remote.urls as string[]).map(u => new URL(u).host) },
+    rpc: { startedAt: feedEvidence(rpcDir).startedAt as string, n: rpc.length, ms: median(rpc.map(x => x.busyMs))!, posts: r.posts[0]!, bytes: median(r.responseBytes)! },
+  };
 }
 
 // ---- scan engines -------------------------------------------------------------
@@ -366,6 +398,22 @@ export function stealthGas() {
   });
 }
 
+/**
+ * Ethereum gas options against a price cap: the fee each block of the spam-cost fee window (base fee plus its
+ * 10th-percentile tip) would give the dearest option, the median price used in the table, and the price where it reaches `capUsd`.
+ */
+export function stealthFeeWindow(capUsd = 0.02) {
+  const d = readJson('data/spam-cost/ethereum.json');
+  const f = spamCost().chains.find(c => c.chain === 'ethereum')!;
+  const base = d.fees.result.baseFeePerGas.slice(0, -1).map((h: string) => Number(BigInt(h))) as number[];
+  const prices = base.map((b, i) => b + Number(BigInt(d.fees.result.reward[i][0])));
+  const extra = stealthGas().find(c => c.chain === 'ethereum')!.extra;
+  const [option, dearest] = Object.entries(extra).sort((a, b) => b[1]!.usd! - a[1]!.usd!)[0]!;
+  const median = f.baseFeeWei + f.tipWei, capWei = median * capUsd / dearest!.usd!;
+  return { measuredAt: d.measuredAt as string, blocks: prices.length, option, usd: dearest!.usd!, medianWei: median, capWei,
+    minWei: Math.min(...prices), maxWei: Math.max(...prices), under: prices.filter(p => p < capWei).length, ethUsd: f.nativeUsd! };
+}
+
 export interface StealthSpend {
   chain: string; kind: 'erc5564' | 'umbra'; s: string; route: string; payer?: string; dest?: string; funder?: string | null; spendFrom?: string;
   destRegistrant: boolean | null; funderRegistrant: boolean | null;
@@ -374,7 +422,7 @@ export interface StealthSpend {
  * Recorded spends (bun run stealth-gas:usage). `link` ties the spend to a known address: Kovács and Seres heuristics
  * 6.1 (registrant) and 6.2 (same sender), the payer submitting the spend, or a gas funder. `clustered`: heuristic 6.3.
  */
-export function stealthSpends(): (StealthSpend & { link: string | null; clustered: boolean })[] {
+export function stealthSpends(): (StealthSpend & { link: string | null; study: '6.1' | '6.2' | null; clustered: boolean })[] {
   const rows: StealthSpend[] = readdirSync(path('data/stealth-gas')).filter(f => f.startsWith('usage-')).sort()
     .flatMap(f => readFileSync(path(`data/stealth-gas/${f}`), 'utf8').trim().split('\n').map(l => JSON.parse(l)));
   const count = (key: (r: StealthSpend) => string | null | undefined) => {
@@ -388,7 +436,9 @@ export function stealthSpends(): (StealthSpend & { link: string | null; clustere
     const link = r.destRegistrant ? 'registrant' : r.dest && r.dest === r.payer ? 'same sender'
       : r.payer && r.spendFrom === r.payer ? 'payer submits'
       : ownFunder && (ownFunder === r.dest || r.funderRegistrant || byFunder(r, ownFunder) > 1) ? 'gas funder' : null;
-    return { ...r, link, clustered: byDest(r, r.dest) > 1 };
+    // Kovács and Seres's own heuristics, without the payer and funder rules this study adds.
+    const study = r.destRegistrant ? '6.1' : r.dest && r.dest === r.payer ? '6.2' : null;
+    return { ...r, link, study, clustered: byDest(r, r.dest) > 1 };
   });
 }
 
@@ -431,13 +481,15 @@ export function stealthLinkage() {
     const rate = (t: typeof strata[number]) => (t.spent ? t.linked / t.spent : 0);
     const bound = (side: 0 | 1) => (t: typeof strata[number]) => (t.examined < t.addresses ? wilson(t.linked, t.spent)[side] : rate(t));
     const mid = estimate(rate), lo = estimate(bound(0)), hi = estimate(bound(1));
+    // Unresolved spends counted as never linked, and as all linked.
+    const none = estimate(t => t.linked / (t.spent + t.unresolved || 1)), all = estimate(t => (t.linked + t.unresolved) / (t.spent + t.unresolved || 1));
     const combined = (e: { linked: number; spent: number }) => (token.linked + e.linked) / (token.withdrawals + e.spent);
     return {
       chain, erc5564: { n: erc.length, linked: erc.filter(r => r.link).length },
       token: { n: token.withdrawals as number, linked: token.linked as number },
       eth: { n: eth.spent as number, linked: eth.linked as number, examined: eth.examined as number, addresses: eth.stealthAddresses as number,
         unresolved: (eth.unresolved ?? 0) as number, sampled, rate: mid.linked / mid.spent, interval: [lo.linked / lo.spent, hi.linked / hi.spent] as [number, number] },
-      combined: { rate: combined(mid), interval: [combined(lo), combined(hi)] as [number, number] },
+      combined: { rate: combined(mid), interval: [combined(lo), combined(hi)] as [number, number], unresolvedBounds: [combined(none), combined(all)] as [number, number] },
       study: KOVACS_SERES[chain] ?? null,
     };
   });
@@ -487,6 +539,8 @@ export interface Freshness {
   tailBlocks: number; tailRequests: number; tailBytes: number; tailMs: number;
   /** Block numbers seen as `latest` with two different hashes. */
   reorgs: number; errors: number;
+  /** Sample window, ISO times, and tail polls with their announcements. */
+  from: string; to: string; tailPolls: number; tailLogs: number;
 }
 /** Header sampling and RPC tail polls from data/freshness/ (bun run freshness). */
 export function freshness(): Freshness[] {
@@ -518,6 +572,9 @@ export function freshness(): Freshness[] {
       tailBytes: median(ok.map((s: any) => s.tail.reduce((n: number, t: any) => n + t.bytes, 0)))!,
       tailMs: median(ok.map((s: any) => s.tail.reduce((n: number, t: any) => n + t.ms, 0)))!,
       reorgs, errors: d.samples.length - ok.length,
+      from: new Date(first).toISOString(), to: new Date(last).toISOString(),
+      tailPolls: d.samples.filter((s: any) => s.tail.length).length,
+      tailLogs: d.samples.reduce((n: number, s: any) => n + s.tail.reduce((m: number, t: any) => m + (t.logs?.length ?? 0), 0), 0),
     };
   });
 }
@@ -570,3 +627,38 @@ export const seedDerive = () => readJson<{ rows: { wallet: string; variant: stri
 export const seedRecovery = (): Record<string, any>[] => Object.keys(CHAIN_LABELS).map(c => readJson(`data/seed-recovery/${c}.json`));
 export const seedBase = () => readJson('data/seed-recovery/base-scan.json');
 export const seedWallets = () => readJson('data/seed-recovery/wallets.json');
+/** base-scan.ts waits this long between request starts (src/seed-recovery/base-scan.ts). */
+export const RESCAN_PACING_MS = 275;
+/**
+ * The one-address Base rescan: requests; request time estimated from a timed sample of the same request across the
+ * same history (base-latency.ts), since the scan recorded only wall time; and the share of that wall time the pacing floor alone accounts for.
+ */
+export function seedRescan() {
+  const scan = seedBase().scan, sample = readJson('data/seed-recovery/base-latency.json');
+  return { measuredAt: seedBase().measuredAt as string, requests: scan.requests as number, span: scan.span as number, share: scan.share as number,
+    wallMs: scan.minutes * 60_000, pacingShare: scan.requests * RESCAN_PACING_MS / (scan.minutes * 60_000),
+    requestMs: scan.requests * sample.meanMs, sample: { measuredAt: sample.measuredAt as string, n: sample.requests as number, meanMs: sample.meanMs as number, host: sample.host as string } };
+}
+/** Unannounced-token census per chain: addresses with one, addresses checked, and the share of the chain's history the Transfer pass covered. */
+export function seedCensus() {
+  return seedRecovery().map(c => {
+    const t = c.assets.transfers;
+    return { chain: c.chain as string, hit: t.addressesWithUnannounced as number, of: c.assets.stealthAddresses as number,
+      covered: (t.coveredTo - t.from + 1) / (t.to - t.from + 1), complete: t.complete as boolean, measuredAt: c.measuredAt as string };
+  });
+}
+
+// ---- feed publishing --------------------------------------------------------------
+
+/** How far the published feed trailed head (bun run freshness:publish-lag): per chain, staleness just before each commit and when measured. */
+export function publishLag() {
+  const d = readJson('data/freshness/publish-lag.json');
+  const commits = (d.commits as { at: string }[]).map(c => Date.parse(c.at) / 1000);
+  const gaps = commits.slice(1).map((t, i) => t - commits[i]!);
+  const chains = Object.entries(d.chains as Record<string, any>).map(([chain, c]) => {
+    const behind = [...c.published.slice(0, -1).map((p: any, i: number) => commits[i + 1]! - p.finalizedTime), c.now.raw.secondsBehind as number];
+    return { chain, behind, now: c.now.raw as { finalized: number; blocksBehind: number; secondsBehind: number }, atCommit: c.published.map((p: any) => Date.parse(p.at) / 1000 - p.finalizedTime) as number[] };
+  });
+  const cache = (name: string) => Number(/s-maxage=(\d+)/.exec(d.chains.base.now[name].cacheControl ?? '')?.[1] ?? /max-age=(\d+)/.exec(d.chains.base.now[name].cacheControl ?? '')?.[1]);
+  return { measuredAt: d.measuredAt as string, cron: d.cron as string, commits: d.commits as { at: string }[], gaps, chains, cdnCacheS: { raw: cache('raw'), jsdelivr: cache('jsdelivr') } };
+}

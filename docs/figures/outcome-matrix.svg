@@ -103,23 +103,23 @@
 <circle cx="540" cy="500" r="1.5" class="grid"></circle>
 <circle cx="650" cy="500" r="1.5" class="grid"></circle>
 <circle cx="650" cy="500" r="7" class="s3"><title>Resume after fallback recovers: complete, two sources; 48/48 · 167 POST</title></circle>
-<text x="20" y="544" class="label muted" text-anchor="start">Static feeds</text>
+<text x="20" y="544" class="label muted" text-anchor="start">Static feeds, loopback replay</text>
 <line x1="20" y1="552" x2="740" y2="552" class="grid"/>
-<text x="340" y="579" class="label ink" text-anchor="end">Two independent feeds</text>
+<text x="340" y="579" class="label ink" text-anchor="end">Two feeds</text>
 <circle cx="430" cy="574" r="1.5" class="grid"></circle>
 <circle cx="540" cy="574" r="1.5" class="grid"></circle>
 <circle cx="650" cy="574" r="1.5" class="grid"></circle>
-<circle cx="650" cy="574" r="7" class="s3"><title>Two independent feeds: complete, two sources; 48/48 · 36 GET</title></circle>
+<circle cx="650" cy="574" r="7" class="s3"><title>Two feeds: complete, two sources; 48/48 · 36 GET</title></circle>
 <text x="340" y="605" class="label ink" text-anchor="end">One feed that dropped every log</text>
 <circle cx="430" cy="600" r="1.5" class="grid"></circle>
 <circle cx="540" cy="600" r="1.5" class="grid"></circle>
 <circle cx="650" cy="600" r="1.5" class="grid"></circle>
 <circle cx="430" cy="600" r="6" class="s2 hollow" stroke-width="2.5"><title>One feed that dropped every log: missed logs, single source; 0/48 found, ended without error · 18 GET</title></circle>
-<text x="340" y="631" class="label ink" text-anchor="end">Empty feed plus independent feed</text>
+<text x="340" y="631" class="label ink" text-anchor="end">Empty feed plus a second feed</text>
 <circle cx="430" cy="626" r="1.5" class="grid"></circle>
 <circle cx="540" cy="626" r="1.5" class="grid"></circle>
 <circle cx="650" cy="626" r="1.5" class="grid"></circle>
-<circle cx="540" cy="626" r="7" class="s1"><title>Empty feed plus independent feed: held, two sources; stopped at group 1/17, 48 pending · 8 GET</title></circle>
+<circle cx="540" cy="626" r="7" class="s1"><title>Empty feed plus a second feed: held, two sources; stopped at group 1/17, 48 pending · 8 GET</title></circle>
 <text x="340" y="657" class="label ink" text-anchor="end">Resume with corrected source</text>
 <circle cx="430" cy="652" r="1.5" class="grid"></circle>
 <circle cx="540" cy="652" r="1.5" class="grid"></circle>

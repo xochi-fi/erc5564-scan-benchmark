@@ -1,8 +1,11 @@
 # ERC-5564 scan benchmark
 
+<!-- generated:decision -->
 > **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree.\
 > At current volume OMR costs servers more than it saves phones.\
+> The feed-plus-tail client is a tested state model, not a live client; its tail saw no real announcements in 1,049 live polls.\
 > [Decision](docs/shared-feed.md#decision)
+<!-- /generated:decision -->
 
 For wallet and SDK developers ([guidance](docs/chain-volume.md#wallet-guidance)) and RPC operators ([omissions](docs/rpc-recovery.md)).
 
@@ -10,14 +13,16 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 
 ## Findings
 
-1. 0.5 ms (i7-13700K), 0.54 ms (iPhone 17 Pro), 1.7 ms (Cortex-A76) per announcement with the ScopeLift SDK, 6–15× less with WASM or native libsecp256k1: scanning is cheap.
-2. 28 min, 16,296 requests: keyless Base backfill. Other chains take seconds.
-3. 0 of 48: Base announcements Daybreak returns, without error. Two providers recover all.
-4. 0.34 s vs 6.9 s: cold rescan, two remote feeds vs live RPC without pacing.
-5. $435 a day buys 1M spam announcements on any measured chain.
-6. 0 wrong answers from 149 keyless endpoints to a sender's ERC-6538 lookup.
-7. Gas for a stealth address costs under two cents; the destination and the relayer are what link it.
-8. Seed-only restore: announcements, payments and native balances in seconds; tokens no announcement names take a 7.3 h log rescan per Base address.
+<!-- generated:findings -->
+1. 0.48 ms (i7-13700K), 1.75 ms (Cortex-A76) per announcement with the ScopeLift SDK in Bun, 0.54 ms on an iPhone 17 Pro (DuckDuckGo); libsecp256k1 is 3.9× and 4.1× faster as WASM, 15.4× and 10.5× native, 6.2× as WASM on the phone. JavaScriptCore and @noble/secp256k1 only; SDK n=2 per host at 100k, 2026-11-28.
+2. 16,296 requests and 48 min of summed request time: keyless Base backfill, 2026-11-26, one run, not counting the 633-request probe that chose the endpoints. Paced wall time 28 min over 4 workers, 57% of it idle. Other chains take seconds.
+3. 0 of 48: Base announcements Daybreak returns, without error, in 68 replayed 1,000-block windows (2026-11-26, one run per strategy). Two providers recover all.
+4. 0.34 s vs 6.9 s to replay 68 selected 1,000-block Base windows (48 announcements): one feed on two hosts, 36 GETs (n=9, 2026-11-28), against one RPC provider's 71 POSTs without pacing (n=3, 2026-11-27). The published feed's full history: 65 GETs and 6.9 s for 7 chains, one after another (2026-11-28).
+5. $435 a day buys 1M batched spam announcements on the dearest of 7 measured chains (Ethereum, one fee snapshot, 2026-11-28).
+6. 0 wrong and 0 empty in 1,086 answers to a sender's ERC-6538 lookup from 113 of 149 keyless endpoints; the other 568 calls errored (2026-11-28).
+7. Gas for a stealth address costs under two cents on Ethereum at the 2026-11-28 median fee (0.046 gwei); the dearest option passes two cents above 0.048 gwei, and that 1,024-block window ran 0.034–0.066 gwei. 33 of 55 spends link to a known address, 14 under the 2023 study's two heuristics; 23 payers, one with 17.
+8. Seed-only restore gets announcements, payments and native balances in seconds. Tokens no announcement names reached 36 of 315 addresses on 5 fully scanned mainnets (2026-11-28; Base 1 of 382 in 0.08% of its history); a Base log rescan of the oldest address is 93,144 requests, about 2.7 h of request time (7.3 h paced).
+<!-- /generated:findings -->
 
 ![Outcome per strategy, fault and endpoint](docs/figures/outcome-matrix.svg)
 

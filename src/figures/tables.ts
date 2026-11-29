@@ -9,12 +9,13 @@ import {
   spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER,
   seedDerive, seedRecovery, seedBase, seedWallets,
+  backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, feedComparison, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
 import { median } from '../shared/stats.ts';
 import { latestEntries } from '../sender-lookup/registry.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
-import { byMachine, entries, hostByLabel, hostName, machineName, norm, type Entry } from '../device-bench/recorded.ts';
+import { HOSTS, byMachine, entries, hostByLabel, hostName, hostOf, machineName, norm, type Entry } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -138,13 +139,13 @@ function chainVolumeTable() {
       + (whole ? `; ${whole} took the whole history` : ' (none took the whole history)')
       + (excluded ? ` (one ${excluded.span}-block value excluded: a head-lag artifact, see caveats)` : '');
     const ok = (r: any) => `OK${parallel?.result.success && r === best ? ', parallel' : r.comparison?.exact ? ', exact' : ''}`;
-    const bestCell = `${ok(best)}: ${duration(best.result.totalMs)}, ${n(best.result.requests)} requests, ${n(best.result.responseBytes / 1024)} KiB`;
+    const bestCell = `${ok(best)}: ${n(best.result.requests)} requests, ${duration(best.result.fetchMs)} of request time (${duration(best.result.totalMs)} paced), ${n(best.result.responseBytes / 1024)} KiB`;
     const naiveCell = naive.result.success
-      ? `${ok(naive)}: ${duration(naive.result.totalMs)}, ${n(naive.result.requests)} requests`
+      ? `${ok(naive)}: ${n(naive.result.requests)} requests, ${duration(naive.result.totalMs)} paced`
       : (() => {
         const stopped = Number(/at block (\d+)/.exec(naive.result.failure)![1]);
         const share = (stopped - naive.result.fromBlock) / (naive.result.toBlock - naive.result.fromBlock);
-        return `FAILED: ${n(naive.result.requests)}-request budget spent at ${Math.round(share * 100)}% of history (${duration(naive.result.totalMs)}, ${n(naive.result.count)} announcements so far)`;
+        return `FAILED: ${n(naive.result.requests)}-request budget spent at ${Math.round(share * 100)}% of history (${duration(naive.result.totalMs)} paced, ${n(naive.result.count)} announcements so far)`;
       })();
     return [CHAIN_LABELS[chain]!, n(Number(row.deployBlock)), `**${n(best.result.count)}**: ${notes.sources}`,
       `${n(best.result.firstBlock)}${date(best.result.firstTime)} - ${n(best.result.lastBlock)}${date(best.result.lastTime)}`,
@@ -230,17 +231,21 @@ export const LIVE_RECOVERY: [string, string, string][] = [
 ];
 function recoveryLiveTable() {
   const { expected } = recoveryReference();
-  return table(['Live strategy', 'Accepted / expected logs', 'RPC POSTs', 'Third-provider pages', 'Wall time'],
-    ['l', 'r', 'r', 'r', 'r'],
+  const s = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
+  const rows = table(['Live strategy', 'Accepted / expected logs', 'RPC POSTs', 'Third-provider pages', 'Request time, summed', `Wall time, ≥${RECOVERY_PACING_MS} ms between requests`],
+    ['l', 'r', 'r', 'r', 'r', 'r'],
     LIVE_RECOVERY.map(([name, mode, label]) => {
       const run = recoveryRun(name, mode);
-      const seconds = `${(run.elapsedMs / 1000).toFixed(2)} s`;
+      const busy = s(recoveryRequestTime(name, mode).requestMs);
       if (mode === 'probe') {
         const pages = readJson(`data/rpc-recovery/${name}-${mode}.json`).windows.length;
-        return [label, `${run.observed} / ${expected} observed`, String(run.requests), String(run.fallbackWindows), `${seconds} to probe ${pages} pages`];
+        return [label, `${run.observed} / ${expected} observed`, String(run.requests), String(run.fallbackWindows), busy, `${s(run.elapsedMs)} to probe ${pages} pages`];
       }
-      return [label, `${run.observed} / ${expected}`, String(run.requests), String(run.fallbackWindows), seconds];
+      return [label, `${run.observed} / ${expected}`, String(run.requests), String(run.fallbackWindows), busy, s(run.elapsedMs)];
     }));
+  const single = recoveryRun('live-healthy-single', 'single');
+  const dates = [...new Set(LIVE_RECOVERY.map(([name, mode]) => recoveryRequestTime(name, mode).startedAt.slice(0, 10)))].join(', ');
+  return `${rows}\n\nOne run per strategy, ${dates}. Wall time is mostly the client's own gap: ${single.requests} POSTs in a row wait at least ${single.requests - 1} × ${RECOVERY_PACING_MS} ms = ${((single.requests - 1) * RECOVERY_PACING_MS / 1000).toFixed(1)} s.`;
 }
 export const FAULTS: [string, string, string][] = [
   ['fixture-omission-single', 'single', 'Silent omission, single'],
@@ -289,11 +294,16 @@ function feedTable() {
       const r = rpc[`rpc-${mode}`];
       rows.push([label, MODE[mode]!, feedSpread(seq.elapsedMs), feedSpread(con.elapsedMs), feedSpread(rpcUnpaced(rpcDir)[mode].map(row => row.busyMs)),
         `${one(seq.gets, 'gets')} / ${one(r.posts, 'posts')}`,
-        `${fixed(one(seq.wireBytes, 'wire bytes'), 0)} / ${fixed(one(r.responseBytes, 'response bytes'), 0)}`]);
+        `${fixed(one(seq.responseBytes, 'response bytes'), 0)} (${fixed(one(seq.wireBytes, 'wire bytes'), 0)}) / ${fixed(one(r.responseBytes, 'response bytes'), 0)}`]);
     }
   }
-  return table(['Host', 'Mode', 'Feed, sequential GETs (ms)', 'Feed, concurrent GETs (ms)', 'RPC without pacing (ms)', 'GET / POST',
-    'Bytes, feed compressed / RPC'], ['l', 'l', 'r', 'r', 'r', 'r', 'r'], rows);
+  const runs = REMOTE_HOSTS.map(host => feedComparison(host));
+  const day = (iso: string) => iso.slice(0, 10);
+  const { feed, rpc } = runs[0]!;
+  return `${table(['Host', 'Mode', 'Feed, sequential GETs (ms)', 'Feed, concurrent GETs (ms)', 'RPC request, scan and verify time, unpaced (ms)', 'GET / POST',
+    'Decoded bytes, feed (compressed) / RPC'], ['l', 'l', 'r', 'r', 'r', 'r', 'r'], rows)}\n\n`
+    + `Median [min–max]. Feed: ${feed.n} runs per host on ${[...new Set(runs.map(r => day(r.feed.startedAt)))].join(', ')}; RPC: ${rpc.n} runs per host on ${[...new Set(runs.map(r => day(r.rpc.startedAt)))].join(', ')}, one provider. `
+    + `The two feeds are one commit's identical files on ${feed.hosts.join(' and ')}; RPC wire bytes were not recorded.`;
 }
 
 
@@ -333,6 +343,54 @@ function feedBuildTable() {
 
 // ---- README summary tables ----------------------------------------------------
 
+const x1 = (v: number) => `${fixed(v, 1)}×`;
+/** The iPhone reference run: its SDK and WASM rates and the day it ran. */
+export function phoneRun() {
+  const label = HOSTS.find(h => h.browser && h.reference)!;
+  const e = entries(benchResults()).find(x => hostOf(x.device)?.label === label.label && x.jit === 'on')!;
+  const day = benchResults().filter(r => hostOf(r.device)?.label === label.label).map(r => String(r.startedAt ?? r.runs?.[0]?.startedAt ?? '')).sort()[0]!.slice(0, 10);
+  return { name: label.short, browser: e.browser.replace(/\s*\d[\d.]*.*$/, ''), sdk: e.ms.sdk!, wasm: e.ms.wasm!, day };
+}
+/** README findings: one line each, every number from the loaders the pages use, with what it counts, its date and its sample size. */
+export function findings(): string[] {
+  const [i7, a76] = engineHeadlines(), phone = phoneRun();
+  const sdkN = scanEngines().filter(r => r.host === i7!.host && r.engine === 'sdk').reduce((n, r) => n + r.samples, 0);
+  const engineDay = readJson(`data/scan-cost/engines/${i7!.host}/sdk-crypto-noble/run.json`).startedAt.slice(0, 10);
+  const b = backfillCost('base');
+  const { expected, windows } = recoveryReference();
+  const daybreak = recoveryRun('live-daybreak-single', 'single'), cross = recoveryRun('live-daybreak-cross', 'cross');
+  const { feed, rpc } = feedComparison(REMOTE_HOSTS[0]!);
+  const seed = seedRecovery();
+  const spam = spamCost(), dearest = [...spam.chains].sort((x, y) => (y.usdPerAnnouncement ?? 0) - (x.usdPerAnnouncement ?? 0))[0]!;
+  const { endpoints, recorded } = senderLookup();
+  const sum = (k: 'correct' | 'error' | 'wrong' | 'empty') => fixed(endpoints.reduce((n, e) => n + e[k], 0), 0);
+  const w = stealthFeeWindow(), g = (wei: number) => fixed(wei / 1e9, 3);
+  const spends = stealthSpends().filter(r => r.kind === 'erc5564' && r.route !== 'unspent');
+  const payers = new Map<string, number>();
+  for (const r of spends) payers.set(r.payer!, (payers.get(r.payer!) ?? 0) + 1);
+  const census = seedCensus().filter(r => r.chain !== 'sepolia' && r.complete), base = seedCensus().find(r => r.chain === 'base')!, rescan = seedRescan();
+  const min = (ms: number) => `${fixed(ms / 60_000, 0)} min`, h = (ms: number) => `${fixed(ms / 3_600_000, 1)} h`;
+  const ms = (s: number) => fixed(s * 1e3, 2);
+  return [
+    `${ms(i7!.sdk)} ms (${hostByLabel(i7!.host)!.short}), ${ms(a76!.sdk)} ms (${hostByLabel(a76!.host)!.short}) per announcement with the ScopeLift SDK in Bun, ${fixed(phone.sdk, 2)} ms on an ${phone.name} (${phone.browser}); libsecp256k1 is ${x1(i7!.sdk / i7!.wasm)} and ${x1(a76!.sdk / a76!.wasm)} faster as WASM, ${x1(i7!.sdk / i7!.native)} and ${x1(a76!.sdk / a76!.native)} native, ${x1(phone.sdk / phone.wasm)} as WASM on the phone. JavaScriptCore and @noble/secp256k1 only; SDK n=${sdkN} per host at 100k, ${engineDay}.`,
+    `${fixed(b.requests, 0)} requests and ${min(b.requestMs)} of summed request time: keyless Base backfill, ${b.measuredAt.slice(0, 10)}, one run, not counting the ${fixed(b.probeRequests, 0)}-request probe that chose the endpoints. Paced wall time ${min(b.wallMs)} over ${b.workers} workers, ${fixed(100 * b.idleShare, 0)}% of it idle. Other chains take seconds.`,
+    `${daybreak.observed} of ${expected}: Base announcements Daybreak returns, without error, in ${windows} replayed 1,000-block windows (${recoveryRequestTime('live-daybreak-single', 'single').startedAt.slice(0, 10)}, one run per strategy). Two providers recover ${cross.observed === expected ? 'all' : `${cross.observed}`}.`,
+    `${fixed(feed.ms / 1000, 2)} s vs ${fixed(rpc.ms / 1000, 1)} s to replay ${windows} selected 1,000-block Base windows (${expected} announcements): one feed on two hosts, ${feed.gets} GETs (n=${feed.n}, ${feed.startedAt.slice(0, 10)}), against one RPC provider's ${rpc.posts} POSTs without pacing (n=${rpc.n}, ${rpc.startedAt.slice(0, 10)}). The published feed's full history: ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs and ${fixed(seed.reduce((n, c) => n + c.feed.fetchMs, 0) / 1000, 1)} s for ${seed.length} chains, one after another (${seed[0]!.measuredAt.slice(0, 10)}).`,
+    `$${fixed(1e6 * dearest.usdPerAnnouncement!, 0)} a day buys 1M batched spam announcements on the dearest of ${spam.chains.length} measured chains (${CHAIN_LABELS[dearest.chain]}, one fee snapshot, ${dearest.measuredAt.slice(0, 10)}).`,
+    `0 wrong and 0 empty in ${sum('correct')} answers to a sender's ERC-6538 lookup from ${endpoints.filter(e => e.error < e.calls).length} of ${endpoints.length} keyless endpoints; the other ${sum('error')} calls errored (${recorded.measuredAt.slice(0, 10)}).`,
+    `Gas for a stealth address costs under two cents on Ethereum at the ${w.measuredAt.slice(0, 10)} median fee (${g(w.medianWei)} gwei); the dearest option passes two cents above ${g(w.capWei)} gwei, and that ${fixed(w.blocks, 0)}-block window ran ${g(w.minWei)}–${g(w.maxWei)} gwei. ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address, ${spends.filter(r => r.study).length} under the 2023 study's two heuristics; ${payers.size} payers, one with ${Math.max(...payers.values())}.`,
+    `Seed-only restore gets announcements, payments and native balances in seconds. Tokens no announcement names reached ${fixed(census.reduce((n, r) => n + r.hit, 0), 0)} of ${fixed(census.reduce((n, r) => n + r.of, 0), 0)} addresses on ${census.length} fully scanned mainnets (${seed[0]!.measuredAt.slice(0, 10)}; Base ${base.hit} of ${base.of} in ${fixed(100 * base.covered, 2)}% of its history); a Base log rescan of the oldest address is ${fixed(rescan.requests, 0)} requests, about ${h(rescan.requestMs)} of request time (${h(rescan.wallMs)} paced).`,
+  ];
+}
+const findingsList = () => findings().map((f, i) => `${i + 1}. ${f}`).join('\n');
+function decision() {
+  const polls = freshness().reduce((n, c) => n + c.tailPolls, 0), logs = freshness().reduce((n, c) => n + c.tailLogs, 0);
+  return ['> **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree.\\',
+    '> At current volume OMR costs servers more than it saves phones.\\',
+    `> The feed-plus-tail client is a tested state model, not a live client; its tail saw ${logs === 0 ? 'no' : fixed(logs, 0)} real announcement${logs === 1 ? '' : 's'} in ${fixed(polls, 0)} live polls.\\`,
+    '> [Decision](docs/shared-feed.md#decision)'].join('\n');
+}
+
 // ---- writer -------------------------------------------------------------------
 
 // ---- spam cost ------------------------------------------------------------------
@@ -369,11 +427,18 @@ const usdc = (units: string | number, digits: number) => `${fixed(Number(units) 
 function stealthGasTable() {
   const eth = stealthGas().find(c => c.chain === 'ethereum')!;
   const spends = stealthSpends().filter(r => r.route !== 'unspent');
+  /** Spends on these routes (payers), linked by this study's rules, and by Kovács and Seres 6.1 and 6.2 alone. */
   const count = (kind: string, label: string, routes: readonly string[] | null) => {
     if (!routes) return null;
     const of = spends.filter(r => r.kind === kind), hit = of.filter(r => routes.includes(r.route));
-    return `${label} ${hit.length} of ${of.length}, ${hit.filter(r => r.link).length} linked`;
+    return { seen: `${label} ${hit.length} of ${of.length} (${new Set(hit.map(r => r.payer)).size} payers)`, ours: `${label} ${hit.filter(r => r.link).length}`, study: `${label} ${hit.filter(r => r.study).length}` };
   };
+  const cells = (row: { seen: readonly string[] | null; umbraSeen: readonly string[] | null }) => {
+    const c = [count('erc5564', 'ERC-5564', row.seen), count('umbra', 'Umbra', row.umbraSeen)].filter(x => x !== null);
+    return c.length ? (['seen', 'ours', 'study'] as const).map(k => c.map(x => x[k]).join('; ')) : ['-', '-', '-'];
+  };
+  const all = (kind: string, label: string) => { const of = spends.filter(r => r.kind === kind);
+    return { seen: `${label} ${of.length} (${new Set(of.map(r => r.payer)).size} payers)`, ours: `${label} ${of.filter(r => r.link).length}`, study: `${label} ${of.filter(r => r.study).length}` }; };
   const live = (test: string) => readJson(`data/stealth-gas/sepolia-${test}.json`);
   const liveCell: Record<string, () => string> = {
     umbra: () => { const u = live('umbra'); return `${usdc(u.sponsorFee, 4)}, ${tx('tx', u.tx)}`; },
@@ -381,13 +446,28 @@ function stealthGasTable() {
     '4337': () => { const a = live('4337'), c = live('4337-network-fee-candide');
       return `${usdc(a.usdcFee, 2)} via Pimlico ${tx('tx', a.tx)}; ${usdc(c.usdcFee, 6)} via Candide ${tx('tx', c.tx)}`; },
   };
-  return table(['Option', 'Extra gas, fee on Ethereum', 'Live on Sepolia', 'Who learns the link (inferred)', 'Seen on chain'], ['l', 'r', 'l', 'l', 'l'],
-    STEALTH_ROWS.map(row => {
+  const [e, u] = [all('erc5564', 'ERC-5564'), all('umbra', 'Umbra')];
+  return table(['Option', 'Extra gas, fee on Ethereum', 'Live on Sepolia', 'Who learns the link (inferred)', 'Spends seen on chain', 'Linked, our rules', 'Linked, 6.1 and 6.2 only'],
+    ['l', 'r', 'l', 'l', 'l', 'l', 'l'],
+    [...STEALTH_ROWS.map(row => {
       const extra = (key: string | null) => (key ? eth.extra[key as keyof typeof eth.extra]! : { gas: 0, usd: 0 });
       const gas = `${fixed(extra(row.key).gas, 0)}${row.later ? ` (${fixed(extra(row.later).gas, 0)} later)` : ''}, ${cents(extra(row.key).usd!)}`;
-      const seen = [count('erc5564', 'ERC-5564', row.seen), count('umbra', 'Umbra', row.umbraSeen)].filter(Boolean).join('; ');
-      return [row.option, gas, row.live ? liveCell[row.live]!() : '-', row.learns, seen || '-'];
-    }));
+      return [row.option, gas, row.live ? liveCell[row.live]!() : '-', row.learns, ...cells(row)];
+    }), ['All spends, any route', '-', '-', '-', `${e.seen}; ${u.seen}`, `${e.ours}; ${u.ours}`, `${e.study}; ${u.study}`]]);
+}
+
+/** The answer's fee line and the relayed-spend line, from the same data as the table. */
+function stealthFacts() {
+  const w = stealthFeeWindow(), g = (wei: number) => fixed(wei / 1e9, 3);
+  const spends = stealthSpends().filter(r => r.kind === 'erc5564' && r.route !== 'unspent');
+  const relayed = spends.filter(r => r.route === 'relayed'), onBase = relayed.filter(r => r.chain === 'base');
+  const payers = new Map<string, number>();
+  for (const r of spends) payers.set(r.payer!, (payers.get(r.payer!) ?? 0) + 1);
+  const top = Math.max(...payers.values()), submitted = spends.filter(r => r.link === 'payer submits').length;
+  return [
+    `- Fees: Ethereum on ${w.measuredAt.slice(0, 10)}, median of ${fixed(w.blocks, 0)} blocks (${g(w.medianWei)} gwei, ETH $${fixed(w.ethUsd, 0)}). The dearest option passes two cents above ${g(w.capWei)} gwei; that window ran ${g(w.minWei)}–${g(w.maxWei)} gwei and stayed under it in ${fixed(w.under, 0)} of ${fixed(w.blocks, 0)} blocks.`,
+    `- The ${spends.length} ERC-5564 spends come from ${payers.size} payers, one with ${top}, so they are not independent; ${submitted} count as linked only because the payer submitted the spend. Of ${relayed.length} relayed spends, ${onBase.length} are on Base and the payer submitted ${onBase.filter(r => r.spendFrom === r.payer).length} of those.`,
+  ].join('\n');
 }
 
 // ---- omission cause -------------------------------------------------------------
@@ -409,10 +489,24 @@ function omissionTable() {
 
 const minSec = (s: number | null) => (s === null ? '-' : s >= 120 ? `${fixed(s / 60, 1)} min` : `${fixed(s, 0)} s`);
 function freshnessTable() {
-  return table(['Chain', 'RPC-only and hybrid: mined to seen', 'Feed-only: mined to finalized, median [max]', 'Tail blocks', 'Tail requests / bytes per poll', 'Reorged heads', 'Samples'],
+  return table(['Chain', 'RPC-only and hybrid: mined to seen', 'Feed-only: mined to finalized, median [max]', 'Tail blocks from finalized', 'Tail requests / bytes per poll', 'Reorged heads', 'Samples'],
     ['l', 'r', 'r', 'r', 'r', 'r', 'r'],
     freshness().map(f => [CHAIN_LABELS[f.chain]!, minSec(f.headAgeS), `${minSec(f.finalMedianS)} [${minSec(f.finalMaxS)}]`,
       fixed(f.tailBlocks, 0), `${fixed(f.tailRequests, 0)} / ${fixed(f.tailBytes, 0)}`, String(f.reorgs), `${f.samples}${f.errors ? ` (+${f.errors} failed)` : ''}`]));
+}
+
+const hours = (s: number) => `${fixed(s / 3600, 1)} h`;
+const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+function freshnessFacts() {
+  const f = freshness(), lag = publishLag(), base = lag.chains.find(c => c.chain === 'base')!;
+  const mainnets = lag.chains.filter(c => c.chain !== 'sepolia'), behind = mainnets.flatMap(c => c.behind);
+  const polls = f.reduce((n, c) => n + c.tailPolls, 0), logs = f.reduce((n, c) => n + c.tailLogs, 0);
+  const steps = f.map(c => c.steps);
+  return [
+    `- Headers: ${utc(f[0]!.from).replace(' UTC', '')}–${f[0]!.to.slice(11, 16)} UTC, one keyless endpoint per chain, a sample every 12 s; finality medians rest on ${Math.min(...steps)} to ${Math.max(...steps)} steps per chain. "Mined to seen" is the age of the \`latest\` block on arrival; the tail returned ${logs === 0 ? 'no' : fixed(logs, 0)} announcement${logs === 1 ? '' : 's'} in ${fixed(polls, 0)} polls.`,
+    `- Publishing: ${lag.commits.length} \`feed\` branch commits from ${utc(lag.commits[0]!.at)} to ${utc(lag.commits.at(-1)!.at)} against a ${lag.cron.split(' ')[1]!.replace('*/', '')}-hour cron, ${lag.gaps.map(hours).join(' and ')} apart; jsDelivr caches the branch for ${fixed(lag.cdnCacheS.jsdelivr / 3600, 0)} h. Mainnet feeds trailed head by ${hours(Math.min(...behind))} to ${hours(Math.max(...behind))} just before each commit and when measured (${utc(lag.measuredAt)}), when Base was ${fixed(base.now.blocksBehind, 0)} blocks behind: ${fixed(Math.ceil(base.now.blocksBehind / 1000), 0)} tail requests at a 1,000-block cap ([data](../data/freshness/publish-lag.json)).`,
+    `- The hybrid client is a tested state model, not a live client: a reorg in the tail drops the pending match on the next poll and leaves the checkpoint at the last finalized block ([\`hybrid.ts\`](../src/freshness/hybrid.ts)).`,
+  ].join('\n');
 }
 
 // ---- real announcements ---------------------------------------------------------
@@ -519,6 +613,8 @@ function privacyTable() {
 
 // ---- sender lookup ------------------------------------------------------------
 
+const answers = (eps: { correct: number; error: number; wrong: number; empty: number }[]) =>
+  (['correct', 'error', 'wrong', 'empty'] as const).map(k => fixed(eps.reduce((n, e) => n + e[k], 0), 0)).join(' / ');
 function senderLookupTable() {
   const { recorded, registrations, endpoints } = senderLookup();
   const rows = SPAM_CHAIN_ORDER.map(chain => {
@@ -528,10 +624,12 @@ function senderLookupTable() {
     const answered = eps.filter(e => e.error < e.calls);
     const share = (c.crossCheckedThrough - c.deployBlock + 1) / (c.toBlock - c.deployBlock + 1);
     return [CHAIN_LABELS[chain]!, fixed(regs.length, 0), fixed(new Set(regs.map(r => r.registrant)).size, 0), `${fixed(100 * share, 0)}%`,
-      String(eps.length), String(answered.length), String(eps.filter(e => e.correct === e.calls).length), fixed(median(answered.map(e => e.medianMs!))!, 0)];
+      String(eps.length), String(answered.length), String(eps.filter(e => e.correct === e.calls).length), answers(eps), fixed(median(answered.map(e => e.medianMs!))!, 0)];
   });
-  return table(['Chain', 'Registrations', 'Registrants', 'Blocks cross-checked', 'Endpoints', 'Answered', 'All correct', 'Median lookup, ms'],
-    ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], rows);
+  const answered = endpoints.filter(e => e.error < e.calls);
+  rows.push(['All', '', '', '', String(endpoints.length), String(answered.length), String(endpoints.filter(e => e.correct === e.calls).length), answers(endpoints), fixed(median(answered.map(e => e.medianMs!))!, 0)]);
+  return `${table(['Chain', 'Registrations', 'Registrants', 'Blocks cross-checked', 'Endpoints', 'Answered', 'All correct', 'Calls: correct / error / wrong / empty', 'Median lookup, ms'],
+    ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], rows)}\n\nLookups on ${recorded.measuredAt.slice(0, 10)}, every probed endpoint, each target twice.`;
 }
 
 function senderFacts() {
@@ -558,22 +656,36 @@ function seedRecoveryTable() {
   const scheme1 = sum(c => Object.values(c.assets.metadata as Record<string, number>).reduce((x, y) => x + y, 0));
   return table(['Step', 'From seed alone', 'Cost', 'What breaks it'], ['l', 'l', 'l', 'l'], [
     ['Keys', 'depends', 'One signature or none', 'Each wallet derives its own keys'],
-    ['Announcements, both feeds', 'yes', `${sum(c => c.feed.requests)} GETs, ${sec(Math.max(...chains.map(c => c.feed.fetchMs)))}`, 'Finalized blocks only ([freshness](freshness.md))'],
+    ['Announcements, both feeds', 'yes', `${sum(c => c.feed.requests)} GETs, ${sec(sum(c => c.feed.fetchMs))} for ${chains.length} chains one after another`, 'Published blocks only ([freshness](freshness.md))'],
     ['Scan, SDK', 'yes', sec(sum(c => c.feed.scanMs)), 'Other scheme ids ([real announcements](real-announcements.md))'],
     ['Native balances, announced tokens', 'yes', `${sum(c => c.assets.native.requests + c.assets.announcedTokens.requests)} Multicall3 requests`, `${n(meta('token') + meta('token, 54-byte layout'))} of ${n(scheme1)} announcements name a token`],
-    ['Unannounced tokens', 'no', `Base: ${baseCost(scan)}`, `${n(sum(c => c.assets.transfers.addressesWithUnannounced))} of ${n(sum(c => c.assets.stealthAddresses))} addresses got one`],
+    ['Unannounced tokens', 'no', `Base, one address: ${baseCost(scan)}`, censusCell()],
   ]);
 }
 
-/** Measured only: a finished scan gives its total, an unfinished one its share so far. */
-const baseCost = (scan: Record<string, any>) => scan.share >= 1
-  ? `${n0(scan.requests)} requests, ${fixed(scan.minutes / 60, 1)} h per address`
-  : `${n0(scan.requests)} requests for ${fixed(100 * scan.share, 0)}% of one address so far`;
+/** Mainnets apart from Sepolia, and any chain whose Transfer pass stopped short with the share it covered. */
+function censusCell() {
+  const rows = seedCensus(), main = rows.filter(r => r.chain !== 'sepolia');
+  const done = main.filter(r => r.complete), partial = main.filter(r => !r.complete), test = rows.filter(r => r.chain === 'sepolia');
+  const sum = (xs: typeof rows, k: 'hit' | 'of') => n0(xs.reduce((a, r) => a + r[k], 0));
+  return [`${sum(done, 'hit')} of ${sum(done, 'of')} addresses on ${done.length} fully scanned mainnets got one`,
+    ...partial.map(r => `${CHAIN_LABELS[r.chain]} ${n0(r.hit)} of ${n0(r.of)} in ${fixed(100 * r.covered, 2)}% of its history`),
+    ...test.map(r => `Sepolia ${n0(r.hit)} of ${n0(r.of)}`)].join('; ');
+}
+
+/** Requests first, then request time from the timed sample, then paced wall time; an unfinished scan gives its share so far. */
+const baseCost = (scan: Record<string, any>) => {
+  if (scan.share < 1) return `${n0(scan.requests)} requests for ${fixed(100 * scan.share, 0)}% of one address so far`;
+  const r = seedRescan();
+  return `${n0(r.requests)} requests, about ${fixed(r.requestMs / 3_600_000, 1)} h of request time (${fixed(r.wallMs / 3_600_000, 1)} h paced; the client's ${RESCAN_PACING_MS} ms floor between request starts sets ${fixed(100 * r.pacingShare, 0)}% of it)`;
+};
 
 function seedBaseLine() {
   const { scan, tokenLists: { uniswap, coingecko } } = seedBase();
-  return `Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (${n0(uniswap.requests)} requests for all ${n0(uniswap.holders)} Base addresses); rescan logs only on request (Base: ${baseCost(scan)}).\n\n`
-    + `Base rescan from the announcement block: ${n0(scan.transfers)} transfers, ${n0(scan.failures)} failed requests. CoinGecko's list has ${n0(coingecko.heldTokensListed)} of its ${n0(scan.tokensHeldNow)} held tokens; no keyless Base indexer answered.`;
+  const r = seedRescan();
+  return `Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (${n0(uniswap.requests)} requests for all ${n0(uniswap.holders)} Base addresses); rescan logs only on request.\n\n`
+    + `Base rescan of the oldest scheme-1 address, ${r.measuredAt.slice(0, 10)}, one provider, ${n0(r.span)}-block pages, two filters: ${n0(scan.transfers)} transfers, ${n0(scan.failures)} failed requests. `
+    + `Request time is ${n0(r.requests)} × the mean of ${n0(r.sample.n)} timed requests (${fixed(r.sample.meanMs, 0)} ms, ${r.sample.measuredAt.slice(0, 10)}). CoinGecko's list has ${n0(coingecko.heldTokensListed)} of its ${n0(scan.tokensHeldNow)} held tokens; no keyless Base indexer answered.`;
 }
 
 function seedWalletsLine() {
@@ -598,11 +710,15 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'shared-feed': ['docs/shared-feed.md', feedTable],
   'spam-cost': ['docs/spam-cost.md', spamTable],
   'stealth-gas': ['docs/stealth-gas.md', stealthGasTable],
+  'stealth-gas-facts': ['docs/stealth-gas.md', stealthFacts],
   'omission-cause': ['docs/omission-cause.md', omissionTable],
   'freshness': ['docs/freshness.md', freshnessTable],
+  'freshness-facts': ['docs/freshness.md', freshnessFacts],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
   'device-bench': ['docs/device-bench.md', benchTable],
   hardware: ['README.md', hardwareTable],
+  decision: ['README.md', decision],
+  findings: ['README.md', findingsList],
   'real-scan': ['docs/real-announcements.md', realScanTable],
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   'sender-lookup': ['docs/sender-lookup.md', senderLookupTable],

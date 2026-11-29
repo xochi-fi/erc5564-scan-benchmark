@@ -38,6 +38,7 @@
     "stealth-gas:usage": "bun run src/stealth-gas/usage.ts",
     "stealth-gas:verify": "bun run src/stealth-gas/verify.ts",
     "stealth-gas:usage-heads": "bun run src/stealth-gas/usage-heads.ts",
+    "stealth-gas:summary": "bun run src/stealth-gas/summary.ts",
     "stealth-gas:sepolia": "bun run src/stealth-gas/sepolia.ts",
     "stealth-gas:umbra-history": "bun run src/stealth-gas/umbra-history.ts",
     "stealth-gas:umbra-eth": "bun run src/stealth-gas/umbra-eth.ts",

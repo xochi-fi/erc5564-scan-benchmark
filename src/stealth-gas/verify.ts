@@ -2,7 +2,7 @@
 // checks sender, target and, for Umbra, the TokenWithdrawal log. Read-only, keyless. Exits nonzero on a mismatch.
 import { PoliteHttp } from '../chain-volume/http.ts';
 import { SPAM_CHAINS } from '../spam-cost/run.ts';
-import { stealthSpends } from '../figures/data.ts';
+import { classify, loadRows } from './spends.ts';
 import { TOKEN_WITHDRAWAL } from './usage.ts';
 
 const http = new PoliteHttp({ minIntervalMs: 275 });
@@ -23,7 +23,9 @@ async function rpc(chain: string, source: string, method: string, params: unknow
 }
 
 let checked = 0, bad = 0;
-for (const r of stealthSpends() as any[]) {
+const rows = classify(loadRows());
+if (rows.length === 0) throw new Error('No rows in work/stealth-gas/; run bun run stealth-gas:usage first');
+for (const r of rows as any[]) {
   const ask = (method: string, params: unknown[]) => rpc(r.chain, r.source, method, params);
   const problems: string[] = [];
   if (r.spendTx?.startsWith('0x')) {

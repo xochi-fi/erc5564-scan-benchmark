@@ -476,11 +476,11 @@ const cents = (value: number) => (value === 0 ? '$0' : value >= 0.1 ? `$${fixed(
 const tx = (label: string, hash: string) => `[${label}](https://sepolia.etherscan.io/tx/${hash})`;
 const usdc = (units: string | number, digits: number) => `${fixed(Number(units) / 1e6, digits)} USDC`;
 /** Distinct recorded payers, or null when the rows record none (Umbra spends carry no payer). */
-export function payerCount(rows: { payer?: string | null }[]) {
+export function payerCount(rows: { payer?: string | null | undefined }[]) {
   const p = new Set(rows.map(r => r.payer).filter((x): x is string => typeof x === 'string' && x.length > 0));
   return p.size === 0 ? null : p.size;
 }
-const payers = (rows: { payer?: string | null }[]) => { const n = payerCount(rows); return n === null ? '' : ` (${n} payer${n === 1 ? '' : 's'})`; };
+const payers = (rows: { payer?: string | null | undefined }[]) => { const n = payerCount(rows); return n === null ? '' : ` (${n} payer${n === 1 ? '' : 's'})`; };
 function stealthGasTable() {
   const eth = stealthGas().find(c => c.chain === 'ethereum')!;
   const spends = stealthSpends().filter(r => r.route !== 'unspent');
@@ -525,7 +525,7 @@ function stealthFacts() {
   const heads = Object.values(readJson<Record<string, { time: string }>>('data/stealth-gas/heads-usage.json')).map(h => h.time);
   return [
     `- Fees: Ethereum on ${days(w.measuredAt)}, median of ${fixed(w.blocks, 0)} blocks (${g(w.medianWei)} gwei, ETH $${fixed(w.ethUsd, 0)}). The dearest option costs $${w.fullUsd.toFixed(4)} in full and $${w.usd.toFixed(4)} over a plain token transfer; that extra passes two cents above ${g(w.capWei)} gwei, and the window ran ${g(w.minWei)}–${g(w.maxWei)} gwei, under it in ${fixed(w.under, 0)} of ${fixed(w.blocks, 0)} blocks.`,
-    `- The ${spends.length} ERC-5564 spends (to ${days(...heads)}) come from ${payers.size} payers, one with ${top}; ${byPayer.filter(g => g.some(r => r.link)).length} payers have a linked spend under our rules and ${byPayer.filter(g => g.some(r => r.study)).length} under 6.1 and 6.2, and ${submitted} spends count as linked only because the payer submitted them. Of ${relayed.length} relayed spends, ${onBase.length} are on Base and the payer submitted ${onBase.filter(r => r.spendFrom === r.payer).length} of those.`,
+    `- The ${spends.length} ERC-5564 spends (to ${days(...heads)}) come from ${payers.size} payers, one with ${top}; ${byPayer.filter(g => g.some(r => r.link)).length} payers have a linked spend under our rules and ${byPayer.filter(g => g.some(r => r.study)).length} under 6.1 and 6.2, and ${submitted} spends count as linked only because the payer submitted them. Of ${relayed.length} relayed spends, ${onBase.length} are on Base and the payer submitted ${onBase.filter(r => r.payerSubmitted).length} of those.`,
   ].join('\n');
 }
 

@@ -286,6 +286,8 @@ async function stageConsistency(transport: Transport, chain: ChainConfig, out: s
 }
 
 let maxMinutes = 90;
+/** Parallel retrieval workers, at most one per host. */
+export const MAX_WORKERS = 4;
 
 function retrieveStub(fromBlock: number, toBlock: number): RetrieveResult {
   return { success: false, failure: null, fromBlock, toBlock, checkpoint: fromBlock, logs: [], requests: 0, okRequests: 0, responseBytes: 0, requestBytes: 0, totalMs: 0, fetchMs: 0, endpointSwitches: 0, spanHistogram: {}, endpoints: [] };
@@ -398,7 +400,7 @@ async function stageRetrieve(transport: Transport, chain: ChainConfig, out: stri
     const hosts = [...new Map(order.map(url => [new URL(url).host, url])).values()];
     const planPath = join(out, 'partial', `${tag}-${chain.key}-parallel-plan.json`);
     const saved = existsSync(planPath) ? await readJson<Json>(planPath) : null;
-    const plan = saved?.deployBlock === deployBlock && saved?.chunks === CHUNKS ? saved : { deployBlock, head, chunks: CHUNKS, workers: Math.min(4, hosts.length) };
+    const plan = saved?.deployBlock === deployBlock && saved?.chunks === CHUNKS ? saved : { deployBlock, head, chunks: CHUNKS, workers: Math.min(MAX_WORKERS, hosts.length) };
     if (saved !== plan) await writeJson(planPath, plan);
     const size = Math.ceil((plan.head - deployBlock + 1) / plan.chunks);
     const bounds = Array.from({ length: plan.chunks }, (_, i) => ({ i, from: deployBlock + i * size, to: i === plan.chunks - 1 ? head : deployBlock + (i + 1) * size - 1 }));

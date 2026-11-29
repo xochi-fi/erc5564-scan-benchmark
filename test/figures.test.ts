@@ -55,7 +55,7 @@ describe('figures and tables', () => {
     for (const name of ['scan-vs-volume.svg', 'scan-budget.svg']) {
       const svg = FIGURES[name]!();
       for (const label of ['ScopeLift SDK as shipped', 'Fastest engine measured', 'clip-path=',
-        '>i7-13700K Bun 0.50 ms<', '>Cortex-A76 Bun 1.75 ms<', '>iPhone 17 Pro DuckDuckGo 0.54 ms<', '>iPhone 17 Pro DuckDuckGo 87 µs<',
+        '>i7-13700K Bun 0.48 ms<', '>Cortex-A76 Bun 1.75 ms<', '>iPhone 17 Pro DuckDuckGo 0.54 ms<', '>iPhone 17 Pro DuckDuckGo 87 µs<',
         '>i7-13700K Firefox 1.20 ms<', '>i7-13700K Firefox 0.11 ms<', '>overlaps i7-13700K Bun<']) expect(svg).toContain(label);
       for (const b of benchLines()) expect(svg).toContain(` ${b.browser} `);
       // The Firefox run on the i7-13700K takes the host's colour.
@@ -63,7 +63,7 @@ describe('figures and tables', () => {
       expect(svg).not.toContain('<polygon');
     }
     // The Umbra-on-Polygon readout lists every drawn run, SDK / fastest.
-    for (const row of ['>i7-13700K Bun: 52 s / 0.87 s<', '>Cortex-A76 Bun: 3.0 min / 5 s<', '>iPhone 17 Pro DuckDuckGo: 56 s / 9 s<', '>i7-13700K Firefox: 2.1 min / 12 s<']) expect(FIGURES['scan-vs-volume.svg']!()).toContain(row);
+    for (const row of ['>i7-13700K Bun: 50 s / 0.87 s<', '>Cortex-A76 Bun: 3.0 min / 5 s<', '>iPhone 17 Pro DuckDuckGo: 56 s / 9 s<', '>i7-13700K Firefox: 2.1 min / 12 s<']) expect(FIGURES['scan-vs-volume.svg']!()).toContain(row);
     expect(FIGURES['scan-budget.svg']!()).toContain('DoS-PerfOMR recipient');
     expect(HOSTS.filter(h => h.reference).map(h => h.short)).toEqual(['i7-13700K', 'Cortex-A76', 'iPhone 17 Pro']);
   });

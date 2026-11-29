@@ -1,4 +1,4 @@
-import { filter, hex, identity, scope, type LogIdentity, type Window } from './config.ts';
+import { PACING_MS, filter, hex, identity, scope, type LogIdentity, type Window } from './config.ts';
 import { rpcRecorder } from '../shared/browser-rpc.ts';
 
 export type RawLog = LogIdentity & {
@@ -39,7 +39,7 @@ async function run({ name, mode, reference, endpoints }: Input) {
   const invoke = async <T>(endpoint: string, method: string, params: unknown[]) => {
     // Pace public hosts only.
     if (!endpoint.startsWith('http://127.0.0.1:')) {
-      const delay = (lastStarts.get(endpoint) ?? 0) + 270 - performance.now();
+      const delay = (lastStarts.get(endpoint) ?? 0) + PACING_MS - performance.now();
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
     }
     lastStarts.set(endpoint, performance.now());

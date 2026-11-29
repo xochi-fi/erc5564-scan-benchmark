@@ -56,6 +56,7 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 | RPC recovery | ≥270 ms between request starts |
 | Other live runs | ≥275 ms between request starts |
 | Stealth gas | ≥275 ms between request starts; retries after 2–64 s on HTTP 429 or 5xx |
+| Base rescan request sample, feed publish lag | ≥500 ms between request starts |
 | Weekly refresh | ≤4 requests/s per provider, hostnames of one operator together; ≤6,000 requests per endpoint set per chain |
 
 ### Weekly refresh
@@ -190,7 +191,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Batched gas | State override: a loop contract calls it 1 and 101 times; marginal gas plus the fixed cost over 1,000 |
 | Fee per gas | Median base fee and 10th-percentile tip, last 1,024 blocks (`eth_feeHistory`) |
 | L1 fee | OP Mainnet, Base: `GasPriceOracle.getL1Fee` of one call over 1,000. Arbitrum: in `eth_estimateGas` |
-| Block gas | Latest `gasLimit` × blocks per day; not a cap on Arbitrum |
+| Block gas | Latest `gasLimit` × blocks per day, block time from the first and last freshness headers; not a cap on Arbitrum |
 | Price | One CoinGecko quote |
 
 ## Chain volume
@@ -210,6 +211,13 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | --- | --- |
 | Queries | Provider and Tenderly: block header, receipt, Announcer logs over 1, 50 and 1,000 blocks and by block hash, the Announcement topic without an address, every Transfer log in the block, and USDC's |
 
+## Freshness
+
+| Item | Rule |
+| --- | --- |
+| Headers | `latest` and `finalized` every 12 s for 30 min, one keyless endpoint per chain; each sample polls the Announcer tail from finalized + 1 to latest |
+| Publish lag | Per `feed` branch commit, the lower finalized block of feeds A and B and its block time; staleness is head time minus it, just before the next commit and when measured, through raw.githubusercontent.com and jsDelivr |
+
 ## Sender lookup
 
 | Item | Rule |
@@ -226,8 +234,9 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Item | Rule |
 | --- | --- |
 | Windows | The [RPC-recovery windows](docs/rpc-recovery.md#windows) in 17 pages of four, a fresh process per run; warm catch-up starts after window 32 |
-| Remote feeds | `data/shared-feed/static/` at commit `7b78192`; slow raw GitHub edges make the sequential maxima |
-| RPC without pacing | The recorded samples minus the client's [pacing](#live-rpc) |
+| Remote feeds | Two byte-identical feeds from one commit, on two hosts: `data/shared-feed/static/` at `7b78192`, built from Tenderly's and Sentio's answers, on raw.githubusercontent.com and jsDelivr; slow raw GitHub edges make the sequential maxima |
+| RPC without pacing | Rounds 1–3 of `evidence.json`, one provider: summed request time plus scan and verification of paced runs, the client's [pacing](#live-rpc) subtracted |
+| Bytes | Feed: decoded bodies, compressed wire bytes in brackets; RPC: decoded bodies |
 
 ### Decision budgets
 
@@ -270,7 +279,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Relayers | Umbra `withdrawTokenOnBehalf`; ERC-2612 `permit` naming the relayer, then two `transferFrom`, gas summed |
 | ERC-4337 | Simple7702Account, EntryPoint v0.8, EIP-7702 authorization on first use; Circle Paymaster v0.8 on its real state with a USDC permit and its 10% surcharge; a bundle counts only if `UserOperationEvent` reports success |
 | L1 fee, fee per gas | OP Stack `getL1Fee`, Arbitrum `NodeInterface.gasEstimateL1Component`, per transaction; fees and price from [spam cost](#spam-cost) |
-| ERC-5564 sample | Every scheme-1 announcement in feed A on six mainnets; paid if its transaction moves a token to the stealth address or leaves it ETH; spend and funding blocks by bisecting nonce and balances |
+| ERC-5564 sample | Every scheme-1 announcement in feed A on six mainnets; paid if its transaction moves a token to the stealth address or leaves it ETH; spend and funding blocks by bisecting nonce and balances; dated by each chain's head block time (`stealth-gas:usage-heads`) |
 | Umbra sample | 20 latest `TokenWithdrawal` logs per mainnet; relayed when the sender is not the stealth address |
 | Umbra history | Every `TokenWithdrawal` log, newest first, ≤6,000 requests per chain, resumable |
 | Umbra ETH | `Announcement` logs with the native-asset marker; each stealth address's first outgoing transaction. Gnosis: every address. Ethereum: the newest addresses through a nonce check and Routescan `txlist` until its keyless quota stopped the run, then a seeded random sample of the rest. Elsewhere a seeded random sample (`umbra-eth-v1`) by nonce bisection on archive RPC, ≤6,000 requests; spends before Arbitrum Nitro or OP Bedrock are unresolved. Keyless Blockscout answered HTTP 429. Each stratum scales to its addresses; intervals: Wilson 95% on sampled strata; unresolved spends count at the resolved rate |
@@ -288,7 +297,8 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Signature variants | High s, hedged nonces, passkeys and Safe signatures in [`derive.json`](data/seed-recovery/derive.json), recomputed by `bun test` |
 | Hardware signers | Ledger ([app-ethereum](https://github.com/LedgerHQ/app-ethereum/blob/692cf0f760171281234b75ae353ad1aa9e03cded/src/features/sign_message/ui_common_sign_message.c#L13-L16)) and Trezor ([firmware](https://github.com/trezor/trezor-firmware/blob/332283ea51a8628d2d9263dcaee5cb5792fdf0aa/crypto/ecdsa.c#L699-L716)) use RFC 6979; read, not run |
 | Assets | Every scheme-1 stealth address per chain, as if one wallet owned them all; token named by ERC-5564 metadata or a 54-byte `viewTag‖01‖token‖amount` layout; Transfer and ERC-1155 logs, 50 addresses per filter, ≤600 requests per chain |
-| Base rescan | First scheme-1 Base address in `data/feed/a`, from its announcement block to 63,389,864; Tenderly 1,000-block pages (Pocket wants a contract address, others cap lower or omit logs); resumable, one page repeated at a restart |
+| Base rescan | First scheme-1 Base address in `data/feed/a`, from its announcement block to 63,389,864; Tenderly 1,000-block pages (Pocket wants a contract address, others cap lower or omit logs); resumable, one page repeated at a restart. Records wall time only |
+| Base request time | Estimated: the same two requests at evenly spaced windows of that range, each timed; requests × their mean |
 | Token lists | Uniswap default list and CoinGecko's Base list, `balanceOf` through Multicall3, 500 per call |
 | Indexers | Blockscout v2, Routescan, Etherscan v2 without a key |
 

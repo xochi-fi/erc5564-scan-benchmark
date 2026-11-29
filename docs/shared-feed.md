@@ -2,11 +2,11 @@
 
 Should wallets use a shared static feed or OMR?
 
-A shared feed. Two feeds recover every announcement in milliseconds, and OMR costs servers per message per recipient.
+A shared feed. In the replay below the feed recovered every announcement far faster than RPC, and OMR costs servers per message per recipient.
 
 ## Decision
 
-Clients fetch every finalized [feed](feed-format.md) page, scan locally, and retry a window when the two feeds disagree; an RPC tail shows newer announcements as pending ([freshness](freshness.md)). Revisit past the [budgets](../METHODS.md#decision-budgets).
+Clients fetch every finalized [feed](feed-format.md) page, scan locally, and retry a window when the two feeds disagree; an RPC tail shows newer announcements as pending. The feed ran hours behind head, and the hybrid client is not yet run live ([freshness](freshness.md)). Revisit past the [budgets](../METHODS.md#decision-budgets).
 
 <!-- generated:omr-schemes -->
 | Scheme | Detector ms/msg, 1 / 2 threads | Recipient ms | Clue bytes | DoS-resistant |
@@ -20,7 +20,7 @@ Clients fetch every finalized [feed](feed-format.md) page, scan locally, and ret
 <!-- /generated:omr-schemes -->
 
 ![CPU per day to scan announcements against real chain rates and a phone budget](figures/scan-budget.svg)
-<sub>Engines single-thread ([scan cost](scan-cost.md), [devices](device-bench.md)); OMR: the table's literature values.</sub>
+<sub>Engines single-thread ([scan cost](scan-cost.md), [devices](device-bench.md)); OMR: the table's values, timed on a server CPU, so a crossing compares two machines.</sub>
 
 ## Privacy
 
@@ -40,15 +40,17 @@ Sources: [2021/1256](https://eprint.iacr.org/2021/1256) §1, §4.2, §8.1, §9.1
 ## Feed against live RPC
 
 <!-- generated:shared-feed -->
-| Host | Mode | Feed, sequential GETs (ms) | Feed, concurrent GETs (ms) | RPC without pacing (ms) | GET / POST | Bytes, feed compressed / RPC |
+| Host | Mode | Feed, sequential GETs (ms) | Feed, concurrent GETs (ms) | RPC request, scan and verify time, unpaced (ms) | GET / POST | Decoded bytes, feed (compressed) / RPC |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| i7-13700K (Bazzite) | Cold | 351.6 [336.7–4,272] | 337.3 [329.6–341.0] | 6,895 [6,652–8,020] | 36 / 71 | 22,302 / 83,147 |
-| i7-13700K (Bazzite) | Warm | 212.6 [201.7–1,687] | 198.3 [194.1–206.7] | 3,860 [3,808–4,021] | 20 / 39 | 12,976 / 58,987 |
-| Cortex-A76 (Turing RK1) node 3 | Cold | 492.4 [463.9–526.0] | 476.6 [452.7–505.2] | 8,482 [8,454–9,698] | 36 / 71 | 22,302 / 83,561 |
-| Cortex-A76 (Turing RK1) node 3 | Warm | 315.7 [282.8–906.8] | 283.1 [247.8–373.8] | 4,413 [3,989–5,141] | 20 / 39 | 12,976 / 59,401 |
+| i7-13700K (Bazzite) | Cold | 351.6 [336.7–4,272] | 337.3 [329.6–341.0] | 6,895 [6,652–8,020] | 36 / 71 | 92,134 (22,302) / 83,147 |
+| i7-13700K (Bazzite) | Warm | 212.6 [201.7–1,687] | 198.3 [194.1–206.7] | 3,860 [3,808–4,021] | 20 / 39 | 55,492 (12,976) / 58,987 |
+| Cortex-A76 (Turing RK1) node 3 | Cold | 492.4 [463.9–526.0] | 476.6 [452.7–505.2] | 8,482 [8,454–9,698] | 36 / 71 | 92,134 (22,302) / 83,561 |
+| Cortex-A76 (Turing RK1) node 3 | Warm | 315.7 [282.8–906.8] | 283.1 [247.8–373.8] | 4,413 [3,989–5,141] | 20 / 39 | 55,492 (12,976) / 59,401 |
+
+Median [min–max]. Feed: 9 runs per host on 2026-11-28; RPC: 3 runs per host on 2026-11-27, one provider. Feed: two byte-identical feeds from one commit, on raw.githubusercontent.com and cdn.jsdelivr.net. RPC wire bytes were not recorded.
 <!-- /generated:shared-feed -->
 
-- Medians [min–max] of 9 runs ([method](../METHODS.md#shared-feed)); on loopback the gap was 498× against paced RPC.
+- The replay covers selected windows, not full history ([method](../METHODS.md#shared-feed), [full history](seed-recovery.md)).
 - Injected omissions and altered payloads hold the checkpoint ([controls](../data/shared-feed/summary.json)); a byte search cut cold page bytes by 65.8% ([figure](figures/feed-bytes.svg)).
 
 ```sh

@@ -37,11 +37,13 @@
     "stealth-gas": "bun run src/stealth-gas/run.ts",
     "stealth-gas:usage": "bun run src/stealth-gas/usage.ts",
     "stealth-gas:verify": "bun run src/stealth-gas/verify.ts",
+    "stealth-gas:usage-heads": "bun run src/stealth-gas/usage-heads.ts",
     "stealth-gas:sepolia": "bun run src/stealth-gas/sepolia.ts",
     "stealth-gas:umbra-history": "bun run src/stealth-gas/umbra-history.ts",
     "stealth-gas:umbra-eth": "bun run src/stealth-gas/umbra-eth.ts",
     "omission-cause": "bun run src/omission-cause/run.ts",
     "freshness": "bun run src/freshness/run.ts",
+    "freshness:publish-lag": "bun run src/freshness/publish-lag.ts",
     "real-announcements:fetch": "bun run src/real-announcements/fetch.ts",
     "real-announcements:scan": "bun run src/real-announcements/scan.ts",
     "device-bench:build": "bun run src/device-bench/build.ts",
@@ -51,7 +53,8 @@
     "sender-lookup": "bun run src/sender-lookup/run.ts",
     "seed-recovery": "bun run src/seed-recovery/run.ts",
     "seed-recovery:derive": "bun run src/seed-recovery/derive.ts",
-    "seed-recovery:base": "bun run src/seed-recovery/base-scan.ts"
+    "seed-recovery:base": "bun run src/seed-recovery/base-scan.ts",
+    "seed-recovery:base-latency": "bun run src/seed-recovery/base-latency.ts"
   },
   "dependencies": {
     "@noble/hashes": "1.8.0",

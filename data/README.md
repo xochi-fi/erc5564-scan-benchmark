@@ -10,13 +10,13 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [browser-discovery/](browser-discovery/) | [Browser discovery](../docs/browser-discovery.md): browser samples and their reference |
 | [rpc-recovery/](rpc-recovery/) | [RPC recovery](../docs/rpc-recovery.md): live and loopback captures and the reference |
 | [spam-cost/](spam-cost/) | [Spam cost](../docs/spam-cost.md): per-chain gas, fee and price inputs |
-| [stealth-gas/](stealth-gas/) | [Stealth gas](../docs/stealth-gas.md): per-chain gas, spends, Umbra token and ETH summaries and the live Sepolia runs |
+| [stealth-gas/](stealth-gas/) | [Stealth gas](../docs/stealth-gas.md): per-chain gas, spends and the block times of their heads, Umbra token and ETH summaries and the live Sepolia runs |
 | [omission-cause/](omission-cause/) | [Omission cause](../docs/omission-cause.md): per-chain query answers |
-| [freshness/](freshness/) | [Freshness](../docs/freshness.md): per-chain header samples |
+| [freshness/](freshness/) | [Freshness](../docs/freshness.md): per-chain header samples and the published feed's lag |
 | [device-bench/](device-bench/) | [Device bench](../docs/device-bench.md): accepted submissions; `proxy/`, Cortex-A76 runs |
 | [real-announcements/](real-announcements/) | [Real announcements](../docs/real-announcements.md): engine results and timings |
 | [sender-lookup/](sender-lookup/) | [Sender lookup](../docs/sender-lookup.md): per-chain summary, registrations and endpoint verdicts |
-| [seed-recovery/](seed-recovery/) | [Seed recovery](../docs/seed-recovery.md): key derivations, wallet runs, per-chain counts and the Base rescan |
+| [seed-recovery/](seed-recovery/) | [Seed recovery](../docs/seed-recovery.md): key derivations, wallet runs, per-chain counts, the Base rescan and its timed request sample |
 | [feed/](feed/) | [Feed format](../docs/feed-format.md): packed feeds, the workflow seed, the `feed` branch's latest build reports |
 | [shared-feed/](shared-feed/) | [Shared feed](../docs/shared-feed.md): benchmark feeds, runs and literature tables |
 

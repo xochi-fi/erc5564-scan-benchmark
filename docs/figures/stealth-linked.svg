@@ -91,7 +91,7 @@
 <line x1="292.9" y1="267" x2="292.9" y2="275" class="axis" stroke-width="2"/>
 <line x1="322.3" y1="267" x2="322.3" y2="275" class="axis" stroke-width="2"/>
 <text x="20" y="308" class="label ink" text-anchor="start" font-weight="600">Arbitrum One</text>
-<text x="740" y="308" class="small muted" text-anchor="end">Umbra combined 37% [32%–42%], 2023: 65.7%</text>
+<text x="740" y="308" class="small muted" text-anchor="end">Umbra combined 37% [32%–42%]; unresolved as none or all linked: 34%–42%, 2023: 65.7%</text>
 <text x="186" y="332" class="small ink" text-anchor="end">ERC-5564 spends</text>
 <rect x="196" y="320" width="284" height="14" class="s2" rx="2"><title>Arbitrum One, ERC-5564: 3 of 3 linked</title></rect>
 <rect x="480" y="320" width="0" height="14" class="band" rx="2"></rect>
@@ -113,7 +113,7 @@
 <line x1="312.3" y1="371" x2="312.3" y2="379" class="axis" stroke-width="2"/>
 <line x1="382.6" y1="365" x2="382.6" y2="385" class="s3" stroke-width="2.5" stroke-dasharray="4 3"/>
 <text x="20" y="412" class="label ink" text-anchor="start" font-weight="600">OP Mainnet</text>
-<text x="740" y="412" class="small muted" text-anchor="end">Umbra combined 20% [16%–24%], 2023: 52.6%</text>
+<text x="740" y="412" class="small muted" text-anchor="end">Umbra combined 20% [16%–24%]; unresolved as none or all linked: 11%–59%, 2023: 52.6%</text>
 <text x="186" y="436" class="small ink" text-anchor="end">ERC-5564 spends</text>
 <text x="490" y="436" class="small ink" text-anchor="start">none spent</text>
 <text x="186" y="460" class="small ink" text-anchor="end">Umbra token withdrawals</text>

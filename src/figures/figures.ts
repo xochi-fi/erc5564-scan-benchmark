@@ -9,7 +9,7 @@ import {
 } from './data.ts';
 import { benchLines, chainCount, feedAgreed, readJson, SHORT_RUN_MS, type BenchLine, type ChainCount } from './data.ts';
 import { HOSTS, hostByLabel, hostName, hostOf } from '../device-bench/recorded.ts';
-import { stealthLinkage } from './data.ts';
+import { stealthLinkage, RECOVERY_PACING_MS } from './data.ts';
 import { FAULTS } from './tables.ts';
 import { SLOTS, circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
@@ -120,7 +120,8 @@ export function machineLines(cpu: boolean, bench: BenchLine[] = benchLines()): R
     const head = engineHeadlines()[i]!;
     const def = hostByLabel(head.host)!;
     const base = { ...blank, machine: def.short, runtime: 'Bun', cls: colourOf(def.name), bun: true, known: true, reference: def.reference };
-    lines.push({ ...base, panel: 'sdk', engine: 'sdk', rate: (h.before + h.after) / 2 / 1e5, note: [],
+    // The rate is the headline SDK rate the README and hardware table give; the controls are marks.
+    lines.push({ ...base, panel: 'sdk', engine: 'sdk', rate: head.sdk, note: [],
       marks: [[1e5, h.before, '100k control before'], [1e5, h.after, '100k control after'], [1e6, h.million, '1M run']] });
     const { engine, threads } = cpu ? { engine: 'native', threads: 1 } : head.best;
     const point = (count: number) => engines.find(r => r.host === head.host && r.engine === engine && r.threads === threads && r.count === count && r.case === 'zero')!.medianMs / 1000;
@@ -322,7 +323,7 @@ function coldStart(): string {
       const [cls, label] = STRATEGY_STYLE[run.strategy];
       const by = top + j * (barH + 2);
       const w = x.scale(run.requests) - L;
-      const tip = `${CHAIN_LABELS[chain.chain]}, ${label}: ${fmt(run.requests)} requests, ${fmt(run.seconds, 1)} s, ${run.success ? `${fmt(run.count)} logs` : `stopped after ${fmt(run.count)} logs`}`;
+      const tip = `${CHAIN_LABELS[chain.chain]}, ${label}: ${fmt(run.requests)} requests, ${fmt(run.seconds, 1)} s paced, ${run.success ? `${fmt(run.count)} logs` : `stopped after ${fmt(run.count)} logs`}`;
       out.push(run.success
         ? rect(L, by, w, barH, cls, tip, ' rx="2"')
         : rect(L + 1, by + 1, w - 2, barH - 2, cls, tip, HOLLOW_BAR));
@@ -452,10 +453,10 @@ function outcomeMatrix(): string {
       fromRun('Tenderly × Sentio, Pocket standby', 'live-healthy-cross', 'cross'),
     ]],
     ['Injected RPC faults', FAULTS.map(([name, mode, label]) => fromRun(label, name, mode))],
-    ['Static feeds', [
-      fromFeed('Two independent feeds', 'complete', median(feed.gets)!, `${median(feed.observed)}/${expected}`),
+    ['Static feeds, loopback replay', [
+      fromFeed('Two feeds', 'complete', median(feed.gets)!, `${median(feed.observed)}/${expected}`),
       fromFeed('One feed that dropped every log', 'missing', c.omit.gets, `${c.omit.observed}/${expected} found, ended without error`, false),
-      fromFeed('Empty feed plus independent feed', 'held', c.hold.gets,
+      fromFeed('Empty feed plus a second feed', 'held', c.hold.gets,
         `stopped at group ${controls['omission-hold'].next}/${controls['omission-hold'].limit}, ${expected - c.hold.expected} pending`),
       fromFeed('Resume with corrected source', 'complete', c.resume.gets, `${c.resume.observed}/${expected}`),
       fromFeed('Same identities, altered ABI data', 'held', c.altered.gets,
@@ -522,8 +523,8 @@ function costFrontier(): string {
   };
   const one = (values: number[]) => median(values)!;
   const points: Point[] = [
-    { label: 'Two feeds', requests: one(remote.gets), unit: 'GET', found: one(remote.observed), verified: true,
-      time: `${sec(one(remote.elapsedMs))} over the network (${fmt(one(feed['dual-cold'].elapsedMs), 1)} ms on loopback)`, place: 'above' },
+    { label: 'Two feeds, two hosts', requests: one(remote.gets), unit: 'GET', found: one(remote.observed), verified: true,
+      time: `${sec(one(remote.elapsedMs))} over the network (${fmt(one(feed['dual-cold'].elapsedMs), 1)} ms on loopback)`, place: 'below' },
     live('Tenderly alone', 'live-healthy-single', 'single', 'above'),
     // The Bun client run sits one request from the browser run; the shared label covers both.
     { label: 'Tenderly alone, Bun client', requests: one(feed['rpc-cold'].posts), unit: 'POST', found: one(feed['rpc-cold'].observed), verified: false,
@@ -577,7 +578,7 @@ function liveTimeline(): string {
   const ys = linearScale(0, expected, B, T);
   const out: string[] = [
     text(20, 30, 'Logs accepted over time', 'title ink'),
-    text(20, 56, `logs accepted, of ${expected}`, 'small muted'),
+    text(20, 56, `logs accepted, of ${expected}; one run each, ≥${RECOVERY_PACING_MS} ms between a client's requests to one endpoint`, 'small muted'),
   ];
   for (let t = 0; t <= max; t += 10) {
     out.push(line(xs(t), T, xs(t), B, 'grid'));
@@ -588,7 +589,7 @@ function liveTimeline(): string {
     out.push(text(L - 8, ys(v) + 5, `${v}`, 'small muted', 'end'));
   }
   out.push(line(L, B, R, B, 'axis'), line(L, T, L, B, 'axis'));
-  out.push(text(R, B + 40, 'seconds', 'small muted', 'end'));
+  out.push(text(R, B + 40, 'seconds of paced wall time', 'small muted', 'end'));
   // End labels sit right of the plot, spread so they never overlap.
   const labelYs = new Map<string, number>();
   const order = [...series].sort((a, b) => b.points.at(-1)!.accepted - a.points.at(-1)!.accepted || a.elapsedMs - b.elapsedMs);
@@ -683,16 +684,16 @@ function scanBudget(bench?: BenchLine[]): string {
   for (const l of lines.filter(x => x.bun && x.machine === 'Cortex-A76')) l.note.push(`meets DoS-PerfOMR recipient at ~${fmt(Math.ceil(OMR_CLIENT_S / l.rate))}/day`);
   const W = 800;
   // Cited OMR costs (literature, not measured here): grey, one dash pattern each.
-  const omr: [rate: number, label: string, dash: string][] = [[PERFOMR2_DETECTOR_S_PER_MESSAGE, 'PerfOMR2 detector', '2 3'], [DOS_PERFOMR_DETECTOR_S_PER_MESSAGE, 'DoS-PerfOMR detector', '7 3']];
+  const omr: [rate: number, label: string, dash: string][] = [[PERFOMR2_DETECTOR_S_PER_MESSAGE, 'PerfOMR2 detector, server CPU', '2 3'], [DOS_PERFOMR_DETECTOR_S_PER_MESSAGE, 'DoS-PerfOMR detector, server CPU', '7 3']];
   const RECIPIENT_DASH = '1 4';
   const grey = (dash: string) => ` stroke-width="1.5" stroke-dasharray="${dash}"`;
   const out: string[] = [
     text(20, 30, 'CPU per day to scan every announcement', 'title ink'),
-    text(20, 54, 'CPU seconds per day, log scale; grey: OMR from the literature', 'small muted'),
+    text(20, 54, 'CPU seconds per day, log scale; grey: OMR from the literature, timed on a server CPU, not a phone', 'small muted'),
   ];
   const bottom = scanPanels(out, {
     id: 'budget', lines, W, top: 110, height: 250, x: [1e-3, 1e7], y: [1e-5, 1e6], xLabel: 'announcements per day, log scale', marks: false,
-    shared: [...omr.map(([, label, dash]) => [label, 'small muted', 'axis', grey(dash)] as Key), ['DoS-PerfOMR recipient', 'small muted', 'axis', grey(RECIPIENT_DASH)]],
+    shared: [...omr.map(([, label, dash]) => [label, 'small muted', 'axis', grey(dash)] as Key), ['DoS-PerfOMR recipient, server CPU', 'small muted', 'axis', grey(RECIPIENT_DASH)]],
     under: (o, xs, ys) => {
       for (const [rate, , dash] of omr) o.push(line(xs(1e-3), ys(1e-3 * rate), xs(1e7), ys(1e7 * rate), 'axis', grey(dash)));
       o.push(line(xs(1e-3), ys(OMR_CLIENT_S), xs(1e7), ys(OMR_CLIENT_S), 'axis', grey(RECIPIENT_DASH)));
@@ -744,7 +745,8 @@ function stealthLinked(): string {
     const sampled = !c.eth ? '' : c.eth.sampled ? `sampled ${fmt(c.eth.examined)} of ${fmt(c.eth.addresses)} addresses` : 'all addresses';
     out.push(text(20, top + 16, CHAIN_LABELS[c.chain]!, 'label ink', 'start', ' font-weight="600"'));
     const study = c.study === null ? '' : `2023: ${fmt(100 * c.study, 1)}%`;
-    out.push(text(W - 20, top + 16, c.combined ? `Umbra combined ${pct(c.combined.rate)}${c.eth?.sampled ? ` [${pct(c.combined.interval[0])}–${pct(c.combined.interval[1])}]` : ''}${study ? `, ${study}` : ''}` : study, 'small muted', 'end'));
+    const bounds = c.combined && c.eth?.unresolved ? `; unresolved as none or all linked: ${pct(c.combined.unresolvedBounds[0])}–${pct(c.combined.unresolvedBounds[1])}` : '';
+    out.push(text(W - 20, top + 16, c.combined ? `Umbra combined ${pct(c.combined.rate)}${c.eth?.sampled ? ` [${pct(c.combined.interval[0])}–${pct(c.combined.interval[1])}]` : ''}${bounds}${study ? `, ${study}` : ''}` : study, 'small muted', 'end'));
     const rows: [string, { n: number; linked: number } | null, string][] = [
       ['ERC-5564 spends', c.erc5564, 'ERC-5564'],
       ['Umbra token withdrawals', c.token, 'Umbra tokens, full history'],

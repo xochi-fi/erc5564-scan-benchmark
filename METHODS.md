@@ -64,7 +64,7 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 
 | Item | Rule |
 | --- | --- |
-| Refreshed | Chain-volume counts, rates and silent recheck ([table](docs/chain-volume.md#weekly-refresh)); ERC-6538 registrations ([sender lookup](docs/sender-lookup.md)). All else, hardware timings included, is fixed. |
+| Refreshed | Chain-volume counts, rates and silent recheck ([table](docs/chain-volume.md#weekly-refresh)); ERC-6538 registrations ([sender lookup](docs/sender-lookup.md)); the name census ([name lookup](docs/name-lookup.md)). All else, hardware timings included, is fixed. |
 | Range | Last agreed block + 1 to the lower of two heads minus 15 min of blocks |
 | Accept | Two endpoint sets with no provider in common return the same block, log index and tx hash. Otherwise the count holds. |
 | Vantage | `--vantage`, or runner kind and Azure region; never an address |
@@ -229,6 +229,25 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Lookups | Every probed endpoint, each target twice: up to five latest entries, a scheme-1 registrant asked for scheme 2, an unregistered address; a 429 or a 10 s stall is an error, not retried |
 | CORS | `OPTIONS` preflight from `http://127.0.0.1:8764` |
 | ENS | Registrants' primary names through the Universal Resolver, resolved forward, and the `stealth-meta-address[1]` and `com.opaque.meta` text records, on two endpoints |
+
+## Name lookup
+
+| Item | Rule |
+| --- | --- |
+| Systems | ENS through the Universal Resolver `0xeeeeeeee14d718c2b47d9923deab1335e144eeee`; Wei Name Service NameNFT `0x0000000000696760E15f265e828DB644A0c242EB` (.wei); Gwei Name Service NameNFT `0x9D51D507BC7264d4fE8Ad1cf7Fe191933A0a81d6` (.gwei); Ethereum mainnet only |
+| Census logs | NameNFT `NameRegistered` (also fired for subnames), `NameRenewed`, `SubdomainRegistered`, `PrimaryNameSet`, `Transfer` from each deploy block. On any address since block 9,380,380: `TextChanged` (both signatures) and ENSIP-24 `DataChanged` keyed `stealth-address-scheme-1`, `stealth-meta-address[1]`, `com.opaque.meta` or `stealth-meta-address[1][<coinType>]` for coin types 60, 2147483648 and the five L2s. Set A: Tenderly. Set B, no provider in common: the NameNFT events in full; the record keys from block 24,000,000 on the NameNFTs and the three ENS Public Resolvers, since some backends refuse a filter without an address. The weekly census holds on any difference |
+| Census reads | Multicall3 at the census block: `expiresAt` (renewals included), `resolve`, `reverseResolve`; for each record, the current value on the name's current resolver against `stealthMetaAddressOf(resolved, 1)` on mainnet |
+| Registrants | Every address with a live ERC-6538 entry on any chain in [registrations](data/sender-lookup/registrations.csv); ENS primary names by `UR.reverse(address, 60)` |
+| Since baseline | From the first census block: top-level names whose `Transfer` goes to a new holder, those whose previous holder has a live ERC-6538 entry, and renewals. Counts only; no per-name rows are kept |
+| Hand-over | A `Transfer` to a holder other than the previous one, after the first; ENS: BaseRegistrar transfers of second-level names, NameWrapper transfers not seen |
+| Lapsed .eth | BaseRegistrar `NameRegistered` in 1,800-block windows 365 + 45 and 365 + 135 days before the census block, still expired at it; resolves = the registry's resolver returns a nonzero `addr` |
+| Labels | ENSIP-15 by viem `normalize` over top-level labels; shared labels by first registrant; `.eth` side through `UR.resolve` |
+| Lookup targets | `ur.integration-tests.eth`, `eth.wei`, `gns.gwei`: name to address, text record, then `stealthMetaAddressOf`; the reference is two providers agreeing |
+| Lookup modes | Sequential: three `eth_call` in turn. Batched: Multicall3 of address and text, then the registry. Parallel: address and text at once, then the registry, 2 s deadline. 9 samples per endpoint over every chain-id-checked Ethereum endpoint |
+| Verdicts | Error: HTTP or RPC error, 10 s timeout or past the deadline. Wrong: a value that differs. Empty: zero or empty where the reference has one. Stale: right values from a head more than 2 blocks behind the newest any endpoint reported |
+| Timing | ≤2 request starts per provider per second; ms is network time with the pacing waits taken out |
+| SDK replay | `resolveRecipient` at xochi-sdk [`e541fca`](https://github.com/xochi-fi/xochi-sdk/blob/e541fca6796df5c72f51e3e3c872165f09b9550c/packages/widget/src/lib/recipient/index.ts), payment chain 1, through viem with wagmi's default Multicall3 batching and the widget's fallback lists, retries and timeouts; 12 samples per name. The avatar URL is read, not fetched |
+| Gateways | Not contacted: offchain and DNS rows come from the registry's resolver and ENSIP-10 support only |
 
 ## Shared feed
 

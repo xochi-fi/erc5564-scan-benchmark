@@ -1,0 +1,59 @@
+import { describe, expect, test } from 'bun:test';
+import { namehash, pad, toHex } from 'viem';
+import { sinceBaseline } from '../src/name-lookup/census.ts';
+import { DATA_KEYS, byMonth, conventionOf, dnsEncode, normalisation, parseEnsip30, parseStealthText, sharedLabels } from '../src/name-lookup/names.ts';
+import { readNameLookup } from '../src/name-lookup/record.ts';
+
+const keys = `${'02'}${'ab'.repeat(32)}${'03'}${'cd'.repeat(32)}`;
+
+describe('name lookup', () => {
+  test('parses the st: text form and the ENSIP-30 data form', () => {
+    expect(parseStealthText(`st:eth:0x${keys}`)).toBe(`0x${keys}`);
+    expect(parseStealthText(`st:sep:0x${keys.toUpperCase()}`)).toBe(`0x${keys}`);
+    expect(parseStealthText(`st:eth:0x${keys.slice(2)}`)).toBeNull();
+    expect(parseEnsip30(`0x01${keys}`)).toBe(`0x${keys}`);
+    expect(parseEnsip30(`0x${keys}`)).toBeNull();
+    expect(conventionOf(DATA_KEYS[0]!)).toBe('ensip-30');
+    expect(DATA_KEYS[0]).toBe('stealth-meta-address[1][60]');
+  });
+  test('DNS-encodes names for the Universal Resolver', () => {
+    expect(dnsEncode('gns.gwei')).toBe('0x03676e73046777656900');
+    expect(namehash('gns.gwei')).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+  test('ENSIP-15 pass, shared labels and expiry months', () => {
+    expect(normalisation(['abc', 'ABC', 'a b', 'ok-1'])).toEqual({ labels: 4, rejected: 1, changed: 1 });
+    expect(sharedLabels([{ label: 'a', registrant: '0x1' }, { label: 'b', registrant: '0x1' }], [{ label: 'a', registrant: '0x2' }, { label: 'c', registrant: '0x1' }])).toEqual({ shared: ['a'], differentFirst: 1 });
+    expect(byMonth([Date.UTC(2027, 1, 1) / 1000, Date.UTC(2027, 1, 20) / 1000, Date.UTC(2027, 5, 1) / 1000])).toEqual({ '2027-02': 2, '2027-06': 1 });
+  });
+  test('counts names that change hands after the baseline block while the previous holder keeps its keys', () => {
+    const a = pad('0xa', { size: 20 }), b = pad('0xb', { size: 20 }), zero = pad('0x0', { size: 20 });
+    const topic = (v: string) => pad(v as `0x${string}`, { size: 32 });
+    const transfer = (block: number, from: string, to: string, id: number) => ({ blockNumber: block, logIndex: 0, topics: ['0x', topic(from), topic(to), toHex(id, { size: 32 })] }) as never;
+    const renew = (block: number, id: number) => ({ blockNumber: block, logIndex: 0, topics: ['0x', toHex(id, { size: 32 })] }) as never;
+    const transfers = [transfer(1, zero, a, 1), transfer(5, a, b, 1), transfer(3, a, b, 2), transfer(6, b, a, 3), transfer(7, a, b, 9)];
+    expect(sinceBaseline(transfers, [renew(2, 1), renew(8, 1), renew(9, 3)], 4, new Set(['1', '2', '3']), new Set([a]))).toEqual({ ownerChanged: 2, handedOverWithKeys: 1, renewed: 2 });
+  });
+});
+
+describe('recorded name-lookup data', () => {
+  const { census, meta, lookup } = readNameLookup();
+  test('census counts are consistent and the history starts at the baseline block', () => {
+    for (const key of ['wns', 'gns']) {
+      const s = census.systems[key]!;
+      expect(Object.values(s.expiry).reduce((a, b) => a + b, 0)).toBe(s.names!);
+      expect(s.normalisation!.labels).toBe(s.names!);
+      for (const h of census.history) expect(h.systems[key]!.handedOverWithKeys).toBeLessThanOrEqual(h.systems[key]!.ownerChanged);
+    }
+    expect(census.collisions.differentFirst).toBeLessThanOrEqual(census.collisions.shared);
+    expect(census.collisions.threeDiffer).toBeLessThanOrEqual(census.collisions.threeWay);
+    expect(new Set(census.history.map(h => h.since)).size).toBe(1);
+    expect(census.history.at(-1)!.toBlock).toBe(census.toBlock);
+    // Aggregates only: the one address kind kept is a resolver contract.
+    expect(JSON.stringify({ ...census, failures: { ...census.failures, offchain: [] } })).not.toMatch(/0x[0-9a-fA-F]{40}/);
+  });
+  test('lookup verdicts add up and every target and mode is present', () => {
+    for (const r of lookup) expect(r.correct + r.empty + r.wrong + r.stale + r.error).toBe(r.samples);
+    for (const t of meta.targets) for (const mode of ['sdk', 'sequential', 'batched', 'parallel']) expect(lookup.some(r => r.system === t.system && r.mode === mode)).toBe(true);
+    expect(lookup.filter(r => r.mode !== 'sdk').every(r => r.samples === meta.samples)).toBe(true);
+  });
+});

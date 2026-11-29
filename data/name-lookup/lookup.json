@@ -1,0 +1,37 @@
+{
+ "measuredAt": "2026-11-29T22:25:33.394Z",
+ "vantage": "bazzite",
+ "samples": 9,
+ "deadlineMs": 2000,
+ "pacing": "≤2 request starts per provider per second; waits excluded from ms",
+ "targets": [
+  {
+   "system": "ens",
+   "name": "ur.integration-tests.eth",
+   "textKey": "stealth-meta-address[1]",
+   "text": false,
+   "registry": false
+  },
+  {
+   "system": "wns",
+   "name": "eth.wei",
+   "textKey": "stealth-address-scheme-1",
+   "text": false,
+   "registry": false
+  },
+  {
+   "system": "gns",
+   "name": "gns.gwei",
+   "textKey": "stealth-address-scheme-1",
+   "text": false,
+   "registry": false
+  }
+ ],
+ "sdk": {
+  "repo": "xochi-fi/xochi-sdk",
+  "commit": "e541fca6796df5c72f51e3e3c872165f09b9550c",
+  "file": "packages/widget/src/lib/recipient/index.ts",
+  "pr272": "open",
+  "avatarHosts": []
+ }
+}

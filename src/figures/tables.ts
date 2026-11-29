@@ -7,7 +7,7 @@ import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
   bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
   spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
-  senderLookup, SPAM_CHAIN_ORDER,
+  senderLookup, SPAM_CHAIN_ORDER, nameLookup,
   seedDerive, seedRecovery, seedBase, seedWallets,
   backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, feedComparison, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS,
 } from './data.ts';
@@ -432,7 +432,15 @@ export function findings(): string[] {
     `${fixed(sum('wrong') + sum('empty'), 0)} wrong answers in ${fixed(sum('correct'), 0)} ERC-6538 lookups from ${endpoints.filter(e => e.error < e.calls).length} keyless endpoints ([sender lookup](docs/sender-lookup.md)).`,
     `Stealth-address gas adds ${w.usd < 0.02 ? 'under two cents' : `$${w.usd.toFixed(4)}`} over a token transfer; ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address ([stealth gas](docs/stealth-gas.md)).`,
     `Seed-only restore reads both feeds in ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs; unannounced tokens need a log rescan, ${fixed(seedRescan().requests, 0)} requests for the oldest Base address ([seed recovery](docs/seed-recovery.md)).`,
+    nameFinding(),
   ];
+}
+/** Finding 9: the SDK's request count for a name, the batched round trips and the on-name records that equal the registry. */
+function nameFinding() {
+  const { lookup, census } = nameLookup();
+  const sdk = median(lookup.filter(r => r.mode === 'sdk').map(r => r.requests))!, batched = median(lookup.filter(r => r.mode === 'batched').map(r => r.roundTrips))!;
+  const records = census.records.reduce((n, r) => n + r.count, 0), equal = census.records.filter(r => r.status === 'equal').reduce((n, r) => n + r.count, 0);
+  return `Name to stealth keys: ${n0(sdk)} sequential requests in the SDK, ${n0(batched)} round trips batched; ${equal} of ${records} name records match ERC-6538 ([name lookup](docs/name-lookup.md)).`;
 }
 const findingsList = () => findings().map((f, i) => `${i + 1}. ${f}`).join('\n');
 function decision() {
@@ -706,12 +714,88 @@ function senderFacts() {
   const { recorded, registrations } = senderLookup();
   const latest = SPAM_CHAIN_ORDER.flatMap(chain => [...latestEntries(registrations.filter(r => r.chain === chain)).values()]);
   const changed = latest.filter(l => registrations.some(r => r.chain === l.chain && r.registrant === l.registrant && r.schemeId === l.schemeId && r.metaHash !== l.metaHash)).length;
-  const { ens } = recorded;
   const partial = SPAM_CHAIN_ORDER.filter(chain => recorded.chains[chain]!.crossCheckedThrough < recorded.chains[chain]!.toBlock).map(chain => CHAIN_LABELS[chain]!);
   return [
     `- Of ${latest.length} entries, ${changed} changed keys, ${latest.filter(l => l.validKeys === false).length} hold invalid scheme-1 keys and ${latest.filter(l => l.metaBytes === 0).length} were cleared. The registry returns the newest with no age; cleared, unregistered and wrong-scheme lookups all return empty ([registrations](../data/sender-lookup/registrations.csv)).`,
-    `- No ENS record is standardized ([draft ENSIP](https://discuss.ens.domains/t/rfc-privacy-preserving-names-ensip-for-stealth-address-resolution/22354)). ${ens.named} of ${ens.registrants} mainnet registrants have a primary name, ${ens.textRecordsSet === 0 ? 'none sets' : `${ens.textRecordsSet} set`} the draft record, and name to address costs ${ens.forwardRpcCalls === 1 ? 'one' : ens.forwardRpcCalls} extra \`eth_call\` ([chains.json](../data/sender-lookup/chains.json)).`,
+    '- Name to address, and the stealth records on names, including draft ENSIP-30: [name lookup](name-lookup.md).',
     ...(partial.length ? [`\nCaveat: past the cross-checked share on ${list(partial)}, counts rest on one endpoint set.`] : []),
+  ].join('\n');
+}
+
+// ---- name lookup -----------------------------------------------------------------
+
+const SYSTEMS = [['ens', '.eth'], ['wns', '.wei'], ['gns', '.gwei']] as const;
+const pair = ([x, n]: [number, number]) => `${n0(x)} of ${n0(n)}`;
+const short = (a: string) => `\`${a.slice(0, 6)}…${a.slice(-4)}\``;
+
+function nameLookupTable() {
+  const { meta, lookup, census } = nameLookup();
+  const hash = 'RPC provider: the namehash, which registration logs reverse; the SDK sends the name';
+  const learns: Record<string, string> = { ens: 'RPC provider: the name and record key', wns: hash, gns: hash };
+  const probedHosts = new Set(lookup.filter(r => r.mode !== 'sdk').map(r => r.host));
+  const rows = meta.targets.map(t => {
+    const of = (mode: string) => lookup.filter(r => r.system === t.system && r.mode === mode);
+    const med = (mode: string) => { const m = median(of(mode).filter(r => r.medianMs !== null).map(r => r.medianMs!)); return m === null ? '-' : n0(m); };
+    const rt = (mode: string) => n0(median(of(mode).map(r => r.roundTrips))!);
+    const probed = lookup.filter(r => r.system === t.system && r.mode !== 'sdk');
+    const answering = new Set(probed.filter(r => r.error < r.samples).map(r => r.host));
+    const ans = probed.filter(r => answering.has(r.host));
+    const sum = (f: (r: (typeof ans)[number]) => number) => n0(ans.reduce((n, r) => n + f(r), 0));
+    return [`\`${t.name}\``, learns[t.system]!, `${rt('sdk')} / ${rt('sequential')} / ${rt('batched')} / ${rt('parallel')}`, `${med('sdk')} / ${med('sequential')} / ${med('batched')} / ${med('parallel')}`,
+      `${sum(r => r.correct)} of ${sum(r => r.samples)} (${answering.size} of ${new Set(probed.map(r => r.host)).size})`, `${sum(r => r.wrong)}, ${sum(r => r.empty)}, ${sum(r => r.stale)}, ${sum(r => r.error)}`];
+  });
+  const resolver = (name: string) => census.failures.offchain.find(o => o.name === name);
+  const dns = resolver('com'), demo = resolver('offchaindemo.eth');
+  const at = (o: typeof dns, what: string) => (o ? `${what} ${short(o.resolver)}${o.wildcard ? ', ENSIP-10' : ''}` : what);
+  rows.push(['Offchain `.eth`', `RPC provider, then the gateway operator: name and client IP (${at(demo, '`offchaindemo.eth` resolver')})`, '+1 HTTP per record', 'not run', 'not run', '-']);
+  rows.push(['DNS name', `RPC provider, then the DNSSEC gateway operator (${at(dns, '`.com` resolver')})`, '+1 HTTP per record', 'not run', 'not run', '-']);
+  const sdkSamples = lookup.find(r => r.mode === 'sdk')!.samples;
+  return table(['Name', 'Who learns the name, from what is sent', 'Round trips: SDK / sequential / batched / parallel', 'Median ms: SDK / sequential / batched / parallel', 'Correct (endpoints answering)', 'Wrong, empty, stale, error'],
+    ['l', 'l', 'r', 'r', 'r', 'r'], rows)
+    + `\n\nLookups on ${meta.measuredAt.slice(0, 10)} from ${hostName(meta.vantage)}: ${meta.samples} per mode on each of ${probedHosts.size} endpoints; the SDK sequence ${sdkSamples} times per name on its own fallback list. ms is network time with this run's pacing waits removed. Offchain and DNS rows are read from the registry and documentation; no gateway was called.`;
+}
+
+function nameCensusTable() {
+  const { census } = nameLookup();
+  const s = census.systems;
+  const cell = (key: string, f: (c: (typeof s)[string]) => string) => (s[key] ? f(s[key]!) : '-');
+  const per = (f: (key: string) => string) => SYSTEMS.map(([key]) => f(key));
+  const recs = (key: string, convention: string) => {
+    const r = census.records.filter(x => x.system === key && x.convention === convention);
+    const n = (status?: string) => r.filter(x => !status || x.status === status).reduce((a, x) => a + x.count, 0);
+    return n() === 0 ? '0' : `${n()}: ${n('equal')} equal${n('stranded') ? `, ${n('stranded')} stranded` : ''}${n('differs') ? `, ${n('differs')} differ` : ''}`;
+  };
+  const cliff = (key: string) => cell(key, c => { const [m, v] = Object.entries(c.expiry).sort((x, y) => y[1] - x[1])[0]!; return `${n0(v)} in ${m}`; });
+  const differs = census.records.filter(r => r.status === 'differs').reduce((a, r) => a + r.count, 0);
+  const { collisions: k, failures: f } = census;
+  const rows: string[][] = [
+    ['Names, top-level (subnames)', ...per(key => cell(key, c => (c.names === null ? 'not enumerated' : `${n0(c.names)} (${n0(c.subdomains!)})`)))],
+    ['Primary names set', ...per(key => cell(key, c => (c.primaryNames === null ? '-' : n0(c.primaryNames))))],
+    ['ERC-6538 registrants with a primary name', ...per(key => cell(key, c => pair(c.registrantsNamed)))],
+    ['Text `stealth-address-scheme-1`', ...per(key => recs(key, 'stealth-address-scheme-1'))],
+    ['Text `stealth-meta-address[1]`', ...per(key => recs(key, 'stealth-meta-address[1]'))],
+    ['ENSIP-30 data record', ...per(key => recs(key, 'ensip-30'))],
+    ['Largest expiry month, renewals applied', '-', cliff('wns'), cliff('gns')],
+    ['Labels ENSIP-15 rejects (changes)', '-', ...['wns', 'gns'].map(key => cell(key, c => `${n0(c.normalisation!.rejected)} (${n0(c.normalisation!.changed)})`))],
+    ['Labels on both .wei and .gwei (different first registrant)', '-', `${n0(k.shared)} (${n0(k.differentFirst)})`, ''],
+    ['Labels on all three resolving to different addresses', `${n0(k.threeDiffer)} of ${n0(k.threeWay)}`, '', ''],
+    ['Names resolving to a registrant whose entry predates the last hand-over', ...per(key => pair(f.staleKey[key]!))],
+    ['On-name record that differs from the registry', differs === 0 ? 'none found' : n0(differs), '', ''],
+    ['Lapsed .eth names still resolving: in grace, past grace', `${pair(f.ensLapsed.grace)}, ${pair(f.ensLapsed.past)}`, 'zero at expiry (contract)', ''],
+  ];
+  return table(['Census', '.eth', '.wei', '.gwei'], ['l', 'r', 'r', 'r'], rows)
+    + `\n\nCensus at block ${n0(census.toBlock)} on ${census.measuredAt.slice(0, 10)}, Ethereum mainnet. Records: every address since block 9,380,380, a second provider set from block 24,000,000. Registrants: ${n0(s.ens!.registrantsNamed[1])} addresses with a live ERC-6538 entry on any chain. Lapsed .eth: ${n0(f.ensLapsed.windows.reduce((n, w) => n + w.registrations, 0))} registrations from two six-hour windows a year and 45 or 135 days back.`;
+}
+
+function nameFacts() {
+  const { census, lookup, meta } = nameLookup();
+  const wns = census.systems.wns!;
+  const first = census.history[0]!, last = census.history.at(-1)!;
+  const moved = ['wns', 'gns'].reduce((n, k) => n + last.systems[k]!.ownerChanged, 0), keyed = ['wns', 'gns'].reduce((n, k) => n + last.systems[k]!.handedOverWithKeys, 0);
+  const sdk = lookup.filter(r => r.mode === 'sdk');
+  return [
+    `- ${n0(wns.expiry['2027-02'] ?? 0)} of ${n0(wns.names!)} .wei names expire in February 2027, and anyone can renew any name. From block ${n0(first.since)} (${first.date}) the weekly census counts names handed to a new holder while the previous one keeps ERC-6538 keys${last.date === first.date ? '' : `: ${n0(keyed)} of ${n0(moved)} by ${last.date}`} ([census](../data/name-lookup/census.json)).`,
+    `- The SDK at [\`${meta.sdk.commit.slice(0, 7)}\`](https://github.com/${meta.sdk.repo}/blob/${meta.sdk.commit}/${meta.sdk.file}#L306-L419) (PR 272 ${meta.sdk.pr272}) reads five chains' registries one after another, ${n0(median(sdk.map(r => r.requests))!)} requests per name here, and never reads a record on a .wei or .gwei name.`,
   ].join('\n');
 }
 
@@ -796,6 +880,9 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'real-timing': ['docs/real-announcements.md', realTimingTable],
   'sender-lookup': ['docs/sender-lookup.md', senderLookupTable],
   'sender-lookup-facts': ['docs/sender-lookup.md', senderFacts],
+  'name-lookup': ['docs/name-lookup.md', nameLookupTable],
+  'name-census': ['docs/name-lookup.md', nameCensusTable],
+  'name-lookup-facts': ['docs/name-lookup.md', nameFacts],
   feed: ['docs/feed-format.md', feedBuildTable],
   'seed-recovery': ['docs/seed-recovery.md', seedRecoveryTable],
   'seed-recovery-base': ['docs/seed-recovery.md', seedBaseLine],

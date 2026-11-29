@@ -16,6 +16,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [device-bench/](device-bench/) | [Device bench](../docs/device-bench.md): accepted submissions; `proxy/`, Cortex-A76 runs |
 | [real-announcements/](real-announcements/) | [Real announcements](../docs/real-announcements.md): engine results and timings |
 | [sender-lookup/](sender-lookup/) | [Sender lookup](../docs/sender-lookup.md): per-chain summary, registrations and endpoint verdicts |
+| [name-lookup/](name-lookup/) | [Name lookup](../docs/name-lookup.md): census counts with their weekly history, lookup verdicts per endpoint |
 | [seed-recovery/](seed-recovery/) | [Seed recovery](../docs/seed-recovery.md): key derivations, wallet runs, per-chain counts, the Base rescan and its timed request sample |
 | [feed/](feed/) | [Feed format](../docs/feed-format.md): packed feeds, the workflow seed, the `feed` branch's latest build reports |
 | [shared-feed/](shared-feed/) | [Shared feed](../docs/shared-feed.md): benchmark feeds, runs and literature tables |

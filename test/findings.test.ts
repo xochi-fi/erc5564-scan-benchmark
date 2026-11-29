@@ -21,8 +21,8 @@ describe('README findings', () => {
   const words = (f: string) => f.replace(/\s*\(\[[^\]]+\]\([^)]+\)\)\.?$/, '').split(/\s+/).length;
   const page = (f: string) => renderTables().get(/\]\((docs\/[^)#]+)/.exec(f)![1]!) ?? readFileSync(/\]\((docs\/[^)#]+)/.exec(f)![1]!, 'utf8');
 
-  test('eight short findings, each linking to a page that carries a date', () => {
-    for (let i = 1; i <= 8; i++) {
+  test('nine short findings, each linking to a page that carries a date', () => {
+    for (let i = 1; i <= 9; i++) {
       const f = finding(i);
       expect(words(f)).toBeLessThanOrEqual(22);
       expect(f).toMatch(/\]\(docs\/[a-z-]+\.md(#[a-z-]+)?\)\)\.$/);
@@ -116,6 +116,15 @@ describe('README findings', () => {
     expect(f).toContain(`reads both feeds in ${seedRecovery().reduce((n, c) => n + c.feed.requests, 0)} GETs`);
     expect(f).toContain(`${n0(raw('data/seed-recovery/base-scan.json').scan.requests)} requests for the oldest Base address`);
     expect(renderTables().get('docs/seed-recovery.md')!).toContain(`Base rescan of the oldest scheme-1 address, ${seedBase().measuredAt.slice(0, 10)}`);
+  });
+
+  test('9 name lookup: SDK requests and batched round trips from the raw CSV, records from the census', () => {
+    const rows = readFileSync('data/name-lookup/lookup.csv', 'utf8').trim().split('\n').slice(1).map(l => l.split(','));
+    const sdk = rows.filter(r => r[2] === 'sdk').map(r => Number(r[9]));
+    const census = raw('data/name-lookup/census.json'), equal = census.records.filter((r: any) => r.status === 'equal').reduce((n: number, r: any) => n + r.count, 0);
+    expect(new Set(sdk).size).toBe(1);
+    expect(finding(9)).toContain(`${sdk[0]} sequential requests in the SDK, 2 round trips batched; ${equal} of `);
+    expect(renderTables().get('docs/name-lookup.md')!).toContain(census.measuredAt.slice(0, 10));
   });
 
   test('decision line: the feed ran hours behind; figures and dates on the freshness page', () => {

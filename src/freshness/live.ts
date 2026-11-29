@@ -329,8 +329,10 @@ if (import.meta.main) {
   const trim = (req: Req, res: Res) => (req.url !== RUNS || res.status !== 200 ? res : { ...res, text: JSON.stringify({ workflow_runs: JSON.parse(res.text).workflow_runs
     .map((r: any) => ({ id: r.id, created_at: r.created_at, run_started_at: r.run_started_at, updated_at: r.updated_at, conclusion: r.conclusion })) }) });
   const net: Net = values.record ? async req => { const res = await live(req); exchanges.push({ req, res: trim(req, res) }); return res; } : live;
+  const t = new Date().toISOString();
   const line = await poll({ net, state, pages: dirPages(join(dir, 'pages')), chains: values.chains?.split(',') as Key[] | undefined,
-    ...(values['no-seeds'] ? {} : { seeds: checkoutSeeds(new URL('../../', import.meta.url).pathname) }) });
+    ...(values['no-seeds'] ? {} : { seeds: checkoutSeeds(new URL('../../', import.meta.url).pathname) }) })
+    .catch(error => { appendFileSync(join(dir, 'polls.jsonl'), `${JSON.stringify({ v: 1, t, crash: String(error).slice(0, 200) })}\n`); throw error; });
   appendFileSync(join(dir, 'polls.jsonl'), `${JSON.stringify(line)}\n`);
   writeFileSync(`${statePath}.tmp`, JSON.stringify(state));
   renameSync(`${statePath}.tmp`, statePath);

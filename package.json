@@ -45,6 +45,7 @@
     "omission-cause": "bun run src/omission-cause/run.ts",
     "freshness": "bun run src/freshness/run.ts",
     "freshness:publish-lag": "bun run src/freshness/publish-lag.ts",
+    "freshness:live": "bun run src/freshness/live.ts",
     "real-announcements:fetch": "bun run src/real-announcements/fetch.ts",
     "real-announcements:scan": "bun run src/real-announcements/scan.ts",
     "device-bench:build": "bun run src/device-bench/build.ts",

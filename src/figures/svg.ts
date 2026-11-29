@@ -40,11 +40,21 @@ const THEME = `
   .small { font-size: 13px; }
 `;
 
+// Slots 4-8, for machines past the three reference ones; written only into figures that use them.
+const MORE_SLOTS: [light: string, dark: string][] = [['#eda100', '#c98500'], ['#e87ba4', '#d55181'], ['#008300', '#0ca30c'], ['#6250d6', '#9085e9'], ['#e34948', '#e66767']];
+export const SLOTS = ['s1', 's2', 's3', ...MORE_SLOTS.map((_, i) => `s${i + 4}`)];
+function theme(body: string[]): string {
+  const used = MORE_SLOTS.map((c, i) => [`s${i + 4}`, ...c] as const).filter(([cls]) => body.some(b => b.includes(`class="${cls}`)));
+  if (used.length === 0) return THEME;
+  const rules = (mode: 1 | 2) => used.map(c => `.${c[0]} { fill: ${c[mode]}; stroke: ${c[mode]}; }`).join('\n  ');
+  return `${THEME}  ${rules(1)}\n  @media (prefers-color-scheme: dark) {\n    ${rules(2)}\n  }\n`;
+}
+
 export function svg(width: number, height: number, title: string, body: string[]): string {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}">`,
     `<title>${esc(title)}</title>`,
-    `<style>${THEME}</style>`,
+    `<style>${theme(body)}</style>`,
     `<rect class="bg" x="0" y="0" width="${width}" height="${height}" rx="6"/>`,
     ...body,
     '</svg>',

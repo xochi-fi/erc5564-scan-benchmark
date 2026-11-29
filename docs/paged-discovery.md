@@ -34,8 +34,6 @@ On a fast link the scan dominates; on a slow link page size sets the network cos
 | Cortex-A76 (Turing RK1) nodes 1-3 | 1,000,000 (zero-match) | none | 64 | 5.4 [5.2-5.9] | 1,821.0 [1,692.0-2,038.4] | 0.00 [0.00-0.00] | 1,883.2 [1,751.1-2,110.0] | - | 248 [248-250] | 1,882.3 |
 <!-- /generated:paged-cold -->
 
-![Network, scan and verify time for a 1M cold rescan on the i7-13700K](figures/paged-breakdown.svg)
-
 ## 64-block catch-up (8,192 announcements, 8 payments)
 
 <!-- generated:paged-catchup -->
@@ -82,6 +80,9 @@ On a fast link the scan dominates; on a slow link page size sets the network cos
 | Cortex-A76 (Turing RK1) nodes 2-3 | 100,000 | cold rescan | 64 | 100 | 20.78 [20.76-20.78] | 1.46 [1.45-1.47] | 226.1 [214.7-237.4] | 211.6 [196.6-222.0] | 0/6 |
 | Cortex-A76 (Turing RK1) nodes 2-3 | 100,000 | cold rescan | 256 | 100 | 20.76 [20.71-20.80] | 0.51 [0.50-0.51] | 226.6 [207.8-240.0] | 204.5 [189.2-220.6] | 0/6 |
 <!-- /generated:paged-batched -->
+
+![Network, scan and batched verify time for 100k cold rescans](figures/paged-breakdown.svg)
+<sub>Public profile, 100 payments; the outline is the same run with sequential verify.</sub>
 
 ```sh
 scripts/paged-discovery.sh batched-bazzite          # or batched-turing, batched-smoke

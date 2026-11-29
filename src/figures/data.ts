@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { readRecorded } from '../sender-lookup/record.ts';
 import { median } from '../shared/stats.ts';
 import { chainState, loadBaseline, loadSnapshots, type ChainState, type RefreshSnapshot } from '../chain-volume/refresh-state.ts';
-import { entries, norm, runsOf } from '../device-bench/recorded.ts';
+import { norm, runsOf } from '../device-bench/recorded.ts';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const path = (relative: string) => `${ROOT}${relative}`;
@@ -67,6 +67,7 @@ export function scanCost(): ScanHost[] {
 // ---- paged discovery ----------------------------------------------------------
 
 export const pagedRepeat = () => readCsv('data/paged-discovery/repeat.csv');
+export const pagedBatched = () => readCsv('data/paged-discovery/batched.csv');
 export const pagedSingle = () => readCsv('data/paged-discovery/single-run.csv');
 /** Crypto-engine 100k controls bracketing a paged-discovery run, in seconds. */
 export const pagedControls = (dir: string) => readFileSync(path(`data/paged-discovery/${dir}/controls.jsonl`), 'utf8').trim().split('\n')
@@ -77,7 +78,7 @@ export const pagedControls = (dir: string) => readFileSync(path(`data/paged-disc
 export const STRATEGIES = ['list-order', 'probe-informed', 'parallel'] as const;
 export type Strategy = typeof STRATEGIES[number];
 export interface ChainRun { strategy: Strategy; success: boolean; requests: number; seconds: number; count: number }
-export interface Chain { chain: string; canonical: number; umbra: number | null; runs: ChainRun[] }
+export interface Chain { chain: string; canonical: number; umbra: number | null; umbraAt: string | null; runs: ChainRun[] }
 
 export const CHAIN_LABELS: Record<string, string> = {
   ethereum: 'Ethereum', base: 'Base', arbitrum: 'Arbitrum One', optimism: 'OP Mainnet',
@@ -98,14 +99,14 @@ export function chainVolume(): Chain[] {
     if (complete.length === 0) throw new Error(`chain-volume: no complete run for ${row.chain}`);
     const counts = new Set(complete.map(run => run.count));
     if (counts.size !== 1) throw new Error(`chain-volume: complete runs disagree for ${row.chain}`);
-    let umbra: number | null = null;
+    let umbra: number | null = null, umbraAt: string | null = null;
     for (const strategy of ['probe-informed', 'parallel']) {
       try {
-        const result = readJson(`data/chain-volume/umbra/retrieve-${row.chain}-${strategy}.json`).result;
-        if (result.success) umbra = result.count;
+        const file = readJson(`data/chain-volume/umbra/retrieve-${row.chain}-${strategy}.json`);
+        if (file.result.success) { umbra = file.result.count; umbraAt = file.measuredAt; }
       } catch { /* not run for this strategy */ }
     }
-    return { chain: row.chain!, canonical: [...counts][0]!, umbra, runs };
+    return { chain: row.chain!, canonical: [...counts][0]!, umbra, umbraAt, runs };
   });
 }
 
@@ -519,13 +520,21 @@ export function benchResults(): Record<string, any>[] {
   try { files = readdirSync(path('data/device-bench')).filter(f => f.endsWith('.json')).sort(); } catch { return []; }
   return files.map(f => readJson(`data/device-bench/${f}`));
 }
-/** A device's longest run per engine in its submissions: the rates a browser-run reference machine is drawn with. */
-export function deviceRuns(device: string): Record<string, { ms: number; count: number; scanMs: number; browser: string }> {
-  const out: Record<string, { ms: number; count: number; scanMs: number; browser: string }> = {};
-  for (const r of benchResults().flatMap(runsOf).filter(r => norm(r.device) === norm(device))) {
-    if ((out[r.engine]?.count ?? 0) < r.count) out[r.engine] = { ms: r.msPerAnnouncement, count: r.count, scanMs: r.scanMs, browser: r.browser };
+/** One recorded run, as the scan figures draw it. */
+export interface BenchRun { ms: number; count: number; scanMs: number; browser: string }
+/** One machine in one browser (JIT on or off): each engine's longest run, steadier than short ones. */
+export interface BenchLine { key: string; device: string; unknown: boolean; browser: string; jit: string; engines: Record<string, BenchRun> }
+/** Every recorded device bench machine and browser, in the order first submitted, so a new submission never reorders older ones. */
+export function benchLines(results = benchResults()): BenchLine[] {
+  const groups = new Map<string, BenchLine>();
+  for (const r of results.flatMap(runsOf)) {
+    const family = r.browser.replace(/\s*\d[\d.]*.*$/, '');
+    const key = `${r.deviceUnknown ? r.startedAt : norm(r.device)}|${norm(family)}|${r.jit === 'on' ? 'on' : 'off'}`;
+    const g: BenchLine = groups.get(key) ?? { key: key.split('|')[0]!, device: r.device, unknown: Boolean(r.deviceUnknown), browser: family, jit: r.jit === 'on' ? 'on' : 'off', engines: {} };
+    if ((g.engines[r.engine]?.count ?? 0) < r.count) g.engines[r.engine] = { ms: r.msPerAnnouncement, count: r.count, scanMs: r.scanMs, browser: r.browser };
+    groups.set(key, g);
   }
-  return out;
+  return [...groups.values()];
 }
 /** JavaScriptCore runs of the page's scan code outside a browser (bun run device-bench:cli). */
 export const benchProxies = (): Record<string, any>[] =>

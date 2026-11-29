@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { parseCsv } from '../src/figures/data.ts';
+import { CHAIN_LABELS, benchLines, benchResults, chainLatest, parseCsv, refreshSnapshots } from '../src/figures/data.ts';
 import { renderTables } from '../src/figures/tables.ts';
-import { FIGURES } from '../src/figures/figures.ts';
+import { FIGURES, scanBudget, scanVsVolume } from '../src/figures/figures.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { HOSTS, hostName } from '../src/device-bench/recorded.ts';
 
@@ -25,22 +25,62 @@ describe('figures and tables', () => {
     }
   });
 
-  test('scan-vs-volume names its tick rows and the largest real history', () => {
+  test('scan-vs-volume dates its tick rows and reads chain counts from the agreed refresh state', () => {
     const svg = FIGURES['scan-vs-volume.svg']!();
-    for (const label of ['Real chains, total announcements to date', 'ERC-5564 Announcer', 'Umbra contract', 'Umbra on Polygon PoS']) {
+    for (const label of ['Real chains, total announcements', 'ERC-5564 Announcer, agreed by two provider sets as of 20', 'Umbra contract, as of 2026-11-26', 'Umbra on Polygon PoS']) {
       expect(svg).toContain(label);
     }
-    expect(FIGURES['scan-budget.svg']!()).toContain('Real chains, average announcements per day to date');
+    for (const chain of ['base', 'sepolia']) expect(svg).toContain(`>${CHAIN_LABELS[chain]} ${chainLatest(chain).count.toLocaleString('en-US')}<`);
+    // The ticks follow the newest snapshot, not an older one.
+    const newest = refreshSnapshots().at(-1)!;
+    for (const [chain, entry] of Object.entries(newest.chains)) if (entry.status === 'agreed') expect(chainLatest(chain).throughBlock).toBe(entry.toBlock!);
+    const budget = FIGURES['scan-budget.svg']!();
+    for (const label of ['Real chains, average announcements per day', 'ERC-5564 Announcer, first announcement to 20']) expect(budget).toContain(label);
   });
 
-  test('scan figures draw the reference machines only: two pinned hosts and the iPhone in a browser', () => {
+  test('scan figures draw every device bench run in two panels, coloured by machine', () => {
     for (const name of ['scan-vs-volume.svg', 'scan-budget.svg']) {
       const svg = FIGURES[name]!();
-      for (const label of ['i7-13700K SDK 0.50 ms', 'Cortex-A76 SDK 1.75 ms', 'iPhone 17 Pro SDK 0.54 ms', 'iPhone 17 Pro WASM 87 µs', 'in-browser run, DuckDuckGo, on the i7-13700K line', 'clip-path=']) expect(svg).toContain(label);
-      for (const absent of ['Firefox', '<polygon']) expect(svg).not.toContain(absent);
+      for (const label of ['ScopeLift SDK as shipped', 'Fastest engine measured', 'clip-path=',
+        '>i7-13700K Bun 0.50 ms<', '>Cortex-A76 Bun 1.75 ms<', '>iPhone 17 Pro DuckDuckGo 0.54 ms<', '>iPhone 17 Pro DuckDuckGo 87 µs<',
+        '>i7-13700K Firefox 1.20 ms<', '>i7-13700K Firefox 0.11 ms<', '>overlaps i7-13700K Bun<']) expect(svg).toContain(label);
+      for (const b of benchLines()) expect(svg).toContain(` ${b.browser} `);
+      // The Firefox run on the i7-13700K takes the host's colour.
+      expect(svg).toMatch(/class="s1" stroke-width="[\d.]+" stroke-dasharray="2 3"/);
+      expect(svg).not.toContain('<polygon');
     }
     for (const row of ['>i7-13700K: 52 s SDK, 0.87 s native ×4<', '>Cortex-A76: 3.0 min SDK, 5 s native ×4<', '>iPhone 17 Pro: 56 s SDK, 9 s WASM<']) expect(FIGURES['scan-vs-volume.svg']!()).toContain(row);
+    expect(FIGURES['scan-vs-volume.svg']!()).not.toContain('Firefox: ');
+    expect(FIGURES['scan-budget.svg']!()).toContain('DoS-PerfOMR recipient');
     expect(HOSTS.filter(h => h.reference).map(h => h.short)).toEqual(['i7-13700K', 'Cortex-A76', 'iPhone 17 Pro']);
+  });
+
+  test('past eight lines a panel keeps every run, thin, and labels hosts, references and the extremes', () => {
+    const run = (device: string, browser: string, sdk: number) => ({ device, browser, jit: 'on', startedAt: device, runs: [
+      { engine: 'sdk', count: 4000, msPerAnnouncement: sdk, scanMs: 4000 * sdk }, { engine: 'wasm', count: 4000, msPerAnnouncement: sdk / 10, scanMs: 400 * sdk }] });
+    const extra = [['Pixel 9', 3], ['Galaxy S24', 2.5], ['ThinkPad X1', 0.9], ['Steam Deck', 2.2], ['Mac mini M4', 0.3], ['Moto G', 6]] as const;
+    const bench = benchLines([...benchResults(), ...extra.map(([d, ms]) => run(d, 'Chrome 140.0', ms))]);
+    for (const svg of [scanVsVolume(bench), scanBudget(bench)]) {
+      expect(svg).toContain('>10 runs; labelled: hosts, reference machines, fastest and slowest submission<');
+      for (const label of ['>Mac mini M4 Chrome 0.30 ms<', '>Moto G Chrome 6.00 ms<', '>i7-13700K Firefox 1.20 ms<', '>iPhone 17 Pro DuckDuckGo 0.54 ms<']) expect(svg).toContain(label);
+      for (const absent of ['>Pixel 9 Chrome', '>Galaxy S24 Chrome', '>ThinkPad X1 Chrome']) expect(svg).not.toContain(absent);
+      // Every run is still drawn, thin; new machines take the next palette slots, which the style then defines.
+      expect(svg.match(/stroke-width="1.2"/g)!.length).toBeGreaterThanOrEqual(16);
+      for (const cls of ['s4', 's8']) expect(svg).toContain(`.${cls} {`);
+    }
+  });
+
+  test('paged-breakdown draws batched verification with the sequential total outlined, labelled once', () => {
+    const svg = FIGURES['paged-breakdown.svg']!();
+    for (const label of ['Batched, verification stops mattering', 'Verify, batched', 'total with sequential verify', 'i7-13700K (Bazzite)', 'Cortex-A76 (Turing RK1)']) expect(svg).toContain(label);
+    expect(svg.match(/ s sequential</g)!.length).toBe(1);
+    expect(svg.match(/fill="none" stroke-width="1.5"><title>/g)!.length).toBe(8);
+  });
+
+  test('feed-bytes keeps the byte bars and drops the format search', () => {
+    const svg = FIGURES['feed-bytes.svg']!();
+    expect(svg).toContain('One feed, cold, optimized');
+    for (const absent of ['Format search', 'iteration', 'reverted']) expect(svg).not.toContain(absent);
   });
 
   test('hosts go by one name: generated from HOSTS, and hand-written prose uses the same forms', () => {

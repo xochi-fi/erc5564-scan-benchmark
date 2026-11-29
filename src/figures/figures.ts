@@ -5,13 +5,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   CHAIN_LABELS, ROOT, STRATEGIES, bestRetrieval, chainLatest, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
-  pagedRepeat, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
+  pagedBatched, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
-import { deviceRuns, readJson, SHORT_RUN_MS } from './data.ts';
-import { HOSTS, hostByLabel } from '../device-bench/recorded.ts';
+import { benchLines, readJson, SHORT_RUN_MS, type BenchLine } from './data.ts';
+import { HOSTS, hostByLabel, hostName, hostOf } from '../device-bench/recorded.ts';
+import { statePerMonth } from '../chain-volume/refresh-state.ts';
 import { stealthLinkage } from './data.ts';
 import { FAULTS } from './tables.ts';
-import { circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
+import { SLOTS, circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
 import { median } from '../shared/stats.ts';
 
 const fmt = (value: number, digits = 0) =>
@@ -81,48 +82,87 @@ function clipSeries(out: string[], from: number, id: string, L: number, T: numbe
     `<g clip-path="url(#${id})">`, ...drawn.filter(series), '</g>', ...drawn.filter(s => !series(s)));
 }
 
-// One encoding for both scan figures: colour per machine, solid for the ScopeLift SDK as shipped, dashed for the
-// fastest engine measured on that machine. Marks are measured runs; lines extend them per announcement.
-const FASTEST_DASH = ' stroke-dasharray="6 4"';
+// Both scan figures: two panels sharing axes, the ScopeLift SDK as shipped and the fastest engine measured. One line per
+// machine and runtime: colour by machine (a browser run on a host takes the host's colour), dash by runtime (Bun solid).
+// Marks are measured runs (for a browser, the announcement count it ran); lines extend them per announcement.
 const HALO = ' stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
-interface RateLine { machine: string; engine: string; rate: number; cls: string; fastest: boolean; under?: boolean; note: string[]; marks: [n: number, seconds: number, tip: string][] }
-// A line that can coincide with a host's is drawn wider and underneath, so both stay visible.
-const styleOf = (l: RateLine) => ` stroke-width="${l.under ? 4.5 : 2}"${l.fastest ? FASTEST_DASH : ''}`;
+const RUNTIME_DASH = ['7 4', '2 3', '10 3 2 3', '4 2 1 2'];
+/** Past this many lines in a panel every run stays, thin, but only hosts, reference machines and the extreme submissions are labelled. */
+export const LABEL_ALL_UP_TO = 8;
+type Panel = 'sdk' | 'fast';
+const PANELS: [Panel, string][] = [['sdk', 'ScopeLift SDK as shipped'], ['fast', 'Fastest engine measured: native on the hosts, WASM in browsers']];
+const ENGINE_NAME: Record<string, string> = { sdk: 'SDK', native: 'native', wasm: 'WASM', crypto: 'noble' };
+interface RateLine {
+  panel: Panel; machine: string; runtime: string; engine: string; threads: number; rate: number; cls: string; dash: string;
+  /** A pinned Bun host. */ bun: boolean; /** A machine in HOSTS. */ known: boolean; reference: boolean;
+  labelled: boolean; thin: boolean; under: boolean; note: string[]; marks: [n: number, seconds: number, tip: string][];
+}
+const threadsOf = (l: RateLine) => (l.threads > 1 ? ` ×${l.threads}` : '');
+/** The engine is named only where it is not the panel's default (SDK; native under Bun, WASM in a browser). */
+const lineLabel = (l: RateLine) => {
+  const usual = l.panel === 'sdk' ? 'sdk' : l.bun ? 'native' : 'wasm';
+  return `${l.machine} ${l.runtime}${l.engine === usual ? '' : ` ${ENGINE_NAME[l.engine] ?? l.engine}`}${threadsOf(l)} ${perEach(l.rate)}`;
+};
+const styleOf = (l: RateLine) => ` stroke-width="${l.thin ? (l.under ? 3 : 1.2) : l.under ? 4.5 : 2}"${l.dash ? ` stroke-dasharray="${l.dash}"` : ''}`;
+
 /** Wall time per announcement (scan-vs-volume) or single-thread CPU time (scan-budget: threads cut wall time, not CPU). */
-function machineLines(cpu: boolean): RateLine[] {
+export function machineLines(cpu: boolean, bench: BenchLine[] = benchLines()): RateLine[] {
   const engines = scanEngines();
+  const colours = new Map<string, string>();
+  const colourOf = (key: string) => {
+    if (!colours.has(key)) colours.set(key, SLOTS[colours.size] ?? 'axis');
+    return colours.get(key)!;
+  };
+  // Reference machines take the first slots in HOSTS order, so a new submission never repaints them.
+  for (const h of HOSTS.filter(x => x.reference)) colourOf(h.name);
   const lines: RateLine[] = [];
+  const blank = { threads: 1, dash: '', labelled: true, thin: false, under: false };
   scanCost().forEach((h, i) => {
-    const host = engineHeadlines()[i]!;
-    const machine = hostByLabel(host.host)!.short, cls = i === 0 ? 's1' : 's2';
-    lines.push({ machine, engine: 'SDK', rate: (h.before + h.after) / 2 / 1e5, cls, fastest: false, note: [],
+    const head = engineHeadlines()[i]!;
+    const def = hostByLabel(head.host)!;
+    const base = { ...blank, machine: def.short, runtime: 'Bun', cls: colourOf(def.name), bun: true, known: true, reference: def.reference };
+    lines.push({ ...base, panel: 'sdk', engine: 'sdk', rate: (h.before + h.after) / 2 / 1e5, note: [],
       marks: [[1e5, h.before, '100k control before'], [1e5, h.after, '100k control after'], [1e6, h.million, '1M run']] });
-    const { engine, threads } = cpu ? { engine: 'native', threads: 1 } : host.best;
-    const point = (count: number) => engines.find(r => r.host === host.host && r.engine === engine && r.threads === threads && r.count === count && r.case === 'zero')!.medianMs / 1000;
-    lines.push({ machine, engine: threads === 1 ? engine : `${engine} ×${threads}`, cls, fastest: true, note: [],
-      rate: cpu ? perAnnouncement(engines, host.host, engine, threads, true)! : host.best.seconds,
-      marks: [[1e5, point(1e5), `${kilo(1e5)}`], [1e6, point(1e6), `${kilo(1e6)}`]] });
+    const { engine, threads } = cpu ? { engine: 'native', threads: 1 } : head.best;
+    const point = (count: number) => engines.find(r => r.host === head.host && r.engine === engine && r.threads === threads && r.count === count && r.case === 'zero')!.medianMs / 1000;
+    lines.push({ ...base, panel: 'fast', engine, threads, note: [],
+      rate: cpu ? perAnnouncement(engines, head.host, engine, threads, true)! : head.best.seconds,
+      marks: [[1e5, point(1e5), '100k'], [1e6, point(1e6), '1M']] });
   });
-  // Browser-run reference machines: SDK solid, WASM (their fastest engine) dashed, each mark the run actually made.
-  // A browser scan is one thread, so its wall time is also its CPU time.
-  for (const h of HOSTS.filter(x => x.reference && x.browser)) {
-    const runs = deviceRuns(h.name);
-    const near = (rate: number, fastest: boolean) => lines.find(l => l.fastest === fastest && Math.abs(Math.log(rate / l.rate)) < Math.log(1.25));
-    for (const [engine, label, fastest] of [['sdk', 'SDK', false], ['wasm', 'WASM', true]] as const) {
-      const run = runs[engine];
-      if (!run) continue;
-      const rate = run.ms / 1000, on = near(rate, fastest);
-      lines.unshift({ machine: h.short, engine: label, rate, cls: 's3', fastest, under: true, marks: [[run.count, run.scanMs / 1000, `${fmt(run.count)} in ${run.browser}`]],
-        note: [`in-browser run, ${run.browser.replace(/\s*\d.*$/, '')}`, ...(run.scanMs < SHORT_RUN_MS ? [`${fmt(run.scanMs / 1000, 2)} s`] : []), ...(on ? [`on the ${on.machine} line`] : [])] });
+  // Device bench submissions. A browser scan is one thread, so its wall time is also its CPU time.
+  const dashes = new Map<string, string>();
+  for (const b of bench) {
+    const def = b.unknown ? undefined : hostOf(b.device);
+    const runtime = `${b.browser}${b.jit === 'off' ? ', JIT off' : ''}`;
+    if (!dashes.has(runtime)) dashes.set(runtime, RUNTIME_DASH[dashes.size % RUNTIME_DASH.length]!);
+    const base = { ...blank, machine: def?.short ?? (b.unknown ? `${b.device}, model unknown` : b.device), runtime, dash: dashes.get(runtime)!,
+      cls: colourOf(def?.name ?? b.key), bun: false, known: def !== undefined, reference: def?.reference ?? false };
+    const fastest = Object.entries(b.engines).filter(([e]) => e !== 'sdk').sort((x, y) => x[1].ms - y[1].ms)[0];
+    for (const [panel, picked] of [['sdk', b.engines.sdk ? ['sdk', b.engines.sdk] as const : undefined], ['fast', fastest]] as const) {
+      if (!picked) continue;
+      const [engine, run] = picked;
+      lines.push({ ...base, panel, engine, rate: run.ms / 1000, marks: [[run.count, run.scanMs / 1000, `${fmt(run.count)} in ${run.browser}`]],
+        note: run.scanMs < SHORT_RUN_MS ? [`${fmt(run.scanMs / 1000, 2)} s run`] : [] });
     }
+  }
+  for (const [panel] of PANELS) {
+    const own = lines.filter(l => l.panel === panel);
+    // A line within 1.6× of an earlier one says so in its label; within 1.25× it is also drawn wider and underneath.
+    own.forEach((l, i) => {
+      const apart = (o: RateLine) => Math.abs(Math.log(l.rate / o.rate));
+      const on = own.slice(0, i).filter(o => apart(o) < Math.log(1.6)).sort((a, b) => apart(a) - apart(b))[0];
+      if (!on) return;
+      l.under = apart(on) < Math.log(1.25);
+      l.note.push(`${l.under ? 'overlaps' : 'beside'} ${on.machine} ${on.runtime}`);
+    });
+    if (own.length <= LABEL_ALL_UP_TO) continue;
+    const submitted = own.filter(l => !l.known).sort((a, b) => a.rate - b.rate);
+    const extremes = [submitted[0], submitted.at(-1)];
+    for (const l of own) { l.thin = true; l.labelled = l.known || l.reference || extremes.includes(l); }
   }
   return lines;
 }
-/** Bands and lines across [lo, hi] announcements; returns the right-end labels. Call between plotStart and clipSeries. */
-function drawRates(out: string[], lines: RateLine[], x: (v: number) => number, y: (v: number) => number, lo: number, hi: number) {
-  for (const l of lines) out.push(line(x(lo), y(lo * l.rate), x(hi), y(hi * l.rate), l.cls, styleOf(l)));
-  return lines.map(l => [y(hi * l.rate), `${l.machine} ${l.engine} ${perEach(l.rate)}`, 'label ink', l.cls, styleOf(l), l.note.join(', ') || undefined] as EndLabel);
-}
+
 type EndLabel = [y: number, label: string, cls: string, key: string, style: string, note?: string | undefined];
 const endLabelWidth = (ends: EndLabel[]) => 38 + Math.max(...ends.flatMap(([, label, , , , note]) => [label.length * 7.6, (note ?? '').length * 7]));
 /** Labels in a column right of the plot, each with a sample of its line and a leader to the line's end, spread apart. */
@@ -139,58 +179,107 @@ function endLabels(out: string[], ends: EndLabel[], R: number, T: number) {
   }
   return lastY;
 }
+const rateEnd = (l: RateLine, y: number): EndLabel => [y, lineLabel(l), 'label ink', l.cls, styleOf(l), l.note.join(', ') || undefined];
 
-function scanVsVolume(): string {
-  const lines = machineLines(false);
-  const W = 800, L = 96, T = 66, B = 456;
-  const ends0 = drawRates([], lines, v => v, v => v, 1, 1e6);
-  // The largest real history, Umbra on Polygon PoS, read off each line; listed under the line labels, off the plot.
+interface ScanSpec {
+  id: string; lines: RateLine[]; W: number; L: number; top: number; height: number;
+  x: [number, number]; y: [number, number]; xLabel: string;
+  /** Extra end labels per panel (literature lines), at a given y scale. */
+  ends?: (y: (v: number) => number) => EndLabel[];
+  /** Drawn in each panel, clipped, under the rate lines. */
+  under?: (out: string[], x: (v: number) => number, y: (v: number) => number) => void;
+  /** Drawn in each panel above the lines, unclipped. */
+  over?: (out: string[], panel: Panel, own: RateLine[], x: (v: number) => number, y: (v: number) => number, T: number, B: number) => void;
+  /** Text under the last panel's labels. */
+  readout?: string[];
+  /** Measured runs as marks: only where the x-axis is the announcement count run. */
+  marks: boolean;
+}
+/** The two panels, stacked: same x and y scales, x tick labels on the bottom one. Returns the right plot edge and the bottom. */
+function scanPanels(out: string[], s: ScanSpec): { R: number; bottom: number; x: (v: number) => number } {
+  const probe = (v: number) => v;
+  const R = s.W - 20 - Math.max(
+    endLabelWidth([...s.lines.filter(l => l.labelled).map(l => rateEnd(l, 0)), ...(s.ends?.(probe) ?? [])]),
+    12 + Math.max(0, ...(s.readout ?? []).map(r => r.length * 7)));
+  const x = logScale(s.x[0], s.x[1], s.L, R);
+  const crowded = (panel?: Panel) => s.lines.some(l => l.panel === panel && l.thin);
+  let T = s.top + (crowded(PANELS[0]![0]) ? 18 : 0), bottom = 0;
+  PANELS.forEach(([panel, title], p) => {
+    const own = s.lines.filter(l => l.panel === panel);
+    // A crowded panel says how many runs it draws, on a line of its own under the title.
+    if (crowded(panel)) out.push(text(s.L, T - 12, `${own.length} runs; labelled: hosts, reference machines, fastest and slowest submission`, 'small muted'));
+    out.push(text(s.L, T - (crowded(panel) ? 30 : 12), title, 'label ink', 'start', ' font-weight="600"'));
+    const B = T + s.height;
+    const y = logScale(s.y[0], s.y[1], B, T);
+    for (const d of x.decades.filter((_, i) => i % 2 === 0)) {
+      out.push(line(x.scale(d), T, x.scale(d), B, 'grid'));
+      if (p === PANELS.length - 1) out.push(text(x.scale(d), B + 20, decadeLabel(d), 'small muted', 'middle'));
+    }
+    for (const d of y.decades.filter((_, i) => i % 2 === 1)) {
+      out.push(line(s.L, y.scale(d), R, y.scale(d), 'grid'));
+      out.push(text(s.L - 8, y.scale(d) + 5, logTick(d), 'small muted', 'end'));
+    }
+    out.push(line(s.L, B, R, B, 'axis'), line(s.L, T, s.L, B, 'axis'));
+    const plotStart = out.length;
+    s.under?.(out, x.scale, y.scale);
+    for (const l of [...own.filter(l => l.under), ...own.filter(l => !l.under)]) {
+      out.push(line(x.scale(s.x[0]), y.scale(s.x[0] * l.rate), x.scale(s.x[1]), y.scale(s.x[1] * l.rate), l.cls, styleOf(l)));
+    }
+    if (s.marks) for (const l of own) for (const [n, sec, what] of l.marks) {
+      out.push(circle(x.scale(n), y.scale(sec), l.thin ? 3 : 4.5, l.cls, `${l.machine}, ${l.runtime}, ${ENGINE_NAME[l.engine] ?? l.engine}${threadsOf(l)}, ${what}: ${fmt(sec, 3)} s`));
+    }
+    s.over?.(out, panel, own, x.scale, y.scale, T, B);
+    clipSeries(out, plotStart, `${s.id}-${panel}`, s.L, T, R, B);
+    let last = endLabels(out, [...own.filter(l => l.labelled).map(l => rateEnd(l, y.scale(s.x[1] * l.rate))), ...(s.ends?.(y.scale) ?? [])], R, T);
+    if (p === PANELS.length - 1) {
+      s.readout?.forEach((row, i) => out.push(text(R + 12, last + 40 + i * 18, row, i === 0 ? 'small muted' : 'small ink')));
+      last += 40 + (s.readout?.length ?? 0) * 18;
+      out.push(text(R, B + 40, s.xLabel, 'small muted', 'end'));
+    }
+    bottom = Math.max(B + 40, last);
+    T = Math.max(B, last) + 52 + (crowded(PANELS[p + 1]?.[0]) ? 18 : 0);
+  });
+  return { R, bottom, x: x.scale };
+}
+
+const asOf = (dates: string[]) => {
+  const sorted = [...new Set(dates.map(d => d.slice(0, 10)))].sort();
+  return sorted.length === 1 ? sorted[0]! : `${sorted[0]} to ${sorted.at(-1)}`;
+};
+
+function scanVsVolume(bench?: BenchLine[]): string {
+  const lines = machineLines(false, bench);
+  const W = 800, L = 96;
+  // The largest real history, Umbra on Polygon PoS, read off each line; listed for the hosts and reference machines.
   const LARGEST = 'Polygon PoS';
   const chains = chainVolume();
   const largest = chains.find(c => CHAIN_LABELS[c.chain] === LARGEST)!.umbra!;
   const duration = (s: number) => (s < 1 ? `${fmt(s, 2)} s` : s < 120 ? `${fmt(s)} s` : `${fmt(s / 60, 1)} min`);
-  const byHost = [...lines.filter(l => !l.under), ...lines.filter(l => l.under).sort((a, b) => Number(a.fastest) - Number(b.fastest))];
-  const rows = [...new Set(byHost.map(l => l.machine))].map(m => `${m}: ${byHost.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${l.engine}`).join(', ')}`);
-  const readoutHead = `Umbra on ${LARGEST} (${fmt(largest)}), grey line:`;
-  const R = W - 20 - Math.max(endLabelWidth(ends0), 12 + Math.max(...[readoutHead, ...rows].map(r => r.length * 7)));
-  const x = logScale(1, 1e6, L, R);
-  const y = logScale(1e-7, 1e4, B, T);
+  const listed = lines.filter(l => l.bun || (l.reference && !lines.some(o => o.bun && o.machine === l.machine)));
+  const readout = [`Umbra on ${LARGEST} (${fmt(largest)}), grey line:`, ...[...new Set(listed.map(l => l.machine))]
+    .map(m => `${m}: ${listed.filter(l => l.machine === m).map(l => `${duration(largest * l.rate)} ${ENGINE_NAME[l.engine] ?? l.engine}${threadsOf(l)}`).join(', ')}`)];
   const out: string[] = [
     text(20, 30, 'Scan time vs announcements', 'title ink'),
     text(20, 54, 'seconds, log scale', 'small muted'),
   ];
-  for (const d of x.decades.filter((_, i) => i % 2 === 0)) {
-    out.push(line(x.scale(d), T, x.scale(d), B, 'grid'));
-    out.push(text(x.scale(d), B + 20, decadeLabel(d), 'small muted', 'middle'));
-  }
-  for (const d of y.decades.filter((_, i) => i % 2 === 1)) {
-    out.push(line(L, y.scale(d), R, y.scale(d), 'grid'));
-    out.push(text(L - 8, y.scale(d) + 5, logTick(d), 'small muted', 'end'));
-  }
-  out.push(line(L, B, R, B, 'axis'), line(L, T, L, B, 'axis'));
-  out.push(text(R, B + 40, 'announcements, log scale', 'small muted', 'end'));
-  const plotStart = out.length;
-  const ends = drawRates(out, lines, x.scale, y.scale, 1, 1e6);
-  for (const l of lines) for (const [n, s, what] of l.marks) {
-    const tip = `${l.machine}, ${l.engine}, ${what}: ${fmt(s, 3)} s`;
-    out.push(l.fastest ? circle(x.scale(n), y.scale(s), 4, `${l.cls} hollow`, tip, ' stroke-width="2"') : circle(x.scale(n), y.scale(s), 4.5, l.cls, tip));
-  }
-
-  const lx = x.scale(largest);
-  out.push(line(lx, B, lx, y.scale(largest * Math.max(...lines.map(l => l.rate))), 'axis', ' stroke-width="1.5" stroke-dasharray="3 3"'));
-  for (const l of lines) out.push(circle(lx, y.scale(largest * l.rate), 3, 'ink', `${l.machine}, ${l.engine}, Umbra on ${LARGEST} (${fmt(largest)}): ${fmt(largest * l.rate, 1)} s`));
-  clipSeries(out, plotStart, 'scan-plot', L, T, R, B);
-  const below = endLabels(out, ends, R, T) + 40;
-  [readoutHead, ...rows].forEach((row, i) =>
-    out.push(text(R + 12, below + i * 18, row, i === 0 ? 'small muted' : 'small ink')));
-
+  const { bottom, x } = scanPanels(out, {
+    id: 'scan', lines, W, L, top: 100, height: 220, x: [1, 1e6], y: [1e-6, 1e4], xLabel: 'announcements, log scale', readout, marks: true,
+    over: (o, _panel, own, xs, ys, _T, B) => {
+      const lx = xs(largest);
+      o.push(line(lx, B, lx, ys(largest * Math.max(...own.map(l => l.rate))), 'axis', ' stroke-width="1.5" stroke-dasharray="3 3"'));
+      for (const l of own) o.push(circle(lx, ys(largest * l.rate), 2.5, 'ink', `${l.machine}, ${l.runtime}, Umbra on ${LARGEST} (${fmt(largest)}): ${fmt(largest * l.rate, 1)} s`));
+    },
+  });
   // Ticks: each real chain's full announcement history, read against the x-axis as a full-history scan.
-  out.push(text(20, B + 72, 'Real chains, total announcements to date', 'label ink'));
-  // ERC-5564 counts follow the weekly refresh; Umbra stays at the 2026-11-26 recording.
-  tickRow(out, x.scale, W, B + 98, 'ERC-5564 Announcer', chains.map(c => { const n = chainLatest(c.chain).count; return [CHAIN_LABELS[c.chain]!, n, fmt(n)]; }));
-  tickRow(out, x.scale, W, B + 196, 'Umbra contract',
-    chains.filter(c => c.umbra !== null).map(c => [CHAIN_LABELS[c.chain]!, c.umbra!, fmt(c.umbra!)]), LARGEST);
-  return svg(W, B + 276, 'Scan time against announcement count, log-log, with each real chain\'s full history', out);
+  const top = bottom + 32;
+  out.push(text(20, top, 'Real chains, total announcements', 'label ink'));
+  const states = chains.map(c => chainLatest(c.chain));
+  tickRow(out, x, W, top + 26, `ERC-5564 Announcer, agreed by two provider sets as of ${asOf(states.map(s => s.throughTime ?? s.lastTime))}`,
+    states.map(s => [CHAIN_LABELS[s.chain]!, s.count, fmt(s.count)]));
+  const umbra = chains.filter(c => c.umbra !== null);
+  tickRow(out, x, W, top + 124, `Umbra contract, as of ${asOf(umbra.map(c => c.umbraAt!))}`,
+    umbra.map(c => [CHAIN_LABELS[c.chain]!, c.umbra!, fmt(c.umbra!)]), LARGEST);
+  return svg(W, top + 204, 'Scan time against announcement count, log-log, per machine and runtime, with each real chain\'s full history', out);
 }
 
 // ---- 2. cold-start requests per chain by strategy -----------------------------
@@ -237,38 +326,56 @@ function coldStart(): string {
 
 // ---- 3. paged discovery cost breakdown ----------------------------------------
 
+// 100k cold rescans on the public profile: the one size where every page size ran with both verification modes.
+// Each bar is the batched run's network, scan and verify time; the outline is the sequential run's total.
 function pagedBreakdown(): string {
-  const rows = pagedRepeat().filter(r => r.host === 'bazzite' && r.scenario === 'cold' && r.count === '1000000');
-  const order = rows.sort((a, b) => a.profile!.localeCompare(b.profile!) || Number(a.pageBlocks) - Number(b.pageBlocks));
-  const W = 760, L = 170, R = 650, T = 76, rowH = 36, barH = 20;
-  const B = T + order.length * rowH;
-  const max = Math.ceil(Math.max(...order.map(r => num(r.totalSMedian)!)) / 300) * 300;
+  const rows = pagedBatched().filter(r => r.scenario === 'cold' && r.count === '100000' && r.profile === 'public');
+  const pick = (host: string, pages: string, mode: string) => rows.find(r => r.host === host && r.pageBlocks === pages && r.verifyMode === mode)!;
+  const hosts = [...new Set(rows.map(r => r.host!))];
+  const pageSizes = [...new Set(rows.map(r => r.pageBlocks!))].sort((a, b) => Number(a) - Number(b));
+  const W = 760, L = 170, R = 640, T = 92, rowH = 30, barH = 16, groupGap = 30;
+  const B = T + hosts.length * (pageSizes.length * rowH + groupGap) - 10;
+  const max = Math.ceil(Math.max(...rows.map(r => num(r.totalSMedian)!)) / 50) * 50;
   const xs = linearScale(0, max, L, R);
-  const parts: [string, string, string][] = [['networkSMedian', 's1', 'Network'], ['scanSMedian', 's2', 'Scan'], ['verifySMedian', 's3', 'Verify']];
+  const parts: [string, string, string][] = [['networkSMedian', 's1', 'Network'], ['scanSMedian', 's2', 'Scan'], ['verifySMedian', 's3', 'Verify, batched']];
   const out: string[] = [
-    text(20, 30, 'Where a 1M cold rescan spends its time', 'title ink'),
+    text(20, 30, 'Batched, verification stops mattering', 'title ink'),
     ...legend(20, 58, parts.map(([, cls, label]) => [cls, label])),
   ];
-  for (let t = 0; t <= max; t += 600) {
-    out.push(line(xs(t), T, xs(t), B, 'grid'));
+  const keyX = 20 + parts.reduce((a, [, , label]) => a + 34 + label.length * 7.6, 0);
+  out.push(rect(keyX, 58 - 12, 22, 14, 'axis', undefined, ' rx="2" fill="none" stroke-width="1.5"'), text(keyX + 30, 58, 'total with sequential verify', 'label ink'));
+  for (let t = 0; t <= max; t += 50) {
+    out.push(line(xs(t), T - 8, xs(t), B, 'grid'));
     out.push(text(xs(t), B + 20, fmt(t), 'small muted', 'middle'));
   }
   out.push(line(L, B, R, B, 'axis'));
-  out.push(text(R, B + 40, 'seconds', 'small muted', 'end'));
-  order.forEach((row, i) => {
-    const top = T + i * rowH + (rowH - barH) / 2;
-    out.push(text(L - 10, top + 15, `${row.profile}, ${row.pageBlocks}-block pages`, 'label ink', 'end'));
-    let at = 0;
-    for (const [field, cls, label] of parts) {
-      const value = num(row[field])!;
-      // 2px surface gap between segments.
-      out.push(rect(xs(at), top, xs(at + value) - xs(at), barH, `${cls}`, `${row.profile}, ${row.pageBlocks}-block pages, ${label}: ${fmt(value, 1)} s`, ' rx="2"'));
-      out.push(line(xs(at + value), top, xs(at + value), top + barH, 'gap', ' stroke-width="2"'));
-      at += value;
+  out.push(text(R, B + 40, 'seconds, 100k announcements, 100 payments, 100 ms RTT', 'small muted', 'end'));
+  let top = T;
+  hosts.forEach(host => {
+    out.push(text(20, top + 4, hostName(host), 'label ink', 'start', ' font-weight="600"'));
+    top += 14;
+    for (const pages of pageSizes) {
+      const batched = pick(host, pages, 'batched'), sequential = pick(host, pages, 'sequential');
+      const name = `${hostName(host, 'short')}, ${pages}-block pages`;
+      out.push(text(L - 10, top + barH - 3, `${pages}-block pages`, 'label ink', 'end'));
+      const seqTotal = num(sequential.totalSMedian)!, total = num(batched.totalSMedian)!;
+      // The sequential total as an outline around the bar, so the verify time batching removed shows as empty space.
+      out.push(rect(L, top - 3, xs(seqTotal) - L, barH + 6, 'axis', `${name}, sequential verify: ${fmt(num(sequential.verifySMedian)!, 2)} s of ${fmt(seqTotal, 1)} s total`, ' rx="3" fill="none" stroke-width="1.5"'));
+      let at = 0;
+      for (const [field, cls, label] of parts) {
+        const value = num(batched[field])!;
+        out.push(rect(xs(at), top, xs(at + value) - xs(at), barH, cls, `${name}, ${label}: ${fmt(value, 2)} s`, ' rx="2"'));
+        // 2px surface gap between segments.
+        out.push(line(xs(at + value), top, xs(at + value), top + barH, 'gap', ' stroke-width="2"'));
+        at += value;
+      }
+      // The outline's meaning is spelled out once, on the first bar.
+      out.push(text(xs(seqTotal) + 8, top + barH - 3, `${fmt(total)} s, ${fmt(seqTotal)} s${top === T + 14 ? ' sequential' : ''}`, 'small ink'));
+      top += rowH;
     }
-    out.push(text(xs(at) + 8, top + 15, `${fmt(num(row.totalSMedian)!)} s`, 'label ink'));
+    top += groupGap - 14;
   });
-  return svg(W, B + 56, 'Network, scan and verify time for a 1M cold rescan', out);
+  return svg(W, B + 56, 'Network, scan and batched verify time for 100k cold rescans, with the sequential total outlined', out);
 }
 
 // ---- 4. who caught what: outcome per strategy, fault and endpoint -------------
@@ -512,39 +619,8 @@ function feedBytes(): string {
     out.push(text(xs(raw) + 8, y + barH - 2, kilo(raw), 'small ink'));
     y += rowH;
   }
-
-  // Panel B: the keep/revert format search, one point per iteration.
-  const top = B1 + 72, bottom = top + 150;
-  const searchMax = Math.ceil(baseline.metric / 10000) * 10000;
-  const ix = linearScale(0, log.length - 1, L, R);
-  const iy = linearScale(0, searchMax, bottom, top);
-  out.push(text(20, top - 22, 'Format search, one feed\'s cold pages', 'label ink'));
-  for (const v of [0, searchMax / 2, searchMax]) {
-    out.push(line(L, iy(v), R, iy(v), 'grid'));
-    out.push(text(L - 10, iy(v) + 5, kilo(v), 'small muted', 'end'));
-  }
-  for (let t = 0; t < log.length; t += 5) out.push(text(ix(t), bottom + 20, `${t}`, 'small muted', 'middle'));
-  out.push(line(L, bottom, R, bottom, 'axis'));
-  out.push(text(R, bottom + 40, 'iteration', 'small muted', 'end'));
-  // Step line through the best kept size so far; reverted tries are hollow.
-  let d = '';
-  let current = baseline.metric;
-  log.forEach((r, i) => {
-    if (r.status !== 'discard') current = r.metric;
-    d += `${i === 0 ? 'M' : ' H'}${ix(i).toFixed(1)}${i === 0 ? `,${iy(current).toFixed(1)}` : ` V${iy(current).toFixed(1)}`}`;
-  });
-  out.push(`<path d="${d}" class="s3" style="fill: none" stroke-width="2"/>`);
-  log.forEach((r, i) => {
-    const tip = `${r.run}. ${r.description}: ${fmt(r.metric)} bytes, ${r.status}`;
-    out.push(r.status === 'discard'
-      ? circle(ix(i), iy(r.metric), 4.5, 'axis hollow', tip, ' stroke-width="2"')
-      : circle(ix(i), iy(r.metric), 5, r.status === 'baseline' ? 's1' : 's3', tip));
-  });
-  out.push(text(ix(0) + 10, iy(baseline.metric) - 10, `baseline ${kilo(baseline.metric)}`, 'label ink'));
-  out.push(text(ix(log.indexOf(best)), iy(best.metric) + 26, `best ${kilo(best.metric)}`, 'label ink', 'middle'));
-  const rx = dotKey(L + 230, top - 22, 's3', 'kept', false, out);
-  dotKey(rx, top - 22, 'axis', 'reverted', true, out);
-  return svg(W, bottom + 56, 'Response bytes for feed pages and RPC payloads, with the format search', out);
+  out.push(text(R, B1 + 40, 'bytes', 'small muted', 'end'));
+  return svg(W, B1 + 56, 'Response bytes for feed pages and RPC payloads', out);
 }
 
 // ---- 8. daily scan budget -----------------------------------------------------
@@ -559,57 +635,48 @@ const DOS_PERFOMR_DETECTOR_S_PER_MESSAGE = OMR['DoS-PerfOMR']!.detectorMs[0]! / 
 const PERFOMR2_DETECTOR_S_PER_MESSAGE = OMR['PerfOMR2']!.detectorMs[0]! / 1000;
 
 
-function scanBudget(): string {
-  const lines = machineLines(true);
-  const W = 800, L = 96, T = 66, B = 320;
+function scanBudget(bench?: BenchLine[]): string {
+  const lines = machineLines(true, bench);
+  // The rate where the Cortex-A76 lines meet DoS-PerfOMR's recipient time goes in their labels: no text inside the plot.
+  for (const l of lines.filter(x => x.bun && x.machine === 'Cortex-A76')) l.note.push(`meets DoS-PerfOMR recipient at ~${fmt(Math.ceil(OMR_CLIENT_S / l.rate))}/day`);
+  const W = 800, L = 96;
   const omr: [rate: number, label: string][] = [[PERFOMR2_DETECTOR_S_PER_MESSAGE, 'PerfOMR2 detector'], [DOS_PERFOMR_DETECTOR_S_PER_MESSAGE, 'DoS-PerfOMR detector']];
   const OMR_STYLE = ' stroke-width="1.5" stroke-dasharray="2 3"';
-  const omrEnds = (y: (v: number) => number): EndLabel[] => [
-    ...omr.map(([rate, label]) => [y(1e7 * rate), label, 'small muted', 'axis', OMR_STYLE] as EndLabel),
-    [y(OMR_CLIENT_S), 'DoS-PerfOMR recipient', 'small muted', 'axis', OMR_STYLE]];
-  const R = W - 20 - endLabelWidth([...drawRates([], lines, v => v, v => v, 1, 1), ...omrEnds(v => v)]);
-  const x = logScale(1e-3, 1e7, L, R);
-  const y = logScale(1e-5, 1e6, B, T);
   const out: string[] = [
     text(20, 30, 'CPU per day to scan every announcement', 'title ink'),
-    text(20, 54, 'CPU seconds per day, log scale', 'small muted'),
+    text(20, 54, 'CPU seconds per day, log scale; grey: OMR from the literature', 'small muted'),
   ];
-  for (const d of x.decades.filter((_, i) => i % 2 === 0)) {
-    out.push(line(x.scale(d), T, x.scale(d), B, 'grid'));
-    out.push(text(x.scale(d), B + 20, decadeLabel(d), 'small muted', 'middle'));
-  }
-  for (const d of y.decades.filter((_, i) => i % 2 === 1)) {
-    out.push(line(L, y.scale(d), R, y.scale(d), 'grid'));
-    out.push(text(L - 8, y.scale(d) + 5, logTick(d), 'small muted', 'end'));
-  }
-  out.push(line(L, B, R, B, 'axis'), line(L, T, L, B, 'axis'));
-  out.push(text(R, B + 40, 'announcements per day, log scale', 'small muted', 'end'));
-  const plotStart = out.length;
-  // Cited OMR costs for comparison (literature, not measured here), grey and dotted.
-  for (const [rate] of omr) out.push(line(x.scale(1e-3), y.scale(1e-3 * rate), x.scale(1e7), y.scale(1e7 * rate), 'axis', OMR_STYLE));
-  out.push(line(x.scale(1e-3), y.scale(OMR_CLIENT_S), x.scale(1e7), y.scale(OMR_CLIENT_S), 'axis', OMR_STYLE));
-  const ends = [...drawRates(out, lines, x.scale, y.scale, 1e-3, 1e7), ...omrEnds(y.scale)];
-  // Where the A76 lines pass DoS-PerfOMR's recipient time.
-  const [a76, a76Fast] = lines.filter(l => l.machine === 'Cortex-A76');
-  for (const [l, dx, dy, anchor] of [[a76!, -8, -10, 'end'], [a76Fast!, 10, 20, 'start']] as const) {
-    const cross = OMR_CLIENT_S / l.rate;
-    out.push(l.fastest
-      ? circle(x.scale(cross), y.scale(OMR_CLIENT_S), 4, 's2 hollow', `A76 ${l.engine} scan passes DoS-PerfOMR recipient runtime at ${fmt(cross, 1)} announcements`, ' stroke-width="2"')
-      : circle(x.scale(cross), y.scale(OMR_CLIENT_S), 4, 's2', `A76 ${l.engine} scan passes DoS-PerfOMR recipient runtime at ${fmt(cross, 1)} announcements`));
-    out.push(text(x.scale(cross) + dx, y.scale(OMR_CLIENT_S) + dy, `~${fmt(Math.ceil(cross))}/day`, 'small ink gap', anchor, HALO));
-  }
-  clipSeries(out, plotStart, 'budget-plot', L, T, R, B);
-  endLabels(out, ends, R, T);
-  // Budget line (an assumption, not a measurement).
-  const bx = x.scale(PHONE_BUDGET_PER_DAY);
-  out.push(line(bx, T, bx, B, 'axis', ' stroke-width="1.5" stroke-dasharray="4 3"'));
-  out.push(text(bx - 8, T + 16, `~${decadeLabel(PHONE_BUDGET_PER_DAY)}/day budget (assumed)`, 'small ink gap', 'end', HALO));
-  // Real ERC-5564 rates per chain.
-  const chains = chainVolume().map(c => [CHAIN_LABELS[c.chain]!, perMonth(bestRetrieval(c.chain)) / 30.44] as [string, number]);
-  out.push(text(20, B + 72, 'Real chains, average announcements per day to date', 'label ink'));
-  tickRow(out, x.scale, W, B + 98, 'ERC-5564 Announcer', chains.map(([chain, v]) =>
-    [chain, v, fmt(v, v < 0.1 ? 3 : 2), `${chain}: ${fmt(v, 3)} announcements/day; A76 SDK CPU ${fmt(v * a76!.rate * 1000, 1)} ms/day`]));
-  return svg(W, B + 180, 'CPU per day to scan announcements against real chain rates and a phone budget', out);
+  const { bottom, x } = scanPanels(out, {
+    id: 'budget', lines, W, L, top: 100, height: 230, x: [1e-3, 1e7], y: [1e-5, 1e6], xLabel: 'announcements per day, log scale', marks: false,
+    ends: y => [
+      ...omr.map(([rate, label]) => [y(1e7 * rate), label, 'small muted', 'axis', OMR_STYLE] as EndLabel),
+      [y(OMR_CLIENT_S), 'DoS-PerfOMR recipient', 'small muted', 'axis', OMR_STYLE]],
+    // Cited OMR costs for comparison (literature, not measured here), grey and dotted.
+    under: (o, xs, ys) => {
+      for (const [rate] of omr) o.push(line(xs(1e-3), ys(1e-3 * rate), xs(1e7), ys(1e7 * rate), 'axis', OMR_STYLE));
+      o.push(line(xs(1e-3), ys(OMR_CLIENT_S), xs(1e7), ys(OMR_CLIENT_S), 'axis', OMR_STYLE));
+    },
+    over: (o, panel, own, xs, ys, T, B) => {
+      // Where the Cortex-A76 line passes DoS-PerfOMR's recipient time.
+      const a76 = own.find(l => l.bun && l.machine === 'Cortex-A76')!;
+      const cross = OMR_CLIENT_S / a76.rate;
+            o.push(circle(xs(cross), ys(OMR_CLIENT_S), 4, a76.cls, `Cortex-A76 ${ENGINE_NAME[a76.engine]} scan passes DoS-PerfOMR recipient runtime at ${fmt(cross, 1)} announcements`));
+      // Budget line (an assumption, not a measurement).
+      const bx = xs(PHONE_BUDGET_PER_DAY);
+      o.push(line(bx, T, bx, B, 'axis', ' stroke-width="1.5" stroke-dasharray="4 3"'));
+      if (panel === 'sdk') o.push(text(bx - 8, T + 16, `~${decadeLabel(PHONE_BUDGET_PER_DAY)}/day budget (assumed)`, 'small ink gap', 'end', HALO));
+    },
+  });
+  // Real ERC-5564 rates per chain: first announcement to the last block both provider sets agreed on.
+  const states = chainVolume().map(c => chainLatest(c.chain));
+  const a76 = lines.find(l => l.panel === 'sdk' && l.bun && l.machine === 'Cortex-A76')!;
+  const top = bottom + 32;
+  out.push(text(20, top, 'Real chains, average announcements per day', 'label ink'));
+  tickRow(out, x, W, top + 26, `ERC-5564 Announcer, first announcement to ${asOf(states.map(s => s.throughTime ?? s.lastTime))}`, states.map(s => {
+    const v = (statePerMonth(s) ?? perMonth(bestRetrieval(s.chain))) / 30.44, chain = CHAIN_LABELS[s.chain]!;
+    return [chain, v, fmt(v, v < 0.1 ? 3 : 2), `${chain}: ${fmt(v, 3)} announcements/day; Cortex-A76 SDK CPU ${fmt(v * a76.rate * 1000, 1)} ms/day`];
+  }));
+  return svg(W, top + 106, 'CPU per day to scan announcements, per machine and runtime, against real chain rates and a phone budget', out);
 }
 
 // ---- stealth gas: linked spends per chain ----------------------------------------
@@ -667,15 +734,16 @@ function stealthLinked(): string {
 
 // ---- writer -------------------------------------------------------------------
 
+export { scanVsVolume, scanBudget };
 export const FIGURES: Record<string, () => string> = {
-  'scan-vs-volume.svg': scanVsVolume,
+  'scan-vs-volume.svg': () => scanVsVolume(),
   'cold-start-requests.svg': coldStart,
   'paged-breakdown.svg': pagedBreakdown,
   'outcome-matrix.svg': outcomeMatrix,
   'cost-frontier.svg': costFrontier,
   'live-timeline.svg': liveTimeline,
   'feed-bytes.svg': feedBytes,
-  'scan-budget.svg': scanBudget,
+  'scan-budget.svg': () => scanBudget(),
   'stealth-linked.svg': stealthLinked,
 };
 

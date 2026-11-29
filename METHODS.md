@@ -66,6 +66,7 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 | Range | Last agreed block + 1 to the lower of two heads minus 15 min of blocks |
 | Accept | Two endpoint sets with no provider in common return the same block, log index and tx hash. Otherwise the count holds. |
 | Vantage | `--vantage`, or runner kind and Azure region; never an address |
+| Figure ticks | Per chain, the larger of the refresh count and the [feed](docs/feed-format.md)'s agreed count. Both count only what two provider sets agreed on, so each is a lower bound. Dated by the later source. |
 
 ## Browser runs
 

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="572" viewBox="0 0 760 572" role="img" aria-label="Response bytes for feed pages and RPC payloads, with the format search">
-<title>Response bytes for feed pages and RPC payloads, with the format search</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="350" viewBox="0 0 760 350" role="img" aria-label="Response bytes for feed pages and RPC payloads">
+<title>Response bytes for feed pages and RPC payloads</title>
 <style>
   .bg { fill: #ffffff; }
   .ink { fill: #1f2328; }
@@ -30,7 +30,7 @@
   .label { font-size: 14px; }
   .small { font-size: 13px; }
 </style>
-<rect class="bg" x="0" y="0" width="760" height="572" rx="6"/>
+<rect class="bg" x="0" y="0" width="760" height="350" rx="6"/>
 <text x="20" y="30" class="title ink" text-anchor="start">Response bytes: feeds vs RPC</text>
 <rect x="20" y="47" width="12" height="12" class="s2" rx="2"></rect>
 <text x="38" y="58" class="label ink" text-anchor="start">RPC</text>
@@ -71,37 +71,5 @@
 <rect x="230" y="266" width="249.7" height="16" class="s1" rx="2"><title>Two feeds, warm: 55,492 bytes</title></rect>
 <rect x="230" y="283" width="58.4" height="5" class="muted"><title>Two feeds, warm, gzip: 12,976 bytes</title></rect>
 <text x="487.7" y="280" class="small ink" text-anchor="start">55k</text>
-<text x="20" y="344" class="label ink" text-anchor="start">Format search, one feed's cold pages</text>
-<line x1="230" y1="516" x2="680" y2="516" class="grid"/>
-<text x="220" y="521" class="small muted" text-anchor="end">0k</text>
-<line x1="230" y1="441" x2="680" y2="441" class="grid"/>
-<text x="220" y="446" class="small muted" text-anchor="end">25k</text>
-<line x1="230" y1="366" x2="680" y2="366" class="grid"/>
-<text x="220" y="371" class="small muted" text-anchor="end">50k</text>
-<text x="230" y="536" class="small muted" text-anchor="middle">0</text>
-<text x="403.1" y="536" class="small muted" text-anchor="middle">5</text>
-<text x="576.2" y="536" class="small muted" text-anchor="middle">10</text>
-<line x1="230" y1="516" x2="680" y2="516" class="axis"/>
-<text x="680" y="556" class="small muted" text-anchor="end">iteration</text>
-<path d="M230.0,384.8 H264.6 V386.6 H299.2 V401.0 H333.8 V411.3 H368.5 V465.7 H403.1 V465.7 H437.7 V469.6 H472.3 V470.4 H506.9 V470.4 H541.5 V470.6 H576.2 V471.1 H610.8 V471.1 H645.4 V471.1 H680.0 V471.1" class="s3" style="fill: none" stroke-width="2"/>
-<circle cx="230" cy="384.8" r="5" class="s1"><title>0. baseline: 43,719 bytes, baseline</title></circle>
-<circle cx="264.6" cy="386.6" r="5" class="s3"><title>1. drop 0x prefixes: 43,143 bytes, keep</title></circle>
-<circle cx="299.2" cy="401" r="5" class="s3"><title>2. base64 hashes and topics: 38,343 bytes, keep</title></circle>
-<circle cx="333.8" cy="411.3" r="5" class="s3"><title>3. trim leading zero bytes in topics: 34,887 bytes, keep</title></circle>
-<circle cx="368.5" cy="465.7" r="5" class="s3"><title>4. zero-run encode ABI data: 16,753 bytes, keep</title></circle>
-<circle cx="403.1" cy="435.4" r="4.5" class="axis hollow" stroke-width="2"><title>5. base64 ABI data: 26,883 bytes, discard</title></circle>
-<circle cx="437.7" cy="469.6" r="5" class="s3"><title>6. 32 windows per page: 15,457 bytes, keep</title></circle>
-<circle cx="472.3" cy="470.4" r="5" class="s3"><title>7. drop page id and index from body: 15,211 bytes, keep</title></circle>
-<circle cx="506.9" cy="470.4" r="5" class="s3"><title>8. single-letter body keys: 15,202 bytes, keep</title></circle>
-<circle cx="541.5" cy="470.6" r="5" class="s3"><title>9. columnar layout: 15,148 bytes, keep</title></circle>
-<circle cx="576.2" cy="471.1" r="5" class="s3"><title>10. delta-encode block numbers: 14,953 bytes, keep</title></circle>
-<circle cx="610.8" cy="471" r="4.5" class="axis hollow" stroke-width="2"><title>11. per-page block hash table: 14,996 bytes, discard</title></circle>
-<circle cx="645.4" cy="471" r="4.5" class="axis hollow" stroke-width="2"><title>12. 16 windows per page: 14,993 bytes, discard</title></circle>
-<circle cx="680" cy="471" r="4.5" class="axis hollow" stroke-width="2"><title>13. row layout with delta blocks: 15,007 bytes, discard</title></circle>
-<text x="240" y="374.8" class="label ink" text-anchor="start">baseline 44k</text>
-<text x="576.2" y="497.1" class="label ink" text-anchor="middle">best 15k</text>
-<circle cx="466" cy="339" r="6" class="s3"></circle>
-<text x="478" y="344" class="label ink" text-anchor="start">kept</text>
-<circle cx="530.4" cy="339" r="5" class="axis hollow" stroke-width="2.5"></circle>
-<text x="542.4" y="344" class="label ink" text-anchor="start">reverted</text>
+<text x="680" y="334" class="small muted" text-anchor="end">bytes</text>
 </svg>

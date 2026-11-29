@@ -1,0 +1,112 @@
+{
+ "feed": "b",
+ "startedAt": "2026-11-29T07:27:04.988Z",
+ "finishedAt": "2026-11-29T07:29:11.379Z",
+ "chains": [
+  {
+   "chain": "ethereum",
+   "sources": [
+    "https://eth.api.pocket.network",
+    "https://mainnet.rpc.sentio.xyz"
+   ],
+   "published": 26519337,
+   "newPages": 1,
+   "stop": null,
+   "requests": [
+    68,
+    481
+   ],
+   "elapsedMs": 126390.447128
+  },
+  {
+   "chain": "base",
+   "sources": [
+    "https://base.rpc.sentio.xyz",
+    "https://base.api.pocket.network"
+   ],
+   "published": 63727773,
+   "newPages": 1,
+   "stop": null,
+   "requests": [
+    229,
+    26
+   ],
+   "elapsedMs": 59974.72294
+  },
+  {
+   "chain": "arbitrum",
+   "sources": [
+    "https://public-arb-mainnet.fastnode.io",
+    "https://arb-one.api.pocket.network"
+   ],
+   "published": 528491898,
+   "newPages": 2,
+   "stop": null,
+   "requests": [
+    11,
+    106
+   ],
+   "elapsedMs": 29930.829083999997
+  },
+  {
+   "chain": "optimism",
+   "sources": [
+    "https://optimism.public.blockpi.network/v1/rpc/public",
+    "https://optimism.rpc.sentio.xyz"
+   ],
+   "published": 160168725,
+   "newPages": 1,
+   "stop": null,
+   "requests": [
+    18,
+    75
+   ],
+   "elapsedMs": 19768.031934
+  },
+  {
+   "chain": "gnosis",
+   "sources": [
+    "https://gnosis.oat.farm",
+    "https://gnosis.api.pocket.network"
+   ],
+   "published": 49526189,
+   "newPages": 1,
+   "stop": null,
+   "requests": [
+    21,
+    21
+   ],
+   "elapsedMs": 5814.227799
+  },
+  {
+   "chain": "polygon",
+   "sources": [
+    "https://poly.api.pocket.network",
+    "https://matic.rpc.sentio.xyz"
+   ],
+   "published": 98154495,
+   "newPages": 1,
+   "stop": null,
+   "requests": [
+    52,
+    269
+   ],
+   "elapsedMs": 104721.90770099999
+  },
+  {
+   "chain": "sepolia",
+   "sources": [
+    "https://eth-sepolia.api.onfinality.io/public",
+    "https://0xrpc.io/sep"
+   ],
+   "published": 12226700,
+   "newPages": 0,
+   "stop": "Error: bad quantity undefined",
+   "requests": [
+    3,
+    5
+   ],
+   "elapsedMs": 18097.580809
+  }
+ ]
+}

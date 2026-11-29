@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CHAIN_LABELS, benchLines, benchResults, chainLatest, parseCsv, refreshSnapshots } from '../src/figures/data.ts';
+import { CHAIN_LABELS, benchLines, benchResults, chainCount, chainLatest, feedAgreed, parseCsv, refreshSnapshots } from '../src/figures/data.ts';
 import { renderTables } from '../src/figures/tables.ts';
 import { FIGURES, scanBudget, scanVsVolume } from '../src/figures/figures.ts';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -25,15 +25,28 @@ describe('figures and tables', () => {
     }
   });
 
-  test('scan-vs-volume dates its tick rows and reads chain counts from the agreed refresh state', () => {
+  test('scan-vs-volume dates its tick rows', () => {
     const svg = FIGURES['scan-vs-volume.svg']!();
     for (const label of ['Real chains, total announcements', 'ERC-5564 Announcer, agreed by two provider sets as of 20', 'Umbra contract, as of 2026-11-26', 'Umbra on Polygon PoS']) {
       expect(svg).toContain(label);
     }
-    for (const chain of ['base', 'sepolia']) expect(svg).toContain(`>${CHAIN_LABELS[chain]} ${chainLatest(chain).count.toLocaleString('en-US')}<`);
-    // The ticks follow the newest snapshot, not an older one.
+    // The refresh state follows the newest snapshot, not an older one.
     const newest = refreshSnapshots().at(-1)!;
     for (const [chain, entry] of Object.entries(newest.chains)) if (entry.status === 'agreed') expect(chainLatest(chain).throughBlock).toBe(entry.toBlock!);
+  });
+
+  test('each chain tick takes the larger of the refresh and feed counts, never the smaller', () => {
+    const feed = feedAgreed();
+    const svg = FIGURES['scan-vs-volume.svg']!();
+    for (const chain of Object.keys(CHAIN_LABELS)) {
+      const c = chainCount(chain, feed);
+      expect(c.count).toBe(Math.max(chainLatest(chain).count, feed.counts.get(chain) ?? 0));
+      expect(svg).toContain(`>${CHAIN_LABELS[chain]} ${c.count.toLocaleString('en-US')}<`);
+    }
+    // Either source can be the larger one.
+    const base = chainLatest('base').count;
+    expect(chainCount('base', { at: '2099-01-01T00:00:00Z', counts: new Map([['base', base + 5]]) })).toMatchObject({ count: base + 5, source: 'feed' });
+    expect(chainCount('base', { at: '2099-01-01T00:00:00Z', counts: new Map([['base', base - 5]]) })).toMatchObject({ count: base, source: 'refresh' });
     const budget = FIGURES['scan-budget.svg']!();
     for (const label of ['Real chains, average announcements per day', 'ERC-5564 Announcer, first announcement to 20']) expect(budget).toContain(label);
   });

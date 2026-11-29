@@ -17,7 +17,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [real-announcements/](real-announcements/) | [Real announcements](../docs/real-announcements.md): engine results and timings |
 | [sender-lookup/](sender-lookup/) | [Sender lookup](../docs/sender-lookup.md): per-chain summary, registrations and endpoint verdicts |
 | [seed-recovery/](seed-recovery/) | [Seed recovery](../docs/seed-recovery.md): key derivations, wallet runs, per-chain counts and the Base rescan |
-| [feed/](feed/) | [Feed format](../docs/feed-format.md): packed feeds, the workflow seed |
+| [feed/](feed/) | [Feed format](../docs/feed-format.md): packed feeds, the workflow seed, the `feed` branch's latest build reports |
 | [shared-feed/](shared-feed/) | [Shared feed](../docs/shared-feed.md): benchmark feeds, runs and literature tables |
 
 ## Not included

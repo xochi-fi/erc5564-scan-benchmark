@@ -4,12 +4,11 @@
 // sit in hover tooltips; sources, scope and caveats go in the Markdown caption under each image.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
-  CHAIN_LABELS, ROOT, STRATEGIES, bestRetrieval, chainLatest, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
-  pagedBatched, perMonth, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
+  CHAIN_LABELS, ROOT, STRATEGIES, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
+  pagedBatched, recoveryReference, recoveryRun, recoveryTimeline, REMOTE_HOSTS, remoteSummary, rpcUnpaced, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
-import { benchLines, readJson, SHORT_RUN_MS, type BenchLine } from './data.ts';
+import { benchLines, chainCount, feedAgreed, readJson, SHORT_RUN_MS, type BenchLine, type ChainCount } from './data.ts';
 import { HOSTS, hostByLabel, hostName, hostOf } from '../device-bench/recorded.ts';
-import { statePerMonth } from '../chain-volume/refresh-state.ts';
 import { stealthLinkage } from './data.ts';
 import { FAULTS } from './tables.ts';
 import { SLOTS, circle, decadeLabel, dotKey, legend, line, linearScale, logScale, rect, svg, text } from './svg.ts';
@@ -242,6 +241,8 @@ function scanPanels(out: string[], s: ScanSpec): { R: number; bottom: number; x:
   return { R, bottom, x: x.scale };
 }
 
+/** The later source date: ticks take each chain's larger cross-checked count, from the refresh or the feed. */
+const latestDate = (counts: ChainCount[]) => counts.map(c => c.at.slice(0, 10)).sort().at(-1)!;
 const asOf = (dates: string[]) => {
   const sorted = [...new Set(dates.map(d => d.slice(0, 10)))].sort();
   return sorted.length === 1 ? sorted[0]! : `${sorted[0]} to ${sorted.at(-1)}`;
@@ -273,9 +274,9 @@ function scanVsVolume(bench?: BenchLine[]): string {
   // Ticks: each real chain's full announcement history, read against the x-axis as a full-history scan.
   const top = bottom + 32;
   out.push(text(20, top, 'Real chains, total announcements', 'label ink'));
-  const states = chains.map(c => chainLatest(c.chain));
-  tickRow(out, x, W, top + 26, `ERC-5564 Announcer, agreed by two provider sets as of ${asOf(states.map(s => s.throughTime ?? s.lastTime))}`,
-    states.map(s => [CHAIN_LABELS[s.chain]!, s.count, fmt(s.count)]));
+  const feed = feedAgreed(), counts = chains.map(c => chainCount(c.chain, feed));
+  tickRow(out, x, W, top + 26, `ERC-5564 Announcer, agreed by two provider sets as of ${latestDate(counts)}`,
+    counts.map(c => [CHAIN_LABELS[c.chain]!, c.count, fmt(c.count), `${CHAIN_LABELS[c.chain]}: ${fmt(c.count)} (${c.source}); refresh ${fmt(c.refresh)}, feed ${c.feed === null ? 'none' : fmt(c.feed)}`]));
   const umbra = chains.filter(c => c.umbra !== null);
   tickRow(out, x, W, top + 124, `Umbra contract, as of ${asOf(umbra.map(c => c.umbraAt!))}`,
     umbra.map(c => [CHAIN_LABELS[c.chain]!, c.umbra!, fmt(c.umbra!)]), LARGEST);
@@ -668,12 +669,12 @@ function scanBudget(bench?: BenchLine[]): string {
     },
   });
   // Real ERC-5564 rates per chain: first announcement to the last block both provider sets agreed on.
-  const states = chainVolume().map(c => chainLatest(c.chain));
+  const feed = feedAgreed(), counts = chainVolume().map(c => chainCount(c.chain, feed));
   const a76 = lines.find(l => l.panel === 'sdk' && l.bun && l.machine === 'Cortex-A76')!;
   const top = bottom + 32;
   out.push(text(20, top, 'Real chains, average announcements per day', 'label ink'));
-  tickRow(out, x, W, top + 26, `ERC-5564 Announcer, first announcement to ${asOf(states.map(s => s.throughTime ?? s.lastTime))}`, states.map(s => {
-    const v = (statePerMonth(s) ?? perMonth(bestRetrieval(s.chain))) / 30.44, chain = CHAIN_LABELS[s.chain]!;
+  tickRow(out, x, W, top + 26, `ERC-5564 Announcer, first announcement to ${latestDate(counts)}`, counts.map(c => {
+    const v = c.count / ((Date.parse(c.at) - Date.parse(c.firstTime)) / 86400_000), chain = CHAIN_LABELS[c.chain]!;
     return [chain, v, fmt(v, v < 0.1 ? 3 : 2), `${chain}: ${fmt(v, 3)} announcements/day; Cortex-A76 SDK CPU ${fmt(v * a76.rate * 1000, 1)} ms/day`];
   }));
   return svg(W, top + 106, 'CPU per day to scan announcements, per machine and runtime, against real chain rates and a phone budget', out);

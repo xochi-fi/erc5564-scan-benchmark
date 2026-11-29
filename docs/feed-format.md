@@ -7,16 +7,16 @@ What does a wallet fetch instead of `eth_getLogs`?
 <!-- generated:feed -->
 | Chain | Announcements, A / B | Finalized block, A / B | Non-empty pages | Page kB, raw / gzip | Build requests, A / B | Agreed through block |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Ethereum | 302 / 302 | 26,510,107 / 26,510,138 | 5 of 7 | 95.5 / 47.6 | 1,312 / 11,410 | 26,510,107 |
-| Base | 692 / 692 | 63,238,119 / 63,170,964 | 23 of 48 | 231.0 / 119.3 | 52,643 / 54,923 | 63,170,964 |
-| Arbitrum One | 19 / 19 | 528,147,108 / 528,148,229 | 7 of 309 | 8.5 / 5.2 | 110 / 82,607 | 528,147,108 |
-| OP Mainnet | 2 / 2 | 160,113,052 / 160,121,325 | 1 of 40 | 0.7 / 0.6 | 3,931 / 46,839 | 160,113,052 |
-| Gnosis | 3 / 3 | 49,504,316 / 49,507,477 | 1 of 16 | 0.8 / 0.5 | 1,539 / 9,837 | 49,504,316 |
-| Polygon PoS | 9 / 9 | 98,080,522 / 98,080,901 | 5 of 41 | 3.3 / 2.4 | 4,049 / 121,037 | 98,080,522 |
-| Sepolia | 1,040 / 1,040 | 12,226,639 / 12,226,700 | 7 of 7 | 415.8 / 204.8 | 263 / 713 | 12,226,639 |
+| Ethereum | 303 / 303 | 26,519,337 / 26,519,337 | 5 of 7 | 98.1 / 49.0 | 1,312 / 11,410 | 26,519,337 |
+| Base | 693 / 693 | 63,727,773 / 63,727,773 | 23 of 49 | 231.4 / 119.4 | 52,643 / 54,923 | 63,727,773 |
+| Arbitrum One | 19 / 19 | 528,491,898 / 528,491,898 | 7 of 310 | 8.5 / 5.2 | 110 / 82,607 | 528,491,898 |
+| OP Mainnet | 2 / 2 | 160,168,476 / 160,168,725 | 1 of 40 | 0.7 / 0.6 | 3,931 / 46,839 | 160,168,476 |
+| Gnosis | 3 / 3 | 49,526,189 / 49,526,189 | 1 of 16 | 0.8 / 0.5 | 1,539 / 9,837 | 49,526,189 |
+| Polygon PoS | 9 / 9 | 98,154,496 / 98,154,495 | 5 of 41 | 3.3 / 2.4 | 4,049 / 121,037 | 98,154,495 |
+| Sepolia | 1,044 / 1,040 | 12,235,293 / 12,226,700 | 7 of 7 | 417.1 / 205.4 | 263 / 713 | 12,226,700 |
 <!-- /generated:feed -->
 
-- Built 2026-11-28. A and B share no code and no providers except Pocket on Base, but one operator runs both.
+- Build requests: the full build of 2026-11-28. Pages and counts: the `feed` branch, re-seeded 2026-11-29. A and B share no code and no providers except Pocket on Base, but one operator runs both.
 - The [workflow](../.github/workflows/feed.yml) rebuilds both every 6 h onto the `feed` branch, seeded from [`data/feed/`](../data/feed/).
 
 ```sh

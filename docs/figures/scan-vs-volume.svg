@@ -143,29 +143,29 @@
 <text x="486" y="597.7" class="small ink" text-anchor="start">iPhone 17 Pro: 56 s SDK, 9 s WASM</text>
 <text x="474" y="632" class="small muted" text-anchor="end">announcements, log scale</text>
 <text x="20" y="664" class="label ink" text-anchor="start">Real chains, total announcements</text>
-<text x="20" y="690" class="small muted" text-anchor="start">ERC-5564 Announcer, agreed by two provider sets as of 2026-11-28</text>
-<rect x="115" y="721" width="171.1" height="14" class="band" rx="3"></rect>
+<text x="20" y="690" class="small muted" text-anchor="start">ERC-5564 Announcer, agreed by two provider sets as of 2026-11-29</text>
+<rect x="115" y="721" width="171.3" height="14" class="band" rx="3"></rect>
 <line x1="115" y1="719" x2="63.2" y2="711" class="axis" stroke-width="1"/>
 <text x="63.2" y="706" class="small ink" text-anchor="middle">OP Mainnet 2</text>
 <line x1="156.1" y1="719" x2="165.2" y2="711" class="axis" stroke-width="1"/>
 <text x="165.2" y="706" class="small ink" text-anchor="middle">Polygon PoS 9</text>
-<line x1="252.2" y1="719" x2="267.2" y2="711" class="axis" stroke-width="1"/>
-<text x="267.2" y="706" class="small ink" text-anchor="middle">Ethereum 302</text>
-<line x1="286.1" y1="719" x2="369.2" y2="711" class="axis" stroke-width="1"/>
-<text x="369.2" y="706" class="small ink" text-anchor="middle">Sepolia 1,040</text>
-<line x1="126.1" y1="737" x2="97.6" y2="746" class="axis" stroke-width="1"/>
-<text x="97.6" y="760" class="small ink" text-anchor="middle">Gnosis 3</text>
-<line x1="176.6" y1="737" x2="192.4" y2="746" class="axis" stroke-width="1"/>
-<text x="192.4" y="760" class="small ink" text-anchor="middle">Arbitrum One 19</text>
-<line x1="274.6" y1="737" x2="287.2" y2="746" class="axis" stroke-width="1"/>
-<text x="287.2" y="760" class="small ink" text-anchor="middle">Base 685</text>
-<rect x="113.5" y="720" width="3" height="16" class="muted"><title>ERC-5564 Announcer, agreed by two provider sets as of 2026-11-28, OP Mainnet: 2</title></rect>
-<rect x="124.6" y="720" width="3" height="16" class="muted"><title>ERC-5564 Announcer, agreed by two provider sets as of 2026-11-28, Gnosis: 3</title></rect>
-<rect x="154.6" y="720" width="3" height="16" class="muted"><title>ERC-5564 Announcer, agreed by two provider sets as of 2026-11-28, Polygon PoS: 9</title></rect>
-<rect x="175.1" y="720" width="3" height="16" class="muted"><title>ERC-5564 Announcer, agreed by two provider sets as of 2026-11-28, Arbitrum One: 19</title></rect>
-<rect x="250.7" y="720" width="3" height="16" class="muted"><title>ERC-5564 Announcer, agreed by two provider sets as of 2026-11-28, Ethereum: 302</title></rect>
-<rect x="273.1" y="720" width="3" height="16" class="muted"><title>ERC-5564 Announcer, agreed by two provider sets as of 2026-11-28, Base: 685</title></rect>
-<rect x="284.6" y="720" width="3" height="16" class="muted"><title>ERC-5564 Announcer, agreed by two provider sets as of 2026-11-28, Sepolia: 1,040</title></rect>
+<line x1="252.3" y1="719" x2="267.2" y2="711" class="axis" stroke-width="1"/>
+<text x="267.2" y="706" class="small ink" text-anchor="middle">Ethereum 303</text>
+<line x1="286.3" y1="719" x2="369.2" y2="711" class="axis" stroke-width="1"/>
+<text x="369.2" y="706" class="small ink" text-anchor="middle">Sepolia 1,047</text>
+<line x1="126.1" y1="737" x2="97.7" y2="746" class="axis" stroke-width="1"/>
+<text x="97.7" y="760" class="small ink" text-anchor="middle">Gnosis 3</text>
+<line x1="176.6" y1="737" x2="192.5" y2="746" class="axis" stroke-width="1"/>
+<text x="192.5" y="760" class="small ink" text-anchor="middle">Arbitrum One 19</text>
+<line x1="275" y1="737" x2="287.3" y2="746" class="axis" stroke-width="1"/>
+<text x="287.3" y="760" class="small ink" text-anchor="middle">Base 693</text>
+<rect x="113.5" y="720" width="3" height="16" class="muted"><title>OP Mainnet: 2 (refresh); refresh 2, feed 2</title></rect>
+<rect x="124.6" y="720" width="3" height="16" class="muted"><title>Gnosis: 3 (refresh); refresh 3, feed 3</title></rect>
+<rect x="154.6" y="720" width="3" height="16" class="muted"><title>Polygon PoS: 9 (refresh); refresh 9, feed 9</title></rect>
+<rect x="175.1" y="720" width="3" height="16" class="muted"><title>Arbitrum One: 19 (refresh); refresh 19, feed 19</title></rect>
+<rect x="250.8" y="720" width="3" height="16" class="muted"><title>Ethereum: 303 (refresh); refresh 303, feed 303</title></rect>
+<rect x="273.5" y="720" width="3" height="16" class="muted"><title>Base: 693 (feed); refresh 686, feed 693</title></rect>
+<rect x="284.8" y="720" width="3" height="16" class="muted"><title>Sepolia: 1,047 (refresh); refresh 1,047, feed 1,040</title></rect>
 <text x="20" y="788" class="small muted" text-anchor="start">Umbra contract, as of 2026-11-26</text>
 <rect x="241.2" y="819" width="170.5" height="14" class="band" rx="3"></rect>
 <line x1="241.2" y1="817" x2="184" y2="809" class="axis" stroke-width="1"/>

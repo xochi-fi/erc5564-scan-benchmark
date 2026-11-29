@@ -127,6 +127,25 @@ export const perMonth = (retrieval: any) =>
 export const refreshSnapshots = (): RefreshSnapshot[] => loadSnapshots(path('data/chain-volume'));
 export const chainLatest = (chain: string): ChainState => chainState(loadBaseline(path('data/chain-volume'), chain), refreshSnapshots());
 
+/** The published feed's agreed counts (data/feed/verify.json, re-seeded from the `feed` branch) and when its last build finished. */
+export function feedAgreed(): { at: string; counts: Map<string, number> } {
+  const verify = readJson<{ chain: string; agreedAnnouncements: number | null; pending: boolean }[]>('data/feed/verify.json');
+  const at = ['a', 'b'].map(f => readJson(`data/feed/published-build-${f}.json`).finishedAt as string).sort().at(-1)!;
+  return { at, counts: new Map(verify.filter(r => !r.pending && r.agreedAnnouncements !== null).map(r => [r.chain, r.agreedAnnouncements!])) };
+}
+export interface ChainCount { chain: string; count: number; at: string; firstTime: string; source: 'refresh' | 'feed'; refresh: number; feed: number | null }
+/**
+ * Best known announcement count per chain: the larger of the refresh state and the feed's agreed count. Both count only
+ * announcements two disjoint provider sets agreed on, so each is a lower bound. `at` is the chosen source's date.
+ */
+export function chainCount(chain: string, feed = feedAgreed()): ChainCount {
+  const state = chainLatest(chain);
+  const refresh = { count: state.count, at: state.throughTime ?? state.lastTime };
+  const agreed = feed.counts.get(chain) ?? null;
+  const pick = agreed !== null && agreed > refresh.count ? { count: agreed, at: feed.at, source: 'feed' as const } : { ...refresh, source: 'refresh' as const };
+  return { chain, ...pick, firstTime: state.firstTime, refresh: refresh.count, feed: agreed };
+}
+
 /** Consistency recheck: per endpoint, the outcome of each attempt at each known announcement. */
 export interface ConsistencyEndpoint { chain: string; host: string; checks: { target: string; outcome: string }[] }
 export const consistency = (chain: string): ConsistencyEndpoint[] =>

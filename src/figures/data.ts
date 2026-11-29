@@ -6,6 +6,9 @@ import { readRecorded } from '../sender-lookup/record.ts';
 import { median } from '../shared/stats.ts';
 import { chainState, loadBaseline, loadSnapshots, type ChainState, type RefreshSnapshot } from '../chain-volume/refresh-state.ts';
 import { norm, runsOf } from '../device-bench/recorded.ts';
+import { MAX_WORKERS } from '../chain-volume/run.ts';
+import { PACING_MS as RECOVERY_PACING } from '../rpc-recovery/config.ts';
+import { PACING_MS as RESCAN_PACING } from '../seed-recovery/base-scan.ts';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const path = (relative: string) => `${ROOT}${relative}`;
@@ -123,8 +126,8 @@ export function bestRetrieval(chain: string): any {
 export const perMonth = (retrieval: any) =>
   retrieval.result.count / ((Date.parse(retrieval.measuredAt) - Date.parse(retrieval.result.firstTime)) / (30.44 * 86400_000));
 
-/** Parallel Base retrieval: four workers (METHODS "Chain volume"), each paced per host. */
-export const PARALLEL_WORKERS = 4;
+/** Parallel Base retrieval: one worker per host, up to the retrieval's cap. */
+export const PARALLEL_WORKERS = MAX_WORKERS;
 /** A chain's backfill by requests and summed request time; paced wall time and the idle share of worker time are secondary. */
 export function backfillCost(chain: string) {
   const run = bestRetrieval(chain);
@@ -195,8 +198,7 @@ export function recoveryTimeline(name: string, mode: string) {
   const points = (run.windows as any[]).map(w => ({ ms: ends.get(w.from)!, accepted: (accepted += w.accepted.length) }));
   return { elapsedMs: run.elapsedMs as number, points };
 }
-/** Minimum gap between request starts per endpoint in the browser client (METHODS "Live RPC"). */
-export const RECOVERY_PACING_MS = 270;
+export const RECOVERY_PACING_MS = RECOVERY_PACING;
 /** Summed resource-timing duration of a live run's requests, and its start time. */
 export function recoveryRequestTime(name: string, mode: string) {
   const run = readJson(`data/rpc-recovery/${name}-${mode}.json`);
@@ -264,52 +266,77 @@ export function feedComparison(host: string) {
 export const ENGINE_HOSTS = ['bazzite', 'turing-node-1'] as const;
 export const ENGINE_RUNS = ['control-before', 'sdk-crypto-noble', 'fast-small', 'fast-large', 'control-after'] as const;
 export interface EngineRow {
-  host: string; run: string; count: number; case: 'zero' | 'sparse'; engine: string; threads: number;
-  samples: number; medianMs: number; minMs: number; maxMs: number; cpuMsMedian: number;
+  host: string; run: string; runtime: string; count: number; case: 'zero' | 'sparse'; engine: string; threads: number;
+  samples: number; medianMs: number; minMs: number; maxMs: number; cpuMsMedian: number; startedAt: string;
+}
+/** The pinned hosts' runtime, which every host row defaults to. */
+export const HOST_RUNTIME = 'Bun';
+/** A sample's runtime by name: its `runtime` field ("node 26.13.1"), else Bun when only Bun's version is recorded. */
+export function sampleRuntime(s: { runtime?: string; environment?: Record<string, unknown> }): string {
+  const name = s.runtime?.split(' ')[0]?.toLowerCase() ?? (s.environment?.bun ? 'bun' : null);
+  const known: Record<string, string> = { bun: 'Bun', node: 'Node', deno: 'Deno' };
+  if (!name || !known[name]) throw new Error(`scan-engines: runtime not recorded or unknown: ${JSON.stringify(s.runtime ?? s.environment)}`);
+  return known[name]!;
 }
 /** Every recorded scan-engine scenario, from each run's samples.jsonl. */
 export function scanEngines(): EngineRow[] {
   return ENGINE_HOSTS.flatMap(host => ENGINE_RUNS.flatMap(run => {
+    const runInfo = readJson(`data/scan-cost/engines/${host}/${run}/run.json`);
     const samples = readFileSync(path(`data/scan-cost/engines/${host}/${run}/samples.jsonl`), 'utf8').trim().split('\n').map(l => JSON.parse(l));
     const groups = new Map<string, any[]>();
     for (const s of samples) {
       if (s.verified !== true) throw new Error(`scan-engines: unverified sample in ${host}/${run}`);
-      const key = JSON.stringify([s.count, s.matchEvery, s.engine, s.threads ?? 1]);
+      const key = JSON.stringify([sampleRuntime(s), s.count, s.matchEvery, s.engine, s.threads ?? 1]);
       groups.set(key, [...(groups.get(key) ?? []), s]);
     }
     return [...groups.values()].map(group => {
       const first = group[0]!;
       const times = spreadOf(group.map(s => s.scanMs as number));
       return {
-        host, run, count: first.count, case: first.matchEvery === 0 ? 'zero' : 'sparse', engine: first.engine, threads: first.threads ?? 1,
-        samples: group.length, medianMs: times.median, minMs: times.min, maxMs: times.max,
+        host, run, runtime: sampleRuntime(first), count: first.count, case: first.matchEvery === 0 ? 'zero' : 'sparse', engine: first.engine, threads: first.threads ?? 1,
+        samples: group.length, medianMs: times.median, minMs: times.min, maxMs: times.max, startedAt: runInfo.startedAt as string,
         cpuMsMedian: median(group.map(s => (s.cpuUserMs as number) + (s.cpuSystemMs as number)))!,
       } as EngineRow;
     });
   }));
 }
 
-/** Seconds per announcement for one engine and thread count: the median over its 100k and 1M, zero and sparse scans. */
-export function perAnnouncement(rows: readonly EngineRow[], host: string, engine: string, threads: number, cpu = false): number | null {
-  const values = rows.filter(r => r.host === host && !r.run.startsWith('control') && r.engine === engine && r.threads === threads)
+/** Seconds per announcement for one engine and thread count in one runtime: the median over its 100k and 1M, zero and sparse scans. */
+export function perAnnouncement(rows: readonly EngineRow[], host: string, engine: string, threads: number, cpu = false, runtime = HOST_RUNTIME): number | null {
+  const values = rows.filter(r => r.host === host && r.runtime === runtime && !r.run.startsWith('control') && r.engine === engine && r.threads === threads)
     .map(r => (cpu ? r.cpuMsMedian : r.medianMs) / 1000 / r.count);
   return values.length === 0 ? null : median(values)!;
 }
 
-export interface EngineHeadline { host: string; sdk: number; wasm: number; native: number; best: { engine: string; threads: number; seconds: number } }
-/** Per host: SDK, single-thread WASM and native seconds per announcement, and the fastest wall-clock scenario. */
-export function engineHeadlines(): EngineHeadline[] {
+export interface EngineHeadline {
+  host: string; runtime: string; sdk: number; wasm: number | null; native: number | null;
+  /** SDK runs behind the rate, their sizes and the days they ran. */
+  sdkRuns: number; sdkCounts: number[]; days: string[];
+  best: { engine: string; threads: number; seconds: number };
+}
+function headline(rows: readonly EngineRow[], host: string, runtime: string): EngineHeadline | null {
+  const sdk = perAnnouncement(rows, host, 'sdk', 1, false, runtime);
+  if (sdk === null) return null;
+  const mine = rows.filter(r => r.host === host && r.runtime === runtime && !r.run.startsWith('control'));
+  const sdkRows = mine.filter(r => r.engine === 'sdk' && r.threads === 1);
+  const candidates = mine.filter(r => r.engine !== 'crypto' && r.engine !== 'sdk')
+    .map(r => ({ engine: r.engine, threads: r.threads, seconds: perAnnouncement(rows, host, r.engine, r.threads, false, runtime)! }));
+  const best = candidates.sort((a, b) => a.seconds - b.seconds)[0] ?? { engine: 'sdk', threads: 1, seconds: sdk };
+  return { host, runtime, sdk, wasm: perAnnouncement(rows, host, 'wasm', 1, false, runtime), native: perAnnouncement(rows, host, 'native', 1, false, runtime),
+    sdkRuns: sdkRows.reduce((n, r) => n + r.samples, 0), sdkCounts: [...new Set(sdkRows.map(r => r.count))], days: [...new Set(sdkRows.map(r => r.startedAt.slice(0, 10)))], best };
+}
+/** Per host and runtime recorded: SDK, single-thread WASM and native seconds per announcement. */
+export function runtimeHeadlines(): EngineHeadline[] {
   const rows = scanEngines();
+  return ENGINE_HOSTS.flatMap(host => [...new Set(rows.filter(r => r.host === host).map(r => r.runtime))]
+    .map(runtime => headline(rows, host, runtime)).filter((h): h is EngineHeadline => h !== null));
+}
+/** Per host, its pinned runtime only: what the figures and the hardware table draw. */
+export function engineHeadlines(): (EngineHeadline & { wasm: number; native: number })[] {
   return ENGINE_HOSTS.map(host => {
-    const get = (engine: string, threads = 1) => {
-      const value = perAnnouncement(rows, host, engine, threads);
-      if (value === null) throw new Error(`scan-engines: ${host} has no ${engine}/${threads}t`);
-      return value;
-    };
-    const candidates = rows.filter(r => r.host === host && r.engine !== 'crypto' && r.engine !== 'sdk')
-      .map(r => ({ engine: r.engine, threads: r.threads, seconds: perAnnouncement(rows, host, r.engine, r.threads)! }));
-    const best = candidates.sort((a, b) => a.seconds - b.seconds)[0]!;
-    return { host, sdk: get('sdk'), wasm: get('wasm'), native: get('native'), best };
+    const h = runtimeHeadlines().find(x => x.host === host && x.runtime === HOST_RUNTIME);
+    if (!h || h.wasm === null || h.native === null) throw new Error(`scan-engines: ${host} lacks ${HOST_RUNTIME} sdk, wasm or native`);
+    return h as EngineHeadline & { wasm: number; native: number };
   });
 }
 
@@ -390,9 +417,10 @@ export function stealthGas() {
     };
     const wei = (key: string) => gas(key) * price + (d.l1?.unit === 'wei' ? d.l1[key] as number : 0);
     const extra = Object.fromEntries(Object.entries(STEALTH_GAS_OPTIONS).filter(([, [key]]) => typeof d.gasUsed[key] === 'number').map(([option, [key, baseline]]) => {
-      const extraWei = wei(key) * (option.startsWith('aaCircle') ? 1 + CIRCLE_SURCHARGE : 1) - (baseline ? wei(baseline) : 0);
-      return [option, { gas: d.gasUsed[key] - (baseline ? d.gasUsed[baseline] : 0), usd: f.nativeUsd === null ? null : extraWei / 1e18 * f.nativeUsd }];
-    })) as Partial<Record<StealthGasOption, { gas: number; usd: number | null }>>;
+      const fullWei = wei(key) * (option.startsWith('aaCircle') ? 1 + CIRCLE_SURCHARGE : 1), extraWei = fullWei - (baseline ? wei(baseline) : 0);
+      const usd = (w: number) => (f.nativeUsd === null ? null : w / 1e18 * f.nativeUsd);
+      return [option, { gas: d.gasUsed[key] - (baseline ? d.gasUsed[baseline] : 0), usd: usd(extraWei), fullUsd: usd(fullWei) }];
+    })) as Partial<Record<StealthGasOption, { gas: number; usd: number | null; fullUsd: number | null }>>;
     return { chain, measuredAt: d.measuredAt as string, transferGas: d.gasUsed.erc20Transfer as number, circleGas: d.gasUsed.aaCircleFirstUse as number | undefined,
       circleUsd: typeof d.gasUsed.aaCircleFirstUse === 'number' && f.nativeUsd !== null ? wei('aaCircleFirstUse') * (1 + CIRCLE_SURCHARGE) / 1e18 * f.nativeUsd : null, extra };
   });
@@ -410,7 +438,7 @@ export function stealthFeeWindow(capUsd = 0.02) {
   const extra = stealthGas().find(c => c.chain === 'ethereum')!.extra;
   const [option, dearest] = Object.entries(extra).sort((a, b) => b[1]!.usd! - a[1]!.usd!)[0]!;
   const median = f.baseFeeWei + f.tipWei, capWei = median * capUsd / dearest!.usd!;
-  return { measuredAt: d.measuredAt as string, blocks: prices.length, option, usd: dearest!.usd!, medianWei: median, capWei,
+  return { measuredAt: d.measuredAt as string, blocks: prices.length, option, usd: dearest!.usd!, fullUsd: dearest!.fullUsd!, medianWei: median, capWei,
     minWei: Math.min(...prices), maxWei: Math.max(...prices), under: prices.filter(p => p < capWei).length, ethUsd: f.nativeUsd! };
 }
 
@@ -627,8 +655,7 @@ export const seedDerive = () => readJson<{ rows: { wallet: string; variant: stri
 export const seedRecovery = (): Record<string, any>[] => Object.keys(CHAIN_LABELS).map(c => readJson(`data/seed-recovery/${c}.json`));
 export const seedBase = () => readJson('data/seed-recovery/base-scan.json');
 export const seedWallets = () => readJson('data/seed-recovery/wallets.json');
-/** base-scan.ts waits this long between request starts (src/seed-recovery/base-scan.ts). */
-export const RESCAN_PACING_MS = 275;
+export const RESCAN_PACING_MS = RESCAN_PACING;
 /**
  * The one-address Base rescan: requests; request time estimated from a timed sample of the same request across the
  * same history (base-latency.ts), since the scan recorded only wall time; and the share of that wall time the pacing floor alone accounts for.
@@ -650,15 +677,23 @@ export function seedCensus() {
 
 // ---- feed publishing --------------------------------------------------------------
 
-/** How far the published feed trailed head (bun run freshness:publish-lag): per chain, staleness just before each commit and when measured. */
+/**
+ * How far the published feed trailed head (bun run freshness:publish-lag). Per chain and commit: staleness when published,
+ * just before the next commit, and whether its agreed block moved; plus each measured snapshot.
+ */
 export function publishLag() {
   const d = readJson('data/freshness/publish-lag.json');
   const commits = (d.commits as { at: string }[]).map(c => Date.parse(c.at) / 1000);
   const gaps = commits.slice(1).map((t, i) => t - commits[i]!);
   const chains = Object.entries(d.chains as Record<string, any>).map(([chain, c]) => {
-    const behind = [...c.published.slice(0, -1).map((p: any, i: number) => commits[i + 1]! - p.finalizedTime), c.now.raw.secondsBehind as number];
-    return { chain, behind, now: c.now.raw as { finalized: number; blocksBehind: number; secondsBehind: number }, atCommit: c.published.map((p: any) => Date.parse(p.at) / 1000 - p.finalizedTime) as number[] };
+    const low = c.published.map((p: any) => Math.min(...(p.finalized as (number | null)[]).filter((n): n is number => n !== null)));
+    return { chain,
+      atCommit: c.published.map((p: any, i: number) => commits[i]! - p.finalizedTime) as number[],
+      beforeNext: c.published.slice(0, -1).map((p: any, i: number) => commits[i + 1]! - p.finalizedTime) as number[],
+      stuck: low.map((n: number, i: number) => i > 0 && n === low[i - 1]) as boolean[] };
   });
-  const cache = (name: string) => Number(/s-maxage=(\d+)/.exec(d.chains.base.now[name].cacheControl ?? '')?.[1] ?? /max-age=(\d+)/.exec(d.chains.base.now[name].cacheControl ?? '')?.[1]);
-  return { measuredAt: d.measuredAt as string, cron: d.cron as string, commits: d.commits as { at: string }[], gaps, chains, cdnCacheS: { raw: cache('raw'), jsdelivr: cache('jsdelivr') } };
+  const snapshots = (d.snapshots as { measuredAt: string; chains: Record<string, any> }[]).map(sn => ({ measuredAt: sn.measuredAt,
+    chains: Object.fromEntries(Object.entries(sn.chains).map(([k, v]) => [k, v.raw as { finalized: number; blocksBehind: number; secondsBehind: number }])) }));
+  const cache = (name: string) => Number(/s-maxage=(\d+)/.exec(d.snapshots.at(-1).chains.base[name].cacheControl ?? '')?.[1]);
+  return { since: d.since as string, cron: d.cron as string, commits: d.commits as { at: string }[], gaps, chains, snapshots, cdnCacheS: { jsdelivr: cache('jsdelivr') } };
 }

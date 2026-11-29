@@ -234,8 +234,8 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Item | Rule |
 | --- | --- |
 | Windows | The [RPC-recovery windows](docs/rpc-recovery.md#windows) in 17 pages of four, a fresh process per run; warm catch-up starts after window 32 |
-| Remote feeds | `data/shared-feed/static/` at commit `7b78192`: the Tenderly- and Sentio-built feeds, byte-identical, on raw.githubusercontent.com and jsDelivr; 9 rounds per host, 2026-11-28; slow raw GitHub edges make the sequential maxima |
-| RPC without pacing | Rounds 1–3 of `evidence.json`, 2026-11-27, one provider: summed request time plus scan and verification, without the client's [pacing](#live-rpc) |
+| Remote feeds | Two byte-identical feeds from one commit, on two hosts: `data/shared-feed/static/` at `7b78192`, built from Tenderly's and Sentio's answers, on raw.githubusercontent.com and jsDelivr; slow raw GitHub edges make the sequential maxima |
+| RPC without pacing | Rounds 1–3 of `evidence.json`, one provider: summed request time plus scan and verification of paced runs, the client's [pacing](#live-rpc) subtracted |
 | Bytes | Feed: decoded bodies, compressed wire bytes in brackets; RPC: decoded bodies |
 
 ### Decision budgets
@@ -298,7 +298,7 @@ ORCA_CLI="${ORCA_CLI_COMMAND:-orca-ide}"
 | Hardware signers | Ledger ([app-ethereum](https://github.com/LedgerHQ/app-ethereum/blob/692cf0f760171281234b75ae353ad1aa9e03cded/src/features/sign_message/ui_common_sign_message.c#L13-L16)) and Trezor ([firmware](https://github.com/trezor/trezor-firmware/blob/332283ea51a8628d2d9263dcaee5cb5792fdf0aa/crypto/ecdsa.c#L699-L716)) use RFC 6979; read, not run |
 | Assets | Every scheme-1 stealth address per chain, as if one wallet owned them all; token named by ERC-5564 metadata or a 54-byte `viewTag‖01‖token‖amount` layout; Transfer and ERC-1155 logs, 50 addresses per filter, ≤600 requests per chain |
 | Base rescan | First scheme-1 Base address in `data/feed/a`, from its announcement block to 63,389,864; Tenderly 1,000-block pages (Pocket wants a contract address, others cap lower or omit logs); resumable, one page repeated at a restart. Records wall time only |
-| Base request time | The same two requests at 300 evenly spaced windows of that range, each timed; requests × their mean |
+| Base request time | Estimated: the same two requests at evenly spaced windows of that range, each timed; requests × their mean |
 | Token lists | Uniswap default list and CoinGecko's Base list, `balanceOf` through Multicall3, 500 per call |
 | Indexers | Blockscout v2, Routescan, Etherscan v2 without a key |
 

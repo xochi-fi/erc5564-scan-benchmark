@@ -5,17 +5,18 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
-  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
+  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
   spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER,
   seedDerive, seedRecovery, seedBase, seedWallets,
   backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, feedComparison, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
+import { FRESHNESS_CHAINS } from '../freshness/run.ts';
 import { median } from '../shared/stats.ts';
 import { latestEntries } from '../sender-lookup/registry.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
-import { HOSTS, byMachine, entries, hostByLabel, hostName, hostOf, machineName, norm, type Entry } from '../device-bench/recorded.ts';
+import { HOSTS, byMachine, entries, hostByLabel, hostName, hostOf, machineName, norm, runsOf, type Entry } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
 
@@ -60,6 +61,23 @@ function scanEnginesTable() {
     }
   }
   return table(['Engine', 'Threads', `${hostName(hosts[0]!, 'short')}, µs`, 'Speed-up', `${hostName(hosts[1]!, 'short')}, µs`, 'Speed-up'], ['l', 'r', 'r', 'r', 'r', 'r'], out);
+}
+
+/** What the scan-engine cells rest on: runtime and its engine, the JS curve library, the days, and runs per cell. */
+function scanEnginesRuns() {
+  const rows = scanEngines().filter(r => !r.run.startsWith('control'));
+  const noble = readJson<{ dependencies: Record<string, string> }>('package.json').dependencies['@noble/secp256k1'];
+  const runs = (engine: string) => {
+    const per = [...new Set(rows.filter(r => r.engine === engine && r.threads === 1).map(r => r.host))].map(host => {
+      const mine = rows.filter(r => r.host === host && r.engine === engine && r.threads === 1);
+      const n = (count: number, c: string) => mine.filter(r => r.count === count && r.case === c).reduce((k, r) => k + r.samples, 0);
+      return [...new Set(mine.map(r => r.count))].sort((a, b) => a - b).map(c => `${n(c, 'zero')} zero and ${n(c, 'sparse')} sparse at ${kilo(c)}`).join(', ');
+    });
+    if (new Set(per).size !== 1) throw new Error(`scan-engines: ${engine} runs differ between hosts`);
+    return per[0]!;
+  };
+  const runtimes = [...new Set(rows.map(r => r.runtime))];
+  return `Runtime: ${list(runtimes.map(r => `${r} (${jsEngine(r)})`))}, ${days(...rows.map(r => r.startedAt))}; the SDK and noble rows use \`@noble/secp256k1\` ${noble}. Runs per cell and host: SDK and noble ${runs('sdk')}; WASM and native ${runs('wasm')}.`;
 }
 
 // ---- paged discovery ----------------------------------------------------------
@@ -245,7 +263,7 @@ function recoveryLiveTable() {
     }));
   const single = recoveryRun('live-healthy-single', 'single');
   const dates = [...new Set(LIVE_RECOVERY.map(([name, mode]) => recoveryRequestTime(name, mode).startedAt.slice(0, 10)))].join(', ');
-  return `${rows}\n\nOne run per strategy, ${dates}. Wall time is mostly the client's own gap: ${single.requests} POSTs in a row wait at least ${single.requests - 1} × ${RECOVERY_PACING_MS} ms = ${((single.requests - 1) * RECOVERY_PACING_MS / 1000).toFixed(1)} s.`;
+  return `${rows}\n\nOne run per strategy, ${dates}. On one provider the client's gap sets the wall time: ${single.requests} POSTs in a row wait at least ${single.requests - 1} × ${RECOVERY_PACING_MS} ms = ${((single.requests - 1) * RECOVERY_PACING_MS / 1000).toFixed(1)} s. Cross-checks run providers side by side, so the slower provider's request time sets theirs.`;
 }
 export const FAULTS: [string, string, string][] = [
   ['fixture-omission-single', 'single', 'Silent omission, single'],
@@ -303,7 +321,7 @@ function feedTable() {
   return `${table(['Host', 'Mode', 'Feed, sequential GETs (ms)', 'Feed, concurrent GETs (ms)', 'RPC request, scan and verify time, unpaced (ms)', 'GET / POST',
     'Decoded bytes, feed (compressed) / RPC'], ['l', 'l', 'r', 'r', 'r', 'r', 'r'], rows)}\n\n`
     + `Median [min–max]. Feed: ${feed.n} runs per host on ${[...new Set(runs.map(r => day(r.feed.startedAt)))].join(', ')}; RPC: ${rpc.n} runs per host on ${[...new Set(runs.map(r => day(r.rpc.startedAt)))].join(', ')}, one provider. `
-    + `The two feeds are one commit's identical files on ${feed.hosts.join(' and ')}; RPC wire bytes were not recorded.`;
+    + `Feed: two byte-identical feeds from one commit, on ${feed.hosts.join(' and ')}. RPC wire bytes were not recorded.`;
 }
 
 
@@ -343,68 +361,80 @@ function feedBuildTable() {
 
 // ---- README summary tables ----------------------------------------------------
 
-const x1 = (v: number) => `${fixed(v, 1)}×`;
-/** The JavaScript engine under each runtime a rate was measured in. */
+/** The JavaScript engine under each runtime or desktop browser; every browser on iOS runs JavaScriptCore. Unmapped names throw. */
 export const JS_ENGINE: Record<string, string> = {
-  Bun: 'JavaScriptCore', Node: 'V8', Deno: 'V8', Chrome: 'V8', Chromium: 'V8', Edge: 'V8', Brave: 'V8',
-  Firefox: 'SpiderMonkey', Safari: 'JavaScriptCore', DuckDuckGo: 'JavaScriptCore',
+  Bun: 'JavaScriptCore', Node: 'V8', Deno: 'V8', Chrome: 'V8', Chromium: 'V8', Edge: 'V8', Firefox: 'SpiderMonkey', Safari: 'JavaScriptCore',
 };
-/** Finding 1: every headline rate with its machine, runtime and engine, read from the scan-engine and device-bench data. */
-function scanFinding(sdkN: number, day: string) {
-  const phone = phoneRun();
-  const rows = [
-    ...engineHeadlines().map(h => ({ machine: hostByLabel(h.host)!.short, runtime: String((h as { runtime?: string }).runtime ?? 'Bun'), sdk: h.sdk * 1e3, wasm: h.wasm * 1e3, native: h.native * 1e3 as number | null })),
-    { machine: phone.name, runtime: phone.browser, sdk: phone.sdk, wasm: phone.wasm, native: null },
-  ];
-  const where = (r: typeof rows[number]) => `${r.machine}, ${r.runtime} (${JS_ENGINE[r.runtime] ?? 'engine not recorded'})`;
-  const sdk = rows.map(r => `${fixed(r.sdk, 2)} ms on ${where(r)}`).join('; ');
-  const fast = rows.map(r => `${r.machine} ${r.runtime} ${x1(r.sdk / r.wasm)} WASM${r.native === null ? '' : `, ${x1(r.sdk / r.native)} native`}`).join('; ');
-  return `ScopeLift SDK on @noble/secp256k1, per announcement: ${sdk}. libsecp256k1 is faster by ${fast}. SDK n=${sdkN} per host at 100k, ${day}.`;
+export function jsEngine(runtime: string, os = '') {
+  if (/\b(iOS|iPadOS|iPhone)\b/i.test(os)) return 'JavaScriptCore';
+  const engine = JS_ENGINE[runtime];
+  if (!engine) throw new Error(`findings: no JavaScript engine recorded for ${runtime} on ${os || 'a host'}`);
+  return engine;
 }
-/** The iPhone reference run: its SDK and WASM rates and the day it ran. */
+/** A day, or the first and last of several, from ISO times. */
+export function days(...isos: string[]) {
+  const d = [...new Set(isos.map(i => i.slice(0, 10)))].sort();
+  const [a, b] = [d[0]!, d.at(-1)!];
+  return d.length === 1 ? a : a.slice(0, 8) === b.slice(0, 8) ? `${a} to ${b.slice(8)}` : `${a} to ${b}`;
+}
+const kilo = (n: number) => (n % 1e6 === 0 ? `${n / 1e6}M` : n % 1000 === 0 ? `${n / 1000}k` : fixed(n, 0));
+/** The phone reference: its fastest browser entry with both an SDK and a WASM rate, the SDK run count and size, the OS and the day. */
 export function phoneRun() {
   const label = HOSTS.find(h => h.browser && h.reference)!;
-  const e = entries(benchResults()).find(x => hostOf(x.device)?.label === label.label && x.jit === 'on')!;
-  const day = benchResults().filter(r => hostOf(r.device)?.label === label.label).map(r => String(r.startedAt ?? r.runs?.[0]?.startedAt ?? '')).sort()[0]!.slice(0, 10);
-  return { name: label.short, browser: e.browser.replace(/\s*\d[\d.]*.*$/, ''), sdk: e.ms.sdk!, wasm: e.ms.wasm!, day };
+  const e = entries(benchResults()).find(x => hostOf(x.device)?.label === label.label && x.jit === 'on' && x.ms.sdk !== undefined && x.ms.wasm !== undefined);
+  if (!e) throw new Error(`findings: no ${label.name} entry with both SDK and WASM rates`);
+  const browser = e.browser.replace(/\s*\d[\d.]*.*$/, '');
+  const runs = benchResults().flatMap(runsOf).filter(r => hostOf(r.device)?.label === label.label && r.jit === 'on' && r.engine === 'sdk' && r.browser.replace(/\s*\d[\d.]*.*$/, '') === browser);
+  return { name: label.short, browser, os: String(e.os ?? ''), sdk: e.ms.sdk!, wasm: e.ms.wasm!, sdkRuns: runs.length, sdkCount: Math.max(...runs.map(r => r.count)),
+    day: days(...runs.map(r => String(r.startedAt))) };
 }
-/** README findings: one line each, every number from the loaders the pages use, with what it counts, its date and its sample size. */
+/** Finding 1: every SDK rate with its machine and runtime, its JavaScript engine, dates and run counts. */
+function scanFinding() {
+  const phone = phoneRun();
+  const rows = [
+    ...runtimeHeadlines().map(h => ({ machine: hostByLabel(h.host)!.short, runtime: h.runtime, engine: jsEngine(h.runtime), sdk: h.sdk * 1e3, days: h.days, n: `n=${h.sdkRuns} at ${h.sdkCounts.map(kilo).join('/')}`, host: true })),
+    { machine: phone.name, runtime: phone.browser, engine: jsEngine(phone.browser, phone.os), sdk: phone.sdk, days: [phone.day], n: `n=${phone.sdkRuns} at ${kilo(phone.sdkCount)}`, host: false },
+  ];
+  const one = new Set(rows.map(r => r.engine)).size === 1;
+  const rates = rows.map(r => `${fixed(r.sdk, 2)} ms (${r.machine}, ${r.runtime}${one ? '' : `, ${r.engine}`})`);
+  const hostN = [...new Set(rows.filter(r => r.host).map(r => r.n))];
+  const n = hostN.length === 1 ? `hosts ${hostN[0]}, phone ${rows.filter(r => !r.host).map(r => r.n).join(', ')}` : rows.map(r => `${r.machine} ${r.n}`).join(', ');
+  return `ScopeLift SDK scan per announcement: ${rates.join(', ')}${one ? `, all ${rows[0]!.engine}` : ''} (${days(...rows.flatMap(r => r.days))}; ${n}).`;
+}
+/** README findings: one sentence each, every number from the loaders the pages use, with its date and sample size. */
 export function findings(): string[] {
-  const [i7] = engineHeadlines();
-  const sdkN = scanEngines().filter(r => r.host === i7!.host && r.engine === 'sdk').reduce((n, r) => n + r.samples, 0);
-  const engineDay = readJson(`data/scan-cost/engines/${i7!.host}/sdk-crypto-noble/run.json`).startedAt.slice(0, 10);
   const b = backfillCost('base');
-  const { expected, windows } = recoveryReference();
+  const { expected, windows, pageBlocks } = recoveryReference();
   const daybreak = recoveryRun('live-daybreak-single', 'single'), cross = recoveryRun('live-daybreak-cross', 'cross');
+  const live = ['live-daybreak-single', 'live-daybreak-cross'].map(n => recoveryRequestTime(n, n.endsWith('single') ? 'single' : 'cross').startedAt);
   const { feed, rpc } = feedComparison(REMOTE_HOSTS[0]!);
   const seed = seedRecovery();
-  const spam = spamCost(), dearest = [...spam.chains].sort((x, y) => (y.usdPerAnnouncement ?? 0) - (x.usdPerAnnouncement ?? 0))[0]!;
+  const priced = spamCost().chains.filter(c => c.usdPerAnnouncement !== null), dearest = [...priced].sort((x, y) => y.usdPerAnnouncement! - x.usdPerAnnouncement!)[0]!;
   const { endpoints, recorded } = senderLookup();
-  const sum = (k: 'correct' | 'error' | 'wrong' | 'empty') => fixed(endpoints.reduce((n, e) => n + e[k], 0), 0);
-  const w = stealthFeeWindow(), g = (wei: number) => fixed(wei / 1e9, 3);
+  const sum = (k: 'correct' | 'error' | 'wrong' | 'empty') => endpoints.reduce((n, e) => n + e[k], 0);
+  const w = stealthFeeWindow();
   const spends = stealthSpends().filter(r => r.kind === 'erc5564' && r.route !== 'unspent');
-  const payers = new Map<string, number>();
-  for (const r of spends) payers.set(r.payer!, (payers.get(r.payer!) ?? 0) + 1);
-  const census = seedCensus().filter(r => r.chain !== 'sepolia' && r.complete), base = seedCensus().find(r => r.chain === 'base')!, rescan = seedRescan();
-  const min = (ms: number) => `${fixed(ms / 60_000, 0)} min`, h = (ms: number) => `${fixed(ms / 3_600_000, 1)} h`;
-  const ms = (s: number) => fixed(s * 1e3, 2);
+  const heads = Object.values(readJson<Record<string, { time: string }>>('data/stealth-gas/heads-usage.json')).map(h => h.time);
+  const census = seedCensus().filter(r => r.chain !== 'sepolia' && r.complete);
+  const min = (ms: number) => `${fixed(ms / 60_000, 0)} min`;
+  const blocks = `${fixed(pageBlocks, 0)}-block`;
   return [
-    scanFinding(sdkN, engineDay),
-    `${fixed(b.requests, 0)} requests and ${min(b.requestMs)} of summed request time: keyless Base backfill, ${b.measuredAt.slice(0, 10)}, one run, not counting the ${fixed(b.probeRequests, 0)}-request probe that chose the endpoints. Paced wall time ${min(b.wallMs)} over ${b.workers} workers, ${fixed(100 * b.idleShare, 0)}% of it idle. Other chains take seconds.`,
-    `${daybreak.observed} of ${expected}: Base announcements Daybreak returns, without error, in ${windows} replayed 1,000-block windows (${recoveryRequestTime('live-daybreak-single', 'single').startedAt.slice(0, 10)}, one run per strategy). Two providers recover ${cross.observed === expected ? 'all' : `${cross.observed}`}.`,
-    `${fixed(feed.ms / 1000, 2)} s vs ${fixed(rpc.ms / 1000, 1)} s to replay ${windows} selected 1,000-block Base windows (${expected} announcements): one feed on two hosts, ${feed.gets} GETs (n=${feed.n}, ${feed.startedAt.slice(0, 10)}), against one RPC provider's ${rpc.posts} POSTs without pacing (n=${rpc.n}, ${rpc.startedAt.slice(0, 10)}). The published feed's full history: ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs and ${fixed(seed.reduce((n, c) => n + c.feed.fetchMs, 0) / 1000, 1)} s for ${seed.length} chains, one after another (${seed[0]!.measuredAt.slice(0, 10)}).`,
-    `$${fixed(1e6 * dearest.usdPerAnnouncement!, 0)} a day buys 1M batched spam announcements on the dearest of ${spam.chains.length} measured chains (${CHAIN_LABELS[dearest.chain]}, one fee snapshot, ${dearest.measuredAt.slice(0, 10)}).`,
-    `0 wrong and 0 empty in ${sum('correct')} answers to a sender's ERC-6538 lookup from ${endpoints.filter(e => e.error < e.calls).length} of ${endpoints.length} keyless endpoints; the other ${sum('error')} calls errored (${recorded.measuredAt.slice(0, 10)}).`,
-    `Gas for a stealth address costs under two cents on Ethereum at the ${w.measuredAt.slice(0, 10)} median fee (${g(w.medianWei)} gwei); the dearest option passes two cents above ${g(w.capWei)} gwei, and that ${fixed(w.blocks, 0)}-block window ran ${g(w.minWei)}–${g(w.maxWei)} gwei. ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address, ${spends.filter(r => r.study).length} under the 2023 study's two heuristics; ${payers.size} payers, one with ${Math.max(...payers.values())}.`,
-    `Seed-only restore gets announcements, payments and native balances in seconds. Tokens no announcement names reached ${fixed(census.reduce((n, r) => n + r.hit, 0), 0)} of ${fixed(census.reduce((n, r) => n + r.of, 0), 0)} addresses on ${census.length} fully scanned mainnets (${seed[0]!.measuredAt.slice(0, 10)}; Base ${base.hit} of ${base.of} in ${fixed(100 * base.covered, 2)}% of its history); a Base log rescan of the oldest address is ${fixed(rescan.requests, 0)} requests, about ${h(rescan.requestMs)} of request time (${h(rescan.wallMs)} paced).`,
+    scanFinding(),
+    `${fixed(b.requests, 0)} requests and ${min(b.requestMs)} of summed request time backfilled Base over keyless RPC (${days(b.measuredAt)}, one run; ${min(b.wallMs)} paced over ${b.workers} workers).`,
+    `Daybreak returned ${daybreak.observed} of ${expected} known Base announcements in ${windows} replayed ${blocks} windows without an error; two providers cross-checked found ${cross.observed} (${days(...live)}, one run each).`,
+    `${fixed(feed.ms / 1000, 2)} s wall for two byte-identical feeds from one commit, on two hosts, vs ${fixed(rpc.ms / 1000, 1)} s of RPC request, scan and verify time, pacing subtracted, over ${windows} Base windows (${hostByLabel(REMOTE_HOSTS[0]!)!.short}; n=${feed.n}, n=${rpc.n}; ${days(feed.startedAt, rpc.startedAt)}).`,
+    `$${fixed(1e6 * dearest.usdPerAnnouncement!, 0)} a day buys 1M batched spam announcements on the dearest of ${priced.length} priced mainnets (${CHAIN_LABELS[dearest.chain]}, one fee snapshot, ${days(...priced.map(c => c.measuredAt))}).`,
+    `${fixed(sum('wrong') + sum('empty'), 0)} wrong or wrongly empty among ${fixed(sum('correct'), 0)} ERC-6538 lookup answers from ${endpoints.filter(e => e.error < e.calls).length} of ${endpoints.length} keyless endpoints; ${fixed(sum('error'), 0)} calls errored (${days(recorded.measuredAt)}).`,
+    `A stealth address's gas adds ${w.usd < 0.02 ? 'under two cents' : `$${w.usd.toFixed(4)}`} over a plain token transfer on Ethereum (${days(w.measuredAt)} fee); ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address (${new Set(spends.map(r => r.payer)).size} payers, to ${days(...heads)}).`,
+    `Seed-only restore reads both published feeds in ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs for ${seed.length} chains; unannounced tokens reached ${fixed(census.reduce((n, r) => n + r.hit, 0), 0)} of ${fixed(census.reduce((n, r) => n + r.of, 0), 0)} addresses on ${census.length} fully scanned mainnets, and a Base log rescan for them is ${fixed(seedRescan().requests, 0)} requests per address (${days(...seed.map(c => c.measuredAt), seedBase().measuredAt)}).`,
   ];
 }
 const findingsList = () => findings().map((f, i) => `${i + 1}. ${f}`).join('\n');
 function decision() {
-  const polls = freshness().reduce((n, c) => n + c.tailPolls, 0), logs = freshness().reduce((n, c) => n + c.tailLogs, 0);
+  const lag = publishLag(), ends = cycleEnds();
   return ['> **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree.\\',
     '> At current volume OMR costs servers more than it saves phones.\\',
-    `> The feed-plus-tail client is a tested state model, not a live client; its tail saw ${logs === 0 ? 'no' : fixed(logs, 0)} real announcement${logs === 1 ? '' : 's'} in ${fixed(polls, 0)} live polls.\\`,
+    `> The feed ran ${fixed(Math.min(...ends) / 3600, 1)}–${fixed(Math.max(...ends) / 3600, 1)} h behind mainnet heads before each publish (${lag.gaps.length} cycles, ${days(...lag.commits.map(c => c.at))}); the RPC tail for that gap is a tested state model, not a live client.\\`,
     '> [Decision](docs/shared-feed.md#decision)'].join('\n');
 }
 
@@ -438,9 +468,15 @@ const STEALTH_ROWS = [
   { option: 'EIP-7702 + Circle paymaster, fee in USDC', key: 'aaCircle', later: 'aaCircleLater', live: '4337', learns: 'Bundler, paymaster; delegate names the wallet', seen: ['4337', '7702'], umbraSeen: null },
   { option: 'Spend received ETH (ETH only)', key: null, later: null, live: null, learns: 'An exchange, if sent there', seen: ['own-eth'], umbraSeen: null },
 ] as const;
-const cents = (value: number) => (value === 0 ? '$0' : value >= 0.01 ? `$${fixed(value, 2)}` : `$${value.toPrecision(2)}`);
+const cents = (value: number) => (value === 0 ? '$0' : value >= 0.1 ? `$${fixed(value, 2)}` : `$${value.toFixed(4)}`);
 const tx = (label: string, hash: string) => `[${label}](https://sepolia.etherscan.io/tx/${hash})`;
 const usdc = (units: string | number, digits: number) => `${fixed(Number(units) / 1e6, digits)} USDC`;
+/** Distinct recorded payers, or null when the rows record none (Umbra spends carry no payer). */
+export function payerCount(rows: { payer?: string | null }[]) {
+  const p = new Set(rows.map(r => r.payer).filter((x): x is string => typeof x === 'string' && x.length > 0));
+  return p.size === 0 ? null : p.size;
+}
+const payers = (rows: { payer?: string | null }[]) => { const n = payerCount(rows); return n === null ? '' : ` (${n} payer${n === 1 ? '' : 's'})`; };
 function stealthGasTable() {
   const eth = stealthGas().find(c => c.chain === 'ethereum')!;
   const spends = stealthSpends().filter(r => r.route !== 'unspent');
@@ -448,14 +484,14 @@ function stealthGasTable() {
   const count = (kind: string, label: string, routes: readonly string[] | null) => {
     if (!routes) return null;
     const of = spends.filter(r => r.kind === kind), hit = of.filter(r => routes.includes(r.route));
-    return { seen: `${label} ${hit.length} of ${of.length} (${new Set(hit.map(r => r.payer)).size} payers)`, ours: `${label} ${hit.filter(r => r.link).length}`, study: `${label} ${hit.filter(r => r.study).length}` };
+    return { seen: `${label} ${hit.length} of ${of.length}${payers(hit)}`, ours: `${label} ${hit.filter(r => r.link).length}`, study: `${label} ${hit.filter(r => r.study).length}` };
   };
   const cells = (row: { seen: readonly string[] | null; umbraSeen: readonly string[] | null }) => {
     const c = [count('erc5564', 'ERC-5564', row.seen), count('umbra', 'Umbra', row.umbraSeen)].filter(x => x !== null);
     return c.length ? (['seen', 'ours', 'study'] as const).map(k => c.map(x => x[k]).join('; ')) : ['-', '-', '-'];
   };
   const all = (kind: string, label: string) => { const of = spends.filter(r => r.kind === kind);
-    return { seen: `${label} ${of.length} (${new Set(of.map(r => r.payer)).size} payers)`, ours: `${label} ${of.filter(r => r.link).length}`, study: `${label} ${of.filter(r => r.study).length}` }; };
+    return { seen: `${label} ${of.length}${payers(of)}`, ours: `${label} ${of.filter(r => r.link).length}`, study: `${label} ${of.filter(r => r.study).length}` }; };
   const live = (test: string) => readJson(`data/stealth-gas/sepolia-${test}.json`);
   const liveCell: Record<string, () => string> = {
     umbra: () => { const u = live('umbra'); return `${usdc(u.sponsorFee, 4)}, ${tx('tx', u.tx)}`; },
@@ -481,9 +517,11 @@ function stealthFacts() {
   const payers = new Map<string, number>();
   for (const r of spends) payers.set(r.payer!, (payers.get(r.payer!) ?? 0) + 1);
   const top = Math.max(...payers.values()), submitted = spends.filter(r => r.link === 'payer submits').length;
+  const byPayer = [...payers.keys()].map(p => spends.filter(r => r.payer === p));
+  const heads = Object.values(readJson<Record<string, { time: string }>>('data/stealth-gas/heads-usage.json')).map(h => h.time);
   return [
-    `- Fees: Ethereum on ${w.measuredAt.slice(0, 10)}, median of ${fixed(w.blocks, 0)} blocks (${g(w.medianWei)} gwei, ETH $${fixed(w.ethUsd, 0)}). The dearest option passes two cents above ${g(w.capWei)} gwei; that window ran ${g(w.minWei)}–${g(w.maxWei)} gwei and stayed under it in ${fixed(w.under, 0)} of ${fixed(w.blocks, 0)} blocks.`,
-    `- The ${spends.length} ERC-5564 spends come from ${payers.size} payers, one with ${top}, so they are not independent; ${submitted} count as linked only because the payer submitted the spend. Of ${relayed.length} relayed spends, ${onBase.length} are on Base and the payer submitted ${onBase.filter(r => r.spendFrom === r.payer).length} of those.`,
+    `- Fees: Ethereum on ${days(w.measuredAt)}, median of ${fixed(w.blocks, 0)} blocks (${g(w.medianWei)} gwei, ETH $${fixed(w.ethUsd, 0)}). The dearest option costs $${w.fullUsd.toFixed(4)} in full and $${w.usd.toFixed(4)} over a plain token transfer; that extra passes two cents above ${g(w.capWei)} gwei, and the window ran ${g(w.minWei)}–${g(w.maxWei)} gwei, under it in ${fixed(w.under, 0)} of ${fixed(w.blocks, 0)} blocks.`,
+    `- The ${spends.length} ERC-5564 spends (to ${days(...heads)}) come from ${payers.size} payers, one with ${top}; ${byPayer.filter(g => g.some(r => r.link)).length} payers have a linked spend under our rules and ${byPayer.filter(g => g.some(r => r.study)).length} under 6.1 and 6.2, and ${submitted} spends count as linked only because the payer submitted them. Of ${relayed.length} relayed spends, ${onBase.length} are on Base and the payer submitted ${onBase.filter(r => r.spendFrom === r.payer).length} of those.`,
   ].join('\n');
 }
 
@@ -513,15 +551,24 @@ function freshnessTable() {
 }
 
 const hours = (s: number) => `${fixed(s / 3600, 1)} h`;
-const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+const utc = (iso: string) => { const d = new Date(iso).toISOString(); return `${d.slice(0, 10)} ${d.slice(11, 16)} UTC`; };
+const hRange = (xs: number[]) => `${fixed(Math.min(...xs) / 3600, 1)}–${hours(Math.max(...xs))}`;
+/** Mainnet staleness just before each next commit, over the chains whose agreed block moved at that commit. */
+export function cycleEnds() {
+  const lag = publishLag();
+  return lag.chains.filter(c => c.chain !== 'sepolia').flatMap(c => c.beforeNext);
+}
 function freshnessFacts() {
-  const f = freshness(), lag = publishLag(), base = lag.chains.find(c => c.chain === 'base')!;
-  const mainnets = lag.chains.filter(c => c.chain !== 'sepolia'), behind = mainnets.flatMap(c => c.behind);
+  const f = freshness(), lag = publishLag(), span = FRESHNESS_CHAINS.base!.maxSpan;
+  const mainnets = lag.chains.filter(c => c.chain !== 'sepolia'), sepolia = lag.chains.find(c => c.chain === 'sepolia');
+  const fresh = mainnets.flatMap(c => c.atCommit.filter((_, i) => !c.stuck[i]));
+  const stuck = mainnets.flatMap(c => c.stuck.flatMap((x, i) => (x ? [`${CHAIN_LABELS[c.chain]} at ${utc(lag.commits[i]!.at)}`] : [])));
+  const worst = [...lag.snapshots].sort((a, b) => b.chains.base!.blocksBehind - a.chains.base!.blocksBehind)[0]!, base = worst.chains.base!;
   const polls = f.reduce((n, c) => n + c.tailPolls, 0), logs = f.reduce((n, c) => n + c.tailLogs, 0);
   const steps = f.map(c => c.steps);
   return [
-    `- Headers: ${utc(f[0]!.from).replace(' UTC', '')}–${f[0]!.to.slice(11, 16)} UTC, one keyless endpoint per chain, a sample every 12 s; finality medians rest on ${Math.min(...steps)} to ${Math.max(...steps)} steps per chain. "Mined to seen" is the age of the \`latest\` block on arrival; the tail returned ${logs === 0 ? 'no' : fixed(logs, 0)} announcement${logs === 1 ? '' : 's'} in ${fixed(polls, 0)} polls.`,
-    `- Publishing: ${lag.commits.length} \`feed\` branch commits from ${utc(lag.commits[0]!.at)} to ${utc(lag.commits.at(-1)!.at)} against a ${lag.cron.split(' ')[1]!.replace('*/', '')}-hour cron, ${lag.gaps.map(hours).join(' and ')} apart; jsDelivr caches the branch for ${fixed(lag.cdnCacheS.jsdelivr / 3600, 0)} h. Mainnet feeds trailed head by ${hours(Math.min(...behind))} to ${hours(Math.max(...behind))} just before each commit and when measured (${utc(lag.measuredAt)}), when Base was ${fixed(base.now.blocksBehind, 0)} blocks behind: ${fixed(Math.ceil(base.now.blocksBehind / 1000), 0)} tail requests at a 1,000-block cap ([data](../data/freshness/publish-lag.json)).`,
+    `- Headers: ${utc(f[0]!.from).replace(' UTC', '')}–${new Date(f[0]!.to).toISOString().slice(11, 16)} UTC, one keyless endpoint per chain, a sample every 12 s; finality medians rest on ${Math.min(...steps)} to ${Math.max(...steps)} steps per chain. The tail returned ${logs === 0 ? 'no' : fixed(logs, 0)} announcement${logs === 1 ? '' : 's'} in ${fixed(polls, 0)} polls.`,
+    `- Publishing: ${lag.commits.length} \`feed\` commits, ${hRange(lag.gaps)} apart, against a ${lag.cron.split(' ')[1]!.replace('*/', '')}-hour cron; jsDelivr caches the branch for ${fixed(lag.cdnCacheS.jsdelivr / 3600, 0)} h. Mainnet feeds trailed head by ${hRange(fresh)} when published and ${hRange(cycleEnds())} just before the next commit${stuck.length ? ` (${list(stuck)} did not advance)` : ''}${sepolia ? `; Sepolia by ${hRange(sepolia.beforeNext)}` : ''}. At ${utc(worst.measuredAt)} Base was ${fixed(base.blocksBehind, 0)} blocks behind, which computes to ${fixed(Math.ceil(base.blocksBehind / 1000), 0)} tail requests at a 1,000-block cap or ${fixed(Math.ceil(base.blocksBehind / span), 0)} at this page's ${fixed(span, 0)} ([data](../data/freshness/publish-lag.json)).`,
     `- The hybrid client is a tested state model, not a live client: a reorg in the tail drops the pending match on the next poll and leaves the checkpoint at the last finalized block ([\`hybrid.ts\`](../src/freshness/hybrid.ts)).`,
   ].join('\n');
 }
@@ -589,7 +636,7 @@ const speedUp = (ms: Record<string, number>) => {
 };
 /** README hardware view: the benchmark hosts (pinned Bun) and submitted devices, grouped by machine, fastest machine first. */
 function hardwareTable() {
-  const hosts: Entry[] = engineHeadlines().map(h => ({ device: hostByLabel(h.host)!.name, os: '', browser: 'Bun (pinned)', jit: 'on',
+  const hosts: Entry[] = engineHeadlines().map(h => ({ device: hostByLabel(h.host)!.name, os: '', browser: `${h.runtime} (pinned)`, jit: 'on',
     ms: { sdk: h.sdk * 1e3, wasm: h.wasm * 1e3, native: h.native * 1e3 } }));
   const all = byMachine([...hosts, ...entries(benchResults())]);
   const shown = all.slice(0, HARDWARE_ROWS);
@@ -646,7 +693,7 @@ function senderLookupTable() {
   const answered = endpoints.filter(e => e.error < e.calls);
   rows.push(['All', '', '', '', String(endpoints.length), String(answered.length), String(endpoints.filter(e => e.correct === e.calls).length), answers(endpoints), fixed(median(answered.map(e => e.medianMs!))!, 0)]);
   return `${table(['Chain', 'Registrations', 'Registrants', 'Blocks cross-checked', 'Endpoints', 'Answered', 'All correct', 'Calls: correct / error / wrong / empty', 'Median lookup, ms'],
-    ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], rows)}\n\nLookups on ${recorded.measuredAt.slice(0, 10)}, every probed endpoint, each target twice.`;
+    ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], rows)}\n\nLookups on ${recorded.measuredAt.slice(0, 10)}, every probed endpoint, each target twice. Correct answers include the empty ones expected for unregistered addresses; empty counts only wrongly empty answers.`;
 }
 
 function senderFacts() {
@@ -700,7 +747,7 @@ const baseCost = (scan: Record<string, any>) => {
 function seedBaseLine() {
   const { scan, tokenLists: { uniswap, coingecko } } = seedBase();
   const r = seedRescan();
-  return `Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (${n0(uniswap.requests)} requests for all ${n0(uniswap.holders)} Base addresses); rescan logs only on request.\n\n`
+  return `Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (${n0(uniswap.requests)} requests for the ${n0(uniswap.holders)} Base addresses in feed A; ${n0(seedRecovery().find(c => c.chain === 'base')!.assets.stealthAddresses)} in the census); rescan logs only on request.\n\n`
     + `Base rescan of the oldest scheme-1 address, ${r.measuredAt.slice(0, 10)}, one provider, ${n0(r.span)}-block pages, two filters: ${n0(scan.transfers)} transfers, ${n0(scan.failures)} failed requests. `
     + `Request time is ${n0(r.requests)} × the mean of ${n0(r.sample.n)} timed requests (${fixed(r.sample.meanMs, 0)} ms, ${r.sample.measuredAt.slice(0, 10)}). CoinGecko's list has ${n0(coingecko.heldTokensListed)} of its ${n0(scan.tokensHeldNow)} held tokens; no keyless Base indexer answered.`;
 }
@@ -714,6 +761,7 @@ const n0 = (v: number) => fixed(v, 0);
 
 const TABLES: Record<string, [file: string, render: () => string]> = {
   'scan-engines': ['docs/scan-cost.md', scanEnginesTable],
+  'scan-engines-runs': ['docs/scan-cost.md', scanEnginesRuns],
   'paged-cold': ['docs/paged-discovery.md', pagedColdTable],
   'paged-catchup': ['docs/paged-discovery.md', pagedCatchupTable],
   'chain-volume': ['docs/chain-volume.md', chainVolumeTable],

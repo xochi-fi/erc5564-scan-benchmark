@@ -2,7 +2,7 @@
 
 Can a wallet restore every stealth payment from the seed alone, on every chain, with no saved scan progress?
 
-A seed-only restore gets back every announcement from the feed in seconds, the scan that finds the payments, and native balances in a few requests. It misses keys that depend on the wallet's own derivation, and tokens no announcement names, which need a Transfer-log rescan per address.
+A seed-only restore gets back every published announcement from the feed in seconds, the scan that finds the payments, and native balances in a few requests. It misses keys that depend on the wallet's own derivation, and tokens no announcement names, which need a Transfer-log rescan per address.
 
 <!-- generated:seed-recovery -->
 | Step | From seed alone | Cost | What breaks it |
@@ -15,7 +15,7 @@ A seed-only restore gets back every announcement from the feed in seconds, the s
 <!-- /generated:seed-recovery -->
 
 <!-- generated:seed-recovery-base -->
-Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (151 requests for all 381 Base addresses); rescan logs only on request.
+Wallets, cheapest first: name the token in the announcement metadata; at restore, sweep a token list through Multicall3 (151 requests for the 381 Base addresses in feed A; 382 in the census); rescan logs only on request.
 
 Base rescan of the oldest scheme-1 address, 2026-11-28, one provider, 1,000-block pages, two filters: 5 transfers, 0 failed requests. Request time is 93,144 × the mean of 600 timed requests (105 ms, 2026-11-29). CoinGecko's list has 2 of its 3 held tokens; no keyless Base indexer answered.
 <!-- /generated:seed-recovery-base -->

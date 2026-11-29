@@ -522,7 +522,7 @@ function costFrontier(): string {
   };
   const one = (values: number[]) => median(values)!;
   const points: Point[] = [
-    { label: 'One feed, two hosts', requests: one(remote.gets), unit: 'GET', found: one(remote.observed), verified: true,
+    { label: 'Two identical feeds, two hosts', requests: one(remote.gets), unit: 'GET', found: one(remote.observed), verified: true,
       time: `${sec(one(remote.elapsedMs))} over the network (${fmt(one(feed['dual-cold'].elapsedMs), 1)} ms on loopback)`, place: 'above' },
     live('Tenderly alone', 'live-healthy-single', 'single', 'above'),
     // The Bun client run sits one request from the browser run; the shared label covers both.

@@ -3,7 +3,7 @@
 <!-- generated:decision -->
 > **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree.\
 > At current volume OMR costs servers more than it saves phones.\
-> The feed-plus-tail client is a tested state model, not a live client; its tail saw no real announcements in 1,049 live polls.\
+> The feed ran 7.8–13.5 h behind mainnet heads before each publish (3 cycles, 2026-11-28 to 29); the RPC tail for that gap is a tested state model, not a live client.\
 > [Decision](docs/shared-feed.md#decision)
 <!-- /generated:decision -->
 
@@ -14,14 +14,14 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ## Findings
 
 <!-- generated:findings -->
-1. ScopeLift SDK on @noble/secp256k1, per announcement: 0.48 ms on i7-13700K, Bun (JavaScriptCore); 1.75 ms on Cortex-A76, Bun (JavaScriptCore); 0.54 ms on iPhone 17 Pro, DuckDuckGo (JavaScriptCore). libsecp256k1 is faster by i7-13700K Bun 3.9× WASM, 15.4× native; Cortex-A76 Bun 4.1× WASM, 10.5× native; iPhone 17 Pro DuckDuckGo 6.2× WASM. SDK n=2 per host at 100k, 2026-11-28.
-2. 16,296 requests and 48 min of summed request time: keyless Base backfill, 2026-11-26, one run, not counting the 633-request probe that chose the endpoints. Paced wall time 28 min over 4 workers, 57% of it idle. Other chains take seconds.
-3. 0 of 48: Base announcements Daybreak returns, without error, in 68 replayed 1,000-block windows (2026-11-26, one run per strategy). Two providers recover all.
-4. 0.34 s vs 6.9 s to replay 68 selected 1,000-block Base windows (48 announcements): one feed on two hosts, 36 GETs (n=9, 2026-11-28), against one RPC provider's 71 POSTs without pacing (n=3, 2026-11-27). The published feed's full history: 65 GETs and 6.9 s for 7 chains, one after another (2026-11-28).
-5. $435 a day buys 1M batched spam announcements on the dearest of 7 measured chains (Ethereum, one fee snapshot, 2026-11-28).
-6. 0 wrong and 0 empty in 1,086 answers to a sender's ERC-6538 lookup from 113 of 149 keyless endpoints; the other 568 calls errored (2026-11-28).
-7. Gas for a stealth address costs under two cents on Ethereum at the 2026-11-28 median fee (0.046 gwei); the dearest option passes two cents above 0.048 gwei, and that 1,024-block window ran 0.034–0.066 gwei. 33 of 55 spends link to a known address, 14 under the 2023 study's two heuristics; 23 payers, one with 17.
-8. Seed-only restore gets announcements, payments and native balances in seconds. Tokens no announcement names reached 36 of 315 addresses on 5 fully scanned mainnets (2026-11-28; Base 1 of 382 in 0.08% of its history); a Base log rescan of the oldest address is 93,144 requests, about 2.7 h of request time (7.3 h paced).
+1. ScopeLift SDK scan per announcement: 0.48 ms (i7-13700K, Bun), 1.75 ms (Cortex-A76, Bun), 0.54 ms (iPhone 17 Pro, DuckDuckGo), all JavaScriptCore (2026-11-28; hosts n=2 at 100k, phone n=1 at 10k).
+2. 16,296 requests and 48 min of summed request time backfilled Base over keyless RPC (2026-11-26, one run; 28 min paced over 4 workers).
+3. Daybreak returned 0 of 48 known Base announcements in 68 replayed 1,000-block windows without an error; two providers cross-checked found 48 (2026-11-26, one run each).
+4. 0.34 s wall for two byte-identical feeds from one commit, on two hosts, vs 6.9 s of RPC request, scan and verify time, pacing subtracted, over 68 Base windows (i7-13700K; n=9, n=3; 2026-11-27 to 28).
+5. $435 a day buys 1M batched spam announcements on the dearest of 6 priced mainnets (Ethereum, one fee snapshot, 2026-11-28).
+6. 0 wrong or wrongly empty among 1,086 ERC-6538 lookup answers from 113 of 149 keyless endpoints; 568 calls errored (2026-11-28).
+7. A stealth address's gas adds under two cents over a plain token transfer on Ethereum (2026-11-28 fee); 33 of 55 spends link to a known address (23 payers, to 2026-11-28).
+8. Seed-only restore reads both published feeds in 65 GETs for 7 chains; unannounced tokens reached 36 of 315 addresses on 5 fully scanned mainnets, and a Base log rescan for them is 93,144 requests per address (2026-11-28).
 <!-- /generated:findings -->
 
 ![Outcome per strategy, fault and endpoint](docs/figures/outcome-matrix.svg)

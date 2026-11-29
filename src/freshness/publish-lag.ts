@@ -1,16 +1,17 @@
-// `git fetch origin feed && bun run freshness:publish-lag`: how far the published feed trails head. Reads each
-// `feed` branch commit's manifests, the block time of every published finalized block, each chain's head, and the
+// `git fetch origin feed && bun run freshness:publish-lag [SINCE_ISO]`: how far the published feed trails head. Reads
+// the manifests of each `feed` branch commit since SINCE (default two days back), the block time of every published finalized block, each chain's head, and the
 // manifests raw.githubusercontent.com and jsDelivr serve now. Read-only and keyless, one request per 500 ms per host.
-// Writes data/freshness/publish-lag.json.
+// Writes data/freshness/publish-lag.json, keeping earlier `now` snapshots.
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { PoliteHttp, USER_AGENT } from '../chain-volume/http.ts';
 import { FEED_CHAINS } from '../feed/format.ts';
 import { FRESHNESS_CHAINS } from './run.ts';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const REPO = 'xochi-fi/erc5564-scan-benchmark';
-const CRON = '17 */6 * * *';
+/** The feed workflow's schedule, as committed. */
+const CRON = /cron:\s*'([^']+)'/.exec(readFileSync(`${ROOT}.github/workflows/feed.yml`, 'utf8'))![1]!;
 const CDN = { raw: `https://raw.githubusercontent.com/${REPO}/feed`, jsdelivr: `https://cdn.jsdelivr.net/gh/${REPO}@feed` };
 const http = new PoliteHttp({ minIntervalMs: 500 });
 const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -23,8 +24,9 @@ async function block(url: string, tag: number | 'latest') {
 }
 
 if (import.meta.main) {
-  const commits = git('log', 'origin/feed', '--format=%H %cI').split('\n').map(l => { const [sha, at] = l.split(' '); return { sha: sha!, at: at! }; }).reverse();
-  const chains: Record<string, unknown> = {};
+  const since = new Date(Bun.argv[2] ?? Date.now() - 2 * 86_400_000).toISOString();
+  const commits = git('log', 'origin/feed', `--since=${since}`, '--format=%H %cI').split('\n').map(l => { const [sha, at] = l.split(' '); return { sha: sha!, at: at! }; }).reverse();
+  const chains: Record<string, unknown> = {}, snapshot: Record<string, unknown> = {};
   for (const { key, chainId } of FEED_CHAINS) {
     const { url } = FRESHNESS_CHAINS[key]!;
     const times = new Map<number, number>();
@@ -49,9 +51,12 @@ if (import.meta.main) {
     const head = await block(url, 'latest');
     const now = Object.fromEntries(await Promise.all(Object.entries(served).map(async ([name, s]) =>
       [name, { ...s, blocksBehind: head.number - s.finalized, secondsBehind: head.time - await time(s.finalized) }])));
-    chains[key] = { rpc: new URL(url).host, head, published, now };
+    chains[key] = { rpc: new URL(url).host, published };
+    snapshot[key] = { head, ...now };
   }
-  const result = { measuredAt: new Date().toISOString(), cron: CRON, commits, chains };
-  writeFileSync(`${ROOT}data/freshness/publish-lag.json`, `${JSON.stringify(result)}\n`);
+  const file = `${ROOT}data/freshness/publish-lag.json`;
+  const earlier = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')).snapshots ?? []) : [];
+  const result = { since, cron: CRON, commits, chains, snapshots: [...earlier, { measuredAt: new Date().toISOString(), chains: snapshot }] };
+  writeFileSync(file, `${JSON.stringify(result)}\n`);
   console.log(JSON.stringify(result, null, 1));
 }

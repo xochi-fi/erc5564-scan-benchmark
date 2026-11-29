@@ -27,7 +27,9 @@ const abi = parseAbi([
   'function balanceOf(address) view returns (uint256)',
 ]);
 
-const http = new PoliteHttp({ minIntervalMs: 275, timeoutMs: 60_000 });
+/** Minimum gap between request starts. */
+export const PACING_MS = 275;
+const http = new PoliteHttp({ minIntervalMs: PACING_MS, timeoutMs: 60_000 });
 const hex = (n: number) => `0x${n.toString(16)}`;
 const topic = (a: string) => `0x${a.slice(2).toLowerCase().padStart(64, '0')}`;
 const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));

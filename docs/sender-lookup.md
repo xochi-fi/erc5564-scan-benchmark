@@ -16,7 +16,7 @@ It takes one `stealthMetaAddressOf` call to the ERC-6538 registry, and no keyles
 | Sepolia | 201 | 88 | 100% | 17 | 13 | 10 | 160 / 78 / 0 / 0 | 75 |
 | All |  |  |  | 149 | 113 | 85 | 1,086 / 568 / 0 / 0 | 78 |
 
-Lookups on 2026-11-28, every probed endpoint, each target twice.
+Lookups on 2026-11-28, every probed endpoint, each target twice. Correct answers include the empty ones expected for unregistered addresses; empty counts only wrongly empty answers.
 <!-- /generated:sender-lookup -->
 
 - The Xochi SDK [resolver](https://github.com/xochi-fi/xochi-sdk/blob/e4efe00c87086642fc2dae147f2fc94b964d0ebc/packages/widget/src/lib/recipient/index.ts#L163-L195) parses each entry and reports an RPC error as unavailable, not unregistered, and every endpoint in its [fallback list](https://github.com/xochi-fi/xochi-sdk/blob/e4efe00c87086642fc2dae147f2fc94b964d0ebc/packages/widget/src/wagmi.ts#L82-L97) answered every lookup ([endpoints](../data/sender-lookup/endpoints.csv)). Its `eth_getCode` before every read re-checks a deployment confirmed on all seven chains ([chains.json](../data/sender-lookup/chains.json)).

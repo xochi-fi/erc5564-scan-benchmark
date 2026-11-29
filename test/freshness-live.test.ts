@@ -62,3 +62,11 @@ describe('announcement tracking', () => {
     expect(new Date(cronSlot('2026-11-29T06:10:00Z')).toISOString()).toBe('2026-11-29T00:17:00.000Z');
   });
 });
+
+test('the freshness page and METHODS give the same live-week dates', async () => {
+  const { renderTables } = await import('../src/figures/tables.ts');
+  const page = renderTables().get('docs/freshness.md')!;
+  const row = (await readFile('METHODS.md', 'utf8')).split('\n').find(l => l.startsWith('| Live freshness |'))!;
+  expect(page).toContain('live week against the published feed runs from 2026-11-29 to 2026-12-06');
+  expect(row).toContain('from 2026-11-29T21:47Z to 2026-12-06T22:00Z');
+});

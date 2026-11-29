@@ -142,7 +142,7 @@ describe('new loaders against raw data', () => {
 
   test('seedRescan: the timed sample covers the rescan range, span and host', () => {
     const sample = raw('data/seed-recovery/base-latency.json'), scan = raw('data/seed-recovery/base-scan.json').scan;
-    expect([sample.from, sample.to, sample.span, sample.host]).toEqual([scan.from, scan.to, scan.span, 'base.gateway.tenderly.co']);
+    expect([sample.to, sample.span, sample.host]).toEqual([scan.to, scan.span, raw('data/seed-recovery/base-scan.json').host]);
     expect(sample.failures).toBe(0);
     expect(sample.requests).toBe(2 * sample.windows);
     expect(seedRescan().requestMs).toBeCloseTo(scan.requests * sample.meanMs, 0);
@@ -226,6 +226,20 @@ describe('generated fact lines against raw data', () => {
     const [a, b] = [d[0].latest.block, d.at(-1).latest.block];
     expect(blockSeconds('base')).toBeCloseTo((b.timestamp - a.timestamp) / (b.number - a.number), 9);
     expect(blockSeconds('base')).toBeLessThan(1);
+  });
+});
+
+describe('the Base rescan publishes its cost, not the address', () => {
+  test('no address, hash, block-and-log-index identity, start block or per-address holdings', () => {
+    for (const file of ['data/seed-recovery/base-scan.json', 'data/seed-recovery/base-latency.json']) {
+      const text = readFileSync(file, 'utf8'), d = JSON.parse(text);
+      expect(text).not.toMatch(/0x[0-9a-fA-F]{40}/);
+      expect(text).not.toMatch(/0x[0-9a-fA-F]{64}/);
+      const keys = JSON.stringify(d, (k, v) => v).match(/"[a-zA-Z]+":/g)!.map(k => k.slice(1, -2));
+      for (const banned of ['target', 'block', 'logIndex', 'from', 'blocks', 'transfers', 'lastTransferBlock', 'tokensHeldNow', 'targetHoldings', 'scannedTokensListed', 'heldTokensListed'])
+        expect([file, keys.includes(banned)]).toEqual([file, false]);
+    }
+    expect(JSON.stringify(raw('data/seed-recovery/base-scan.json').scan)).not.toContain('16819551');
   });
 });
 

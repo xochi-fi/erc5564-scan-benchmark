@@ -1,7 +1,7 @@
 // `bun run seed-recovery:base-latency [WINDOWS]`: live, read-only, keyless. The base-scan request (both filters,
 // 1,000 blocks, Tenderly) at WINDOWS evenly spaced points of the same history, one request every 500 ms,
 // timing each one. base-scan.ts recorded only paced wall time; this gives its request time.
-// Writes data/seed-recovery/base-latency.json: counts and timings, no addresses.
+// Writes data/seed-recovery/base-latency.json: counts and timings, no addresses or start block.
 import { writeFileSync } from 'node:fs';
 import { PoliteHttp } from '../chain-volume/http.ts';
 import { decodePage, manifestSchema, pagePath, type Row } from '../feed/format.ts';
@@ -41,7 +41,7 @@ if (import.meta.main) {
   }
   const sorted = [...ms].sort((a, b) => a - b);
   const result = {
-    measuredAt: new Date().toISOString(), host: new URL(TENDERLY).host, from: first.block, to: TO, span: SPAN, windows, intervalMs: INTERVAL_MS,
+    measuredAt: new Date().toISOString(), host: new URL(TENDERLY).host, to: TO, span: SPAN, windows, intervalMs: INTERVAL_MS,
     requests: ms.length + failures, failures, sumMs: Math.round(ms.reduce((a, b) => a + b, 0)), meanMs: Math.round(10 * ms.reduce((a, b) => a + b, 0) / ms.length) / 10,
     medianMs: Math.round(10 * median(ms)!) / 10, p90Ms: Math.round(sorted[Math.floor(0.9 * sorted.length)]!), maxMs: Math.round(sorted.at(-1)!),
   };

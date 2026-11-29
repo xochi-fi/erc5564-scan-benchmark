@@ -2,7 +2,8 @@
 // The first scheme-1 Base stealth address in the recorded feed: Transfer logs to it, page by page from its
 // announcement block, up to SHARE of the history (rerun to continue); then the alternatives a wallet has:
 // token-list balance sweeps through Multicall3 and keyless indexers.
-// Writes data/seed-recovery/base-scan.json: counts and the target's announcement identity, no addresses.
+// Writes the cost and the all-address token-list sweep to data/seed-recovery/base-scan.json; the target's identity and what it
+// received or holds go only to the git-ignored work/seed-recovery/base-scan-full.json.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { decodeFunctionResult, encodeFunctionData, parseAbi, type Hex } from 'viem';
 import { PoliteHttp } from '../chain-volume/http.ts';
@@ -90,6 +91,18 @@ async function indexers(address: string) {
   return out;
 }
 
+/** What the repository keeps: the rescan's cost, the sweep over every address, and the indexers' answers; nothing about the target's own activity. */
+export function published(r: any) {
+  const { to, scannedTo, share, span, requests, failures, minutes, fullHistoryRequests } = r.scan;
+  const { tokens, holders, calls, requests: uRequests, seconds, holdings, holdersWithBalance } = r.tokenLists.uniswap;
+  const { tokens: cTokens, requests: cRequests, seconds: cSeconds } = r.tokenLists.coingecko;
+  return { measuredAt: r.measuredAt, host: new URL(TENDERLY).host,
+    // No start block: with `to` it would name the target's announcement block; the request counts carry the range.
+    scan: { to, scannedThrough: scannedTo, share, span, requests, failures, minutes, fullHistoryRequests },
+    tokenLists: { uniswap: { tokens, holders, calls, requests: uRequests, seconds, holdings, holdersWithBalance }, coingecko: { tokens: cTokens, requests: cRequests, seconds: cSeconds } },
+    indexers: r.indexers };
+}
+
 if (import.meta.main) {
   mkdirSync(`${ROOT}work/seed-recovery`, { recursive: true });
   const feed = reader(`${ROOT}data/feed/a`)(8453);
@@ -137,6 +150,7 @@ if (import.meta.main) {
     },
     indexers: await indexers(s.target.address),
   };
-  writeFileSync(`${ROOT}data/seed-recovery/base-scan.json`, `${JSON.stringify(result)}\n`);
+  writeFileSync(`${ROOT}work/seed-recovery/base-scan-full.json`, `${JSON.stringify(result)}\n`);
+  writeFileSync(`${ROOT}data/seed-recovery/base-scan.json`, `${JSON.stringify(published(result))}\n`);
   console.log(JSON.stringify(result, null, 1));
 }

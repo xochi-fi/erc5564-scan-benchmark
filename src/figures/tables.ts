@@ -435,10 +435,10 @@ export function findings(): string[] {
     nameFinding(),
   ];
 }
-/** Finding 9: the replayed SDK sequence for a name with no entry against the same five chains batched, both measured on the SDK's endpoints. */
+/** Finding 9: the replayed SDK sequence for a name with no entry against its five chains batched, both measured on the SDK's endpoints. */
 function nameFinding() {
   const { replay, five } = keylessCost();
-  return `Replayed SDK lookup of a keyless name: ${n0(replay.requests)} requests in ${n0(replay.roundTrips)} round trips; the same five chains batched: ${n0(five.requests)} in ${n0(five.roundTrips)} ([name lookup](docs/name-lookup.md)).`;
+  return `Replayed SDK lookup of a name with no entry: ${n0(replay.requests)} requests in ${n0(replay.roundTrips)} round trips; its five chains batched: ${n0(five.requests)} in ${n0(five.roundTrips)} ([name lookup](docs/name-lookup.md)).`;
 }
 const findingsList = () => findings().map((f, i) => `${i + 1}. ${f}`).join('\n');
 function decision() {
@@ -734,29 +734,42 @@ export function keylessCost() {
   };
   return { replay: of('sdk'), before: of('sdk-e541fca'), five: of('batched-5') };
 }
-/** The probed endpoints, Ethereum registry only: answering endpoints, verdicts, latency per mode. */
+/** The probed endpoints, Ethereum registry only: answering endpoints, verdicts, latency; found names split by whether the probe can check their entry. */
 export function probedSummary() {
   const rows = nameLookup().lookup.filter(r => r.host !== 'sdk-endpoints');
   const hosts = [...new Set(rows.map(r => r.host))];
   const answering = hosts.filter(h => rows.some(r => r.host === h && r.error < r.samples));
-  const sum = (f: (r: (typeof rows)[number]) => number, list = rows) => list.reduce((n, r) => n + f(r), 0);
-  const examples = rows.filter(r => r.set === 'example'), positives = rows.filter(r => r.set === 'positive');
+  const sum = (f: (r: (typeof rows)[number]) => number, list: typeof rows) => list.reduce((n, r) => n + f(r), 0);
+  const examples = rows.filter(r => r.set === 'example');
+  // Ethereum-first and record-only names have a non-empty Ethereum expectation; the others only an address.
+  const checkable = rows.filter(r => r.set === 'positive' && ['ethereum', 'record only'].includes(r.system) && answering.includes(r.host));
   const timed = (mode: string) => { const ms = examples.filter(r => r.mode === mode && r.medianMs !== null); return { ms: median(ms.map(r => r.medianMs!))!, endpoints: new Set(ms.map(r => r.host)).size }; };
   return {
     hosts: hosts.length, answering: answering.length, complete: hosts.filter(h => rows.filter(r => r.host === h).every(r => r.error === 0)).length,
     samples: sum(r => r.samples, examples), correct: sum(r => r.correct, examples), wrongEmpty: sum(r => r.wrong + r.empty, examples), stale: sum(r => r.stale, examples), errors: sum(r => r.error, examples),
-    positive: { samples: sum(r => r.samples, positives.filter(r => answering.includes(r.host))), correct: sum(r => r.correct, positives), wrongEmpty: sum(r => r.wrong + r.empty, positives), errors: sum(r => r.error, positives.filter(r => answering.includes(r.host))) },
-    batched: timed('batched'), sequential: timed('sequential'), parallel: timed('parallel'),
+    checkable: { samples: sum(r => r.samples, checkable), correct: sum(r => r.correct, checkable), wrongEmpty: sum(r => r.wrong + r.empty, checkable), errors: sum(r => r.error, checkable) },
+    positiveWrongEmpty: sum(r => r.wrong + r.empty, rows.filter(r => r.set === 'positive')),
+    batched: timed('batched'), sequential: timed('sequential'),
   };
+}
+/** Found names per group, from the SDK-endpoint replay rows. */
+function foundGroups() {
+  const { meta } = nameLookup();
+  return sdkRows().filter(r => r.set === 'positive' && r.mode === 'sdk').map(r => ({ group: r.system, names: Math.round(r.samples / meta.positiveSamples), correct: r.correct, samples: r.samples }));
+}
+const chainName = (g: string) => (g === 'record only' ? 'a record, no entry' : CHAIN_LABELS[g] ?? g);
+/** The avatar clause, from the recorded count; the replay never contacts the host. */
+export function avatarClause(hosts: number) {
+  return hosts === 0 ? 'No tested name has an avatar record.' : `${n0(hosts)} found ${hosts === 1 ? 'name has an avatar record; its host was' : 'names have avatar records; their hosts were'} read, not contacted.`;
 }
 
 function nameAnswer() {
   const { meta } = nameLookup();
-  const { replay, five } = keylessCost(), p = probedSummary();
-  const pos = sdkRows().filter(r => r.set === 'positive' && r.mode === 'sdk');
-  const posCorrect = pos.reduce((n, r) => n + r.correct, 0), posSamples = pos.reduce((n, r) => n + r.samples, 0);
-  return `In this harness's replay of the SDK's call sequence at main (\`${meta.sdk.mainAtRun.slice(0, 7)}\`), a name with no ERC-6538 entry takes ${n0(replay.requests)} requests in ${n0(replay.roundTrips)} round trips, about ${n0(replay.ms)} ms; reading the same five chains batched takes ${n0(five.requests)} requests in ${n0(five.roundTrips)} round trips, about ${n0(five.ms)} ms, on the same endpoints. `
-    + `${n0(posCorrect)} of ${n0(posSamples)} replayed lookups of the ${n0(meta.positives)} names that carry a record or an entry returned the expected entry, and the ${n0(p.answering)} probed endpoints that answered gave ${n0(p.wrongEmpty + p.positive.wrongEmpty)} wrong or empty answers.`;
+  const { replay, five } = keylessCost();
+  const found = foundGroups();
+  const [main] = meta.sdk.replays;
+  return `Replaying the SDK's call sequence at \`${main!.commit.slice(0, 7)}\`, a name with no ERC-6538 entry takes ${n0(replay.requests)} requests in ${n0(replay.roundTrips)} round trips, about ${n0(replay.ms)} ms; its five chains batched take ${n0(five.requests)} requests in ${n0(five.roundTrips)}, about ${n0(five.ms)} ms. `
+    + `${n0(found.reduce((n, g) => n + g.correct, 0))} of ${n0(found.reduce((n, g) => n + g.samples, 0))} replayed lookups of ${n0(meta.positives)} found names with a record or an entry returned it.`;
 }
 
 function nameLookupTable() {
@@ -773,21 +786,17 @@ function nameLookupTable() {
   const hash = 'RPC provider: the namehash, which registration logs reverse; the replay sends the name (`computeId`)';
   const learns: Record<string, string> = { ens: 'RPC provider: the name and record key; with an avatar record, the avatar host', wns: hash, gns: hash };
   const out = meta.targets.map(t => line(`\`${t.name}\`, no entry`, learns[t.system]!, rows.filter(r => r.set === 'example' && r.system === t.system)));
-  const groups = [...new Set(rows.filter(r => r.set === 'positive').map(r => r.system))];
-  const chainLabel = (g: string) => (g === 'record only' ? 'a record, no entry' : `an entry first on ${CHAIN_LABELS[g] ?? g}`);
-  for (const g of groups) {
-    const list = rows.filter(r => r.set === 'positive' && r.system === g);
-    const names = Math.round(list.find(r => r.mode === 'sdk')!.samples / meta.positiveSamples);
-    out.push(line(`${n0(names)} ${names === 1 ? 'name' : 'names'} with ${chainLabel(g)}`, 'as above, by system', list));
-  }
+  const found = foundGroups();
+  for (const g of found) out.push(line(`${n0(g.names)} found ${g.names === 1 ? 'name' : 'names'}, ${g.group === 'record only' ? chainName(g.group) : `entry first on ${chainName(g.group)}`}`, 'as above, by system', rows.filter(r => r.set === 'positive' && r.system === g.group)));
   const resolver = (name: string) => census.failures.offchain.find(o => o.name === name);
   const at = (o: ReturnType<typeof resolver>, what: string) => (o ? `${what} ${short(o.resolver)}${o.wildcard ? ', ENSIP-10' : ''}` : what);
   out.push(['Offchain `.eth`', `RPC provider, then the gateway operator: name and client IP (${at(resolver('offchaindemo.eth'), '`offchaindemo.eth` resolver')})`, 'not run', 'not run', 'not run', '-']);
   out.push(['DNS name', `RPC provider, then the DNSSEC gateway operator (${at(resolver('com'), '`.com` resolver')})`, 'not run', 'not run', 'not run', '-']);
   const [main, before] = meta.sdk.replays;
-  return table(['Name', 'Who learns the name (read from call data and source)', `Replay, SDK main \`${main!.commit.slice(0, 7)}\``, `Replay, before PR 272 \`${before!.commit.slice(0, 7)}\``, 'Batched, same five chains', 'Expected answers, by column'],
+  const none = ['arbitrum', 'optimism', 'polygon'].filter(c => !found.some(g => g.group === c)).map(c => CHAIN_LABELS[c]!);
+  return table(['Name', 'Who learns the name (read from call data and source)', `Replay, SDK \`${main!.commit.slice(0, 7)}\``, `Replay, \`${before!.commit.slice(0, 7)}\` (before PR 272)`, 'Batched, same five chains', 'Expected answers, by column'],
     ['l', 'l', 'r', 'r', 'r', 'r'], out)
-    + `\n\nOn the SDK's own endpoints from ${hostName(meta.vantage)}, ${meta.measuredAt.slice(0, 10)}: each public name ${meta.sdkSamples} times per column, each found name ${meta.positiveSamples} times; SDK main was \`${meta.sdk.mainAtRun.slice(0, 7)}\` when the run started. The replays are this repo's re-implementation of the SDK's sequence (Bun, viem), not the SDK running; ms is network time with pacing waits removed. Both replays also send the resolved address to the RPC providers of the four other chains. Offchain and DNS rows come from the registry and documentation; no gateway was called, and no tested name has an avatar record.`;
+    + `\n\nSDK endpoints, ${hostName(meta.vantage)}, ${meta.measuredAt.slice(0, 10)}: medians of ${meta.sdkSamples} runs per public name and ${meta.positiveSamples} per found name; mirrored files as on SDK main \`${meta.sdk.pin.head.slice(0, 7)}\` (${meta.sdk.pin.readAt.slice(0, 10)}). ${avatarClause(meta.sdk.avatarHosts)}${none.length ? ` No found name has its first entry on ${none.length < 2 ? none.join("") : `${none.slice(0, -1).join(", ")} or ${none.at(-1)}`}.` : ''}`;
 }
 
 function nameCensusTable() {
@@ -807,10 +816,11 @@ function nameCensusTable() {
   const cliff = (key: string) => cell(key, c => { const [m, v] = Object.entries(c.expiry).sort((x, y) => y[1] - x[1])[0]!; return `${n0(v)} in ${m}`; });
   const differs = census.records.filter(r => r.vsRegistry === 'differs').reduce((a, r) => a + r.count, 0);
   const { collisions: k, failures: f } = census;
+  const reg = census.registrants;
   const rows: string[][] = [
     ['Names, top-level (subnames)', ...per(key => cell(key, c => (c.names === null ? 'not enumerated' : `${n0(c.names)} (${n0(c.subdomains!)})`)))],
     ['Primary names set', ...per(key => cell(key, c => (c.primaryNames === null ? '-' : n0(c.primaryNames))))],
-    ['ERC-6538 registrants with a primary name', ...per(key => cell(key, c => pair(c.registrantsNamed)))],
+    [`ERC-6538 registrants with a primary name (${n0(reg.mainnet)} on a mainnet, ${n0(reg.sepoliaOnly)} Sepolia only)`, ...per(key => cell(key, c => pair(c.registrantsNamed)))],
     ['Text `stealth-address-scheme-1`', ...per(key => recs(key, 'stealth-address-scheme-1'))],
     ['Text `stealth-meta-address[1]`', ...per(key => recs(key, 'stealth-meta-address[1]'))],
     ['Text `com.opaque.meta`', ...per(key => recs(key, 'com.opaque.meta'))],
@@ -823,22 +833,24 @@ function nameCensusTable() {
     ['Reachable on-name record that differs from the registry', differs === 0 ? 'none found' : n0(differs), '', ''],
     ['Lapsed .eth names still resolving: in grace, past grace', `${pair(f.ensLapsed.grace)}, ${pair(f.ensLapsed.past)}`, 'zero at expiry (contract)', ''],
   ];
-  const reg = census.registrants;
+  const { recorded } = senderLookup();
   return table(['Census', '.eth', '.wei', '.gwei'], ['l', 'r', 'r', 'r'], rows)
-    + `\n\nCensus at block ${n0(census.toBlock)} on ${census.measuredAt.slice(0, 10)}, Ethereum mainnet. Records: every address since block 9,380,380; a second provider set checks them from block 24,000,000 on the two NameNFTs and three ENS Public Resolvers only. Stranded: the registry now points the name at another resolver, so resolution never reads the record. Registrants: ${n0(reg.mainnet + reg.sepoliaOnly)} addresses with a live ERC-6538 entry, any scheme (${n0(reg.mainnet)} on a mainnet, ${n0(reg.sepoliaOnly)} on Sepolia only). The hand-over row does not show whose keys they are: a buyer who registered first counts too. Lapsed .eth: ${n0(f.ensLapsed.windows.reduce((n, w) => n + w.registrations, 0))} registrations from two six-hour windows a year and 45 or 135 days back.`;
+    + `\n\nEthereum mainnet at block ${n0(census.toBlock)}, ${census.measuredAt.slice(0, 10)}; registrations as recorded ${(recorded.refreshedAt ?? recorded.measuredAt).slice(0, 10)}; ${n0(f.ensLapsed.windows.reduce((n, w) => n + w.registrations, 0))} lapsed .eth registrations sampled.`;
 }
 
 function nameFacts() {
-  const { census } = nameLookup();
+  const { census, meta } = nameLookup();
   const wns = census.systems.wns!;
   const [cliffMonth, cliffCount] = Object.entries(wns.expiry).sort((x, y) => y[1] - x[1])[0]!;
   const first = census.history[0]!, last = census.history.at(-1)!;
   const moved = ['wns', 'gns'].reduce((n, k) => n + last.systems[k]!.ownerChanged, 0), keyed = ['wns', 'gns'].reduce((n, k) => n + last.systems[k]!.handedOverWithKeys, 0);
-  const p = probedSummary();
+  const p = probedSummary(), c = p.checkable;
+  const checkableNames = foundGroups().filter(g => ['ethereum', 'record only'].includes(g.group)).reduce((n, g) => n + g.names, 0);
+  const other = meta.positives - checkableNames;
   const monthName = new Date(`${cliffMonth}-01T00:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return [
-    `- Probed endpoints, Ethereum registry only, the three public names: ${n0(p.answering)} of ${n0(p.hosts)} answered and ${n0(p.complete)} answered every lookup; ${n0(p.errors)} of ${n0(p.samples)} lookups errored, ${n0(p.wrongEmpty)} were wrong or empty, ${n0(p.stale)} came from a head more than 2 blocks behind. Names with a record or entry, once per mode: ${n0(p.positive.correct)} right, ${n0(p.positive.wrongEmpty)} wrong or empty, ${n0(p.positive.errors)} errors in ${n0(p.positive.samples)} lookups on answering endpoints. Batched, 2 round trips: median ${n0(p.batched.ms)} ms over ${n0(p.batched.endpoints)} endpoints; sequential, 3: ${n0(p.sequential.ms)} ms ([lookup.csv](../data/name-lookup/lookup.csv)).`,
-    `- ${n0(cliffCount)} of ${n0(wns.names!)} .wei names expire in ${monthName}, and anyone can renew any name. From block ${n0(first.since)} (${first.date}) the weekly census counts names that reach a new holder, by transfer or by re-registration after expiry, while the previous holder keeps ERC-6538 keys${last.date === first.date ? '' : `: ${n0(keyed)} of ${n0(moved)} by ${last.date}`} ([census](../data/name-lookup/census.json)).`,
+    `- Probed endpoints, ${meta.measuredAt.slice(0, 10)}, Ethereum registry only: ${n0(p.answering)} of ${n0(p.hosts)} answered, ${n0(p.complete)} every lookup; the public names had ${n0(p.errors)} errors and ${n0(p.wrongEmpty)} wrong or empty answers in ${n0(p.samples)} lookups, batched median ${n0(p.batched.ms)} ms over ${n0(p.batched.endpoints)} endpoints. The ${n0(checkableNames)} found names with an Ethereum entry or record: ${n0(c.correct)} right, ${n0(c.wrongEmpty)} wrong or empty, ${n0(c.errors)} errors in ${n0(c.samples)}; the other ${n0(other)} can fail only on the address ([lookup.csv](../data/name-lookup/lookup.csv)).`,
+    `- ${n0(cliffCount)} of ${n0(wns.names!)} .wei names expire in ${monthName}, and anyone can renew any name. From block ${n0(first.since)} the weekly census counts names that reach a new holder while the previous one keeps a mainnet scheme-1 entry${last.date === first.date ? '' : `: ${n0(keyed)} of ${n0(moved)} by ${last.date}`} ([census](../data/name-lookup/census.json)).`,
   ].join('\n');
 }
 

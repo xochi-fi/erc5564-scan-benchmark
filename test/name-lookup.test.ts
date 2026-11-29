@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { renderTables } from '../src/figures/tables.ts';
 import { namehash, pad, toHex } from 'viem';
 import { sinceBaseline } from '../src/name-lookup/census.ts';
+import { MIRRORED } from '../src/name-lookup/lookup.ts';
+import { avatarClause, keylessCost } from '../src/figures/tables.ts';
 import { DATA_KEYS, byMonth, conventionOf, dnsEncode, normalisation, parseEnsip30, parseStealthText, sharedLabels } from '../src/name-lookup/names.ts';
 import { MODES, readNameLookup } from '../src/name-lookup/record.ts';
 
@@ -61,7 +65,39 @@ describe('recorded name-lookup data', () => {
     const examples = lookup.filter(r => r.set === 'example');
     expect(examples.filter(r => r.host !== 'sdk-endpoints').every(r => r.samples === meta.samples)).toBe(true);
     expect(examples.filter(r => r.host === 'sdk-endpoints').every(r => r.samples === meta.sdkSamples)).toBe(true);
-    expect(meta.sdk.replays[0]!.commit).toBe(meta.sdk.mainAtRun);
-    for (const r of lookup.filter(r => r.mode === 'batched-5')) expect([r.requests, r.roundTrips]).toEqual([6, 2]);
+    for (const [file, blob] of Object.entries(MIRRORED)) expect(meta.sdk.pin.blobs[file]).toBe(blob);
+    expect(meta.sdk.pin.compromisedKeys).toBeGreaterThan(0);
+    // Found names: the selection record adds up, and the probed rows are split by group like the SDK-endpoint rows.
+    const sel = meta.selection;
+    expect(Object.values(sel.candidates).reduce((n, c) => n + c.entry, 0)).toBeGreaterThan(0);
+    expect(sel.capped).toBe(sel.total > 24);
+    expect(sel.digest).toMatch(/^0x[0-9a-f]{64}$/);
+    const groups = new Set(lookup.filter(r => r.set === 'positive').map(r => r.system));
+    for (const g of groups) expect(lookup.some(r => r.set === 'positive' && r.system === g && r.host !== 'sdk-endpoints')).toBe(true);
+    const ethNames = lookup.filter(r => r.host === 'sdk-endpoints' && r.set === 'positive' && r.mode === 'sdk' && ['ethereum', 'record only'].includes(r.system)).reduce((n, r) => n + r.samples / meta.positiveSamples, 0);
+    expect(ethNames).toBe(sel.withEthereumExpectation);
+    for (const r of lookup.filter(r => r.mode === 'batched-5' && r.error === 0)) expect([r.requests, r.roundTrips]).toEqual([6, 2]);
+  });
+});
+
+describe('name-lookup page against the raw files', () => {
+  const { meta } = readNameLookup();
+  const page = renderTables().get('docs/name-lookup.md')!;
+  const rows = readFileSync('data/name-lookup/lookup.csv', 'utf8').trim().split('\n').slice(1).map(l => l.split(','));
+  test('the avatar clause follows the recorded count', () => {
+    expect(avatarClause(0)).toBe('No tested name has an avatar record.');
+    expect(avatarClause(1)).toBe('1 found name has an avatar record; its host was read, not contacted.');
+    expect(page).toContain(avatarClause(meta.sdk.avatarHosts));
+  });
+  test('the answer block recomputes from lookup.csv', () => {
+    const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2; };
+    const of = (mode: string) => rows.filter(r => r[0] === 'sdk-endpoints' && r[1] === 'example' && r[3] === mode);
+    const ms = (mode: string) => Math.round(med(of(mode).map(r => Number(r[12])))).toLocaleString('en-US');
+    const found = rows.filter(r => r[0] === 'sdk-endpoints' && r[1] === 'positive' && r[3] === 'sdk');
+    const answer = page.slice(page.indexOf('<!-- generated:name-lookup-answer -->'), page.indexOf('<!-- /generated:name-lookup-answer -->'));
+    expect(answer).toContain(`about ${ms('sdk')} ms`);
+    expect(answer).toContain(`about ${ms('batched-5')} ms`);
+    expect(answer).toContain(`${found.reduce((n, r) => n + Number(r[5]), 0)} of ${found.reduce((n, r) => n + Number(r[4]), 0)} replayed lookups`);
+    expect(keylessCost().five.requests).toBe(Number(of('batched-5')[0]![10]));
   });
 });

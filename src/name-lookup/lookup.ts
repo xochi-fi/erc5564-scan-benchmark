@@ -1,6 +1,6 @@
 // `bun run name-lookup --stage lookup`: name -> address -> ERC-6538 entry over the probed Ethereum endpoints, and replays of xochi-sdk's call sequence. Read-only.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createPublicClient, decodeAbiParameters, decodeFunctionResult, encodeFunctionData, fallback, http, parseAbi, toHex, zeroAddress, type Hex, type PublicClient } from 'viem';
+import { createPublicClient, decodeAbiParameters, decodeFunctionResult, encodeFunctionData, fallback, http, parseAbi, sha256, toHex, zeroAddress, type Hex, type PublicClient } from 'viem';
 import { arbitrum, base, mainnet, optimism, polygon } from 'viem/chains';
 import { normalize } from 'viem/ens';
 import { PoliteHttp, USER_AGENT } from '../chain-volume/http.ts';
@@ -11,7 +11,7 @@ import { REGISTRY, REGISTRY_ABI, latestEntries, validMetaAddress } from '../send
 import { percentile, median } from '../shared/stats.ts';
 import { pagedLogs, readMany, type Read } from './chain.ts';
 import { ENS_ABI, MULTICALL3, MULTICALL_ABI, NFTS, NFT_ABI, TEXT_KEYS, TOPIC, UNIVERSAL_RESOLVER, dnsEncode, keyTopic, metaHash, namehash } from './names.ts';
-import { LOOKUP_CSV, LOOKUP_JSON, MODES, lookupCsv, type LookupMeta, type LookupRow, type Mode } from './record.ts';
+import { LOOKUP_CSV, LOOKUP_JSON, MODES, lookupCsv, type LookupMeta, type LookupRow, type Mode, type Selection } from './record.ts';
 
 const log = (line: string) => process.stderr.write(`${new Date().toISOString().slice(11, 19)} ${line}\n`);
 const SAMPLES = Number(process.env.SAMPLES ?? 9);
@@ -22,11 +22,21 @@ const POSITIVE_SAMPLES = 3;
 const MAX_POSITIVES = 24;
 const SDK_REPO = 'xochi-fi/xochi-sdk';
 const SDK_FILE = 'packages/widget/src/lib/recipient/index.ts';
-/** resolveRecipient as replayed here, one entry per commit; the run stops if SDK main is at a commit with no replay. */
+/** resolveRecipient as replayed here; `sdk` mirrors these files, and the run stops when SDK main's copy of one differs. */
 export const REPLAYS = {
-  sdk: { commit: 'e7c70fca04f556ea5755914a00531dfd2870029b', label: 'SDK main (PR 272 merged)' },
-  'sdk-e541fca': { commit: 'e541fca6796df5c72f51e3e3c872165f09b9550c', label: 'before PR 272' },
+  sdk: { commit: 'e7c70fca04f556ea5755914a00531dfd2870029b', date: '2026-11-29', label: 'PR 272 merged' },
+  'sdk-e541fca': { commit: 'e541fca6796df5c72f51e3e3c872165f09b9550c', date: '2026-11-29', label: 'before PR 272' },
 } as const;
+export const MIRRORED: Record<string, string> = {
+  'packages/widget/src/lib/recipient/index.ts': '6921d4f722b7f7065197e25900e9907c52fac83a',
+  'packages/widget/src/wagmi.ts': '6f38e2b5bba6821fca7922b676d94b091b98b7ec',
+  'packages/widget/src/pages/send/stealthRecipient.ts': '657d4cfc93865dcf3a86ded10bc229b42b766655',
+};
+/** Read from SDK main at run start: the list parseStealthMetaAddress refuses (packages/signer/src/stealth-receive.ts). */
+const COMPROMISED_FILE = 'packages/signer/src/stealth-receive.ts';
+let compromised: string[] = [];
+/** The SDK's parseStealthMetaAddress on registry bytes: both keys on the curve and a spending key not publicly known. */
+const sdkValid = (bytes: string) => validMetaAddress(bytes) && !compromised.includes(`0x${bytes.slice(2, 68).toLowerCase()}`);
 // SDK: ERC-6538 chains the widget has clients for (gnosis is off by default), in its order; fallback lists from wagmi.ts.
 const SDK_CHAINS = [
   { chain: mainnet, urls: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'] },
@@ -190,7 +200,7 @@ async function sdkLookup(input: string, clients: PublicClient[], run: SdkRun, re
     try {
       if (before) { const code = await c.getCode({ address: REGISTRY }); if (!code || code === '0x') continue; }
       const bytes = await c.readContract({ address: REGISTRY, abi: SDK_ABI, functionName: 'stealthMetaAddressOf', args: [address, 1n] });
-      if (validMetaAddress(bytes)) { registered = bytes; break; }
+      if (sdkValid(bytes)) { registered = bytes; break; }
     } catch { failed = true; }
   }
   if (!registered && failed) throw new Error('Registry lookup unavailable.');
@@ -199,7 +209,7 @@ async function sdkLookup(input: string, clients: PublicClient[], run: SdkRun, re
   if (before && !meta && ensName) {
     const text = await ensRecord(() => client.getEnsText({ name: ensName, key: 'stealth-meta-address[1]', universalResolverAddress: UNIVERSAL_RESOLVER, strict: true }));
     const m = text && /^st:eth:(0x[0-9a-fA-F]{132})$/.exec(text);
-    meta = m && validMetaAddress(m[1]!) ? m[1]! : null;
+    meta = m && sdkValid(m[1]!) ? m[1]! : null;
   }
   // getEnsAvatar's RPC read; the avatar fetch it would make is recorded, not sent.
   if (ensName) {
@@ -209,51 +219,64 @@ async function sdkLookup(input: string, clients: PublicClient[], run: SdkRun, re
   return { address: address.toLowerCase(), meta: meta ? metaHash(meta.toLowerCase() as Hex) : null };
 }
 
-/** Address and text in one Multicall3 on Ethereum, then the registry on the SDK's five chains at once; first valid entry in the SDK's order. */
-async function batchedFive(t: Target): Promise<{ ms: number | null; answer: { address: string; text: string; meta: string | null } | null; error: string | null }> {
+/** Address and text in one Multicall3 on Ethereum, then the registry on the SDK's five chains at once; first valid entry in the SDK's order. Timed as the replays are. */
+async function batchedFive(t: Target): Promise<{ ms: number | null; requests: number; roundTrips: number; answer: { address: string; text: string; meta: string | null } | null; error: string | null }> {
   const urls = SDK_CHAINS.map(c => c.urls[0]!);
   const calls = [addrCall(t), textCall(t)].map(c => ({ target: c.to as Hex, allowFailure: false, callData: c.data }));
-  await pacer.acquire(new URL(urls[0]!).host);
+  let requests = 0, roundTrips = 0, waitMs = 0;
+  const t0 = performance.now();
+  const fail = (error: string | null) => ({ ms: null, requests, roundTrips, answer: null, error });
+  waitMs += await pacer.acquire(new URL(urls[0]!).host);
+  requests++; roundTrips++;
   const m = await ethCall(urls[0]!, MULTICALL3, encodeFunctionData({ abi: MULTICALL_ABI, functionName: 'aggregate3', args: [calls] }));
-  if (!m.ok) return { ms: null, answer: null, error: m.error };
+  if (!m.ok) return fail(m.error);
   try {
     const [ra, rt] = decodeFunctionResult({ abi: MULTICALL_ABI, functionName: 'aggregate3', data: m.result! }) as readonly { success: boolean; returnData: Hex }[];
     const address = decodeAddr(t, ra!.returnData);
-    for (const u of urls) await pacer.acquire(new URL(u).host);
+    for (const u of urls) waitMs += await pacer.acquire(new URL(u).host);
+    requests += urls.length; roundTrips++;
     const entries = await Promise.all(urls.map(u => ethCall(u, REGISTRY, registryCall(address).data)));
-    if (entries.some(e => !e.ok)) return { ms: null, answer: null, error: entries.find(e => !e.ok)!.error };
-    const valid = entries.map(e => (decodeFunctionResult({ abi: REGISTRY_ABI, functionName: 'stealthMetaAddressOf', data: e.result! }) as Hex).toLowerCase()).find(b => validMetaAddress(b));
-    return { ms: m.ms + Math.max(...entries.map(e => e.ms)), answer: { address, text: decodeText(t, rt!.returnData), meta: valid ? metaHash(valid as Hex) : null }, error: null };
+    if (entries.some(e => !e.ok)) return fail(entries.find(e => !e.ok)!.error);
+    const valid = entries.map(e => (decodeFunctionResult({ abi: REGISTRY_ABI, functionName: 'stealthMetaAddressOf', data: e.result! }) as Hex).toLowerCase()).find(b => sdkValid(b));
+    return { ms: performance.now() - t0 - waitMs, requests, roundTrips, answer: { address, text: decodeText(t, rt!.returnData), meta: valid ? metaHash(valid as Hex) : null }, error: null };
   } catch (e) {
-    return { ms: null, answer: null, error: `undecodable: ${(e instanceof Error ? e.message : String(e)).slice(0, 80)}` };
+    return fail(`undecodable: ${(e instanceof Error ? e.message : String(e)).slice(0, 80)}`);
   }
 }
 
 // ---- positive cases, found at run time; only aggregate counts are written or logged ----
 
 /** Names that carry a stealth record and names that resolve to an ERC-6538 registrant with a valid scheme-1 entry on the SDK's chains. */
-async function positives(url: string, firstChain: Map<string, string>): Promise<Target[]> {
+async function positives(url: string, firstChain: Map<string, string>): Promise<{ targets: Target[]; selection: Selection }> {
   const transport = new PoliteHttp({ minIntervalMs: 500, keyOf: u => providerKey(u.host), timeoutMs: 60_000 });
   const fullName = parseAbi(['function getFullName(uint256 tokenId) view returns (string)']);
   const found: Target[] = [];
   const head = await post(url, 'eth_blockNumber', []);
   if (!head.ok) throw new Error(`positives: no head (${head.error})`);
+  const block = Number(BigInt(head.result!));
+  const candidates: Record<string, { record: number; entry: number }> = {};
   for (const nft of NFTS) {
-    const logs = await pagedLogs(transport, [url], { address: nft.address, topics: [[TOPIC.nameRegistered, TOPIC.textChanged]] }, nft.deployBlock, Number(BigInt(head.result!)));
+    const logs = await pagedLogs(transport, [url], { address: nft.address, topics: [[TOPIC.nameRegistered, TOPIC.textChanged]] }, nft.deployBlock, block);
     if (!logs.ok) throw new Error(`positives: ${nft.key} logs ${logs.failure}`);
     const withRecord = new Set(logs.logs.filter(l => l.topics[0] === TOPIC.textChanged && TEXT_KEYS.map(keyTopic).includes(l.topics[2] as Hex)).map(l => BigInt(l.topics[1]!).toString()));
     const ids = [...new Set(logs.logs.filter(l => l.topics[0] === TOPIC.nameRegistered).map(l => BigInt(l.topics[1]!).toString()))];
-    const { values } = await readMany(transport, [url], ids.map(id => ({ target: nft.address, abi: NFT_ABI, functionName: 'resolve', args: [BigInt(id)] }) as Read), 'latest');
+    const { values } = await readMany(transport, [url], ids.map(id => ({ target: nft.address, abi: NFT_ABI, functionName: 'resolve', args: [BigInt(id)] }) as Read), block);
     const picked = ids.map((id, i) => ({ id, address: String(values[i] ?? '').toLowerCase() })).filter(x => withRecord.has(x.id) || firstChain.has(x.address));
-    const names = (await readMany(transport, [url], picked.map(x => ({ target: nft.address, abi: fullName, functionName: 'getFullName', args: [BigInt(x.id)] }) as Read), 'latest')).values;
+    candidates[nft.key] = { record: picked.filter(x => withRecord.has(x.id)).length, entry: picked.filter(x => firstChain.has(x.address)).length };
+    const names = (await readMany(transport, [url], picked.map(x => ({ target: nft.address, abi: fullName, functionName: 'getFullName', args: [BigInt(x.id)] }) as Read), block)).values;
     picked.forEach((x, i) => { if (typeof names[i] === 'string') found.push(target(nft.key, names[i] as string, firstChain.get(x.address) ?? 'record only')); });
   }
   const addresses = [...firstChain.keys()];
-  const reverse = (await readMany(transport, [url], addresses.map(a => ({ target: UNIVERSAL_RESOLVER, abi: ENS_ABI, functionName: 'reverse', args: [a, 60n] }) as Read), 'latest', 40)).values;
+  const reverse = (await readMany(transport, [url], addresses.map(a => ({ target: UNIVERSAL_RESOLVER, abi: ENS_ABI, functionName: 'reverse', args: [a, 60n] }) as Read), block, 40)).values;
+  const before = found.length;
   addresses.forEach((a, i) => { const n = (reverse[i] as readonly [string] | null)?.[0]; if (n) found.push(target('ens', n, firstChain.get(a)!)); });
+  candidates.ens = { record: 0, entry: found.length - before };
   // Seeded order so a rerun takes the same subset when there are more than MAX_POSITIVES.
-  return found.sort((x, y) => metaHash(toHex(x.name)).localeCompare(metaHash(toHex(y.name)))).slice(0, MAX_POSITIVES);
+  const targets = found.sort((x, y) => metaHash(toHex(x.name)).localeCompare(metaHash(toHex(y.name)))).slice(0, MAX_POSITIVES);
+  return { targets, selection: { block, candidates, total: found.length, capped: found.length > MAX_POSITIVES } };
 }
+/** One digest of the names tested, so a rerun can tell whether it tested the same set without publishing it. */
+const digest = (names: string[]) => sha256(toHex([...names].sort().join('\n')));
 
 // ---- run ----
 
@@ -264,13 +287,25 @@ function hostGate() {
   if (Number(mem?.[1] ?? 0) / 1024 ** 2 < 8 || Number(psi?.[1] ?? 99) > 1.0) throw new Error('host gate: busy (set ALLOW_BUSY_HOST=1 to override)');
 }
 
-/** SDK main's head when the run starts; the run stops unless this harness has a replay for it. */
-async function sdkMain(): Promise<string> {
-  const res = await fetch(`https://api.github.com/repos/${SDK_REPO}/commits/main`, { headers: { accept: 'application/vnd.github+json', 'user-agent': USER_AGENT } });
-  const sha = ((await res.json()) as { sha?: string }).sha;
-  if (!sha) throw new Error(`SDK main: HTTP ${res.status}`);
-  if (sha !== REPLAYS.sdk.commit) throw new Error(`SDK main is ${sha.slice(0, 7)}, the replay is of ${REPLAYS.sdk.commit.slice(0, 7)}: update sdkLookup first`);
-  return sha;
+/** SDK main when the run starts: its head, and the blob of each file the replay mirrors; stops when one differs. */
+async function sdkPin(): Promise<LookupMeta['sdk']['pin']> {
+  const get = async (path: string) => {
+    const res = await fetch(`https://api.github.com/repos/${SDK_REPO}/${path}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': USER_AGENT } });
+    if (!res.ok) throw new Error(`SDK ${path}: HTTP ${res.status}`);
+    return (await res.json()) as { sha: string; content?: string };
+  };
+  const readAt = new Date().toISOString();
+  const head = (await get('commits/main')).sha;
+  const blobs: Record<string, string> = {};
+  for (const [file, want] of Object.entries(MIRRORED)) {
+    blobs[file] = (await get(`contents/${file}?ref=${head}`)).sha;
+    if (blobs[file] !== want) throw new Error(`SDK main ${head.slice(0, 7)}: ${file} is blob ${blobs[file]!.slice(0, 7)}, the replay mirrors ${want.slice(0, 7)}; update sdkLookup first`);
+  }
+  const source = Buffer.from((await get(`contents/${COMPROMISED_FILE}?ref=${head}`)).content ?? '', 'base64').toString('utf8');
+  const list = /COMPROMISED_STEALTH_SPENDING_PUB_KEYS[^=]*=\s*\[([^\]]*)\]/.exec(source)?.[1];
+  if (list === undefined) throw new Error(`SDK main ${head.slice(0, 7)}: no compromised-key list in ${COMPROMISED_FILE}`);
+  compromised = [...list.matchAll(/"(0x[0-9a-fA-F]{66})"/g)].map(m => m[1]!.toLowerCase());
+  return { head, readAt, blobs, compromisedKeys: compromised.length };
 }
 
 const row = (host: string, set: string, system: string, mode: Mode, list: Sample[]): LookupRow => {
@@ -281,7 +316,7 @@ const row = (host: string, set: string, system: string, mode: Mode, list: Sample
 
 export async function stageLookup() {
   hostGate();
-  const sdkHead = await sdkMain();
+  const pin = await sdkPin();
   const probe = JSON.parse(readFileSync('data/chain-volume/probe/ethereum.json', 'utf8')) as ProbeFile;
   const only = process.env.HOSTS?.split(',');
   const all = probe.endpoints.filter(e => e.chainIdOk === true).map(e => ({ url: e.url, host: e.host }));
@@ -293,7 +328,7 @@ export async function stageLookup() {
   const firstChain = new Map<string, string>();
   for (const chain of [...SDK_CHAIN_KEYS].reverse()) for (const e of latest.values()) if (e.registrant.startsWith(`${chain}:`) && e.schemeId === '1' && e.validKeys) firstChain.set(e.registrant.slice(chain.length + 1), chain);
   const metaOf = (address: string) => { const c = firstChain.get(address); return c ? latest.get(`${c}:${address}:1`)!.metaHash : null; };
-  const pos = await positives(refHosts[0]!.url, firstChain);
+  const { targets: pos, selection } = await positives(refHosts[0]!.url, firstChain);
   log(`positive names: ${pos.length} (${[...new Set(pos.map(p => p.group))].map(g => `${g} ${pos.filter(p => p.group === g).length}`).join(', ')})`);
   // Reference: two providers must give the same answer for every target.
   const want = new Map<Target, Answer>();
@@ -324,7 +359,7 @@ export async function stageLookup() {
         for (const [i] of modes.entries()) {
           const mode = modes[(i + round) % modes.length]!;
           const s = await lookupOnce(e.url, e.host, tg, mode);
-          add(`${EXAMPLES.includes(tg) ? `example:${tg.system}` : 'positive:all'}:${mode}`, { ...s, verdict: verdict(s.answer, want.get(tg)!, stale) });
+          add(`${EXAMPLES.includes(tg) ? `example:${tg.system}` : `positive:${tg.group}`}:${mode}`, { ...s, verdict: verdict(s.answer, want.get(tg)!, stale) });
         }
       }
     }
@@ -354,7 +389,7 @@ export async function stageLookup() {
       }
       const b = await batchedFive(tg);
       const v: Verdict = !b.answer ? 'error' : b.answer.address !== ref.address || (b.answer.text !== ref.text && ref.text !== '') ? 'wrong' : b.answer.meta === expected ? 'correct' : b.answer.meta === null ? 'empty' : 'wrong';
-      sdkAdd(key('batched-5'), { mode: 'batched-5', verdict: v, ms: b.ms, requests: 6, roundTrips: 2, error: b.error });
+      sdkAdd(key('batched-5'), { mode: 'batched-5', verdict: v, ms: b.ms, requests: b.requests, roundTrips: b.roundTrips, error: b.error });
     }
   }
   for (const [key, list] of sdkSamples) { const [set, system, mode] = key.split(':') as [string, string, Mode]; rows.push(row('sdk-endpoints', set, system, mode, list)); }
@@ -368,7 +403,8 @@ export async function stageLookup() {
     measuredAt: new Date().toISOString(), vantage: 'bazzite', samples: SAMPLES, sdkSamples: SDK_SAMPLES, positiveSamples: POSITIVE_SAMPLES, deadlineMs: DEADLINE_MS, pacing: '≤2 request starts per provider (probed endpoints) or per host (SDK endpoints) per second; waits excluded from ms',
     targets: EXAMPLES.map(t => ({ system: t.system, name: t.name, textKey: t.textKey, text: want.get(t)!.text !== '', registry: want.get(t)!.entry !== '' })),
     positives: positive.length,
-    sdk: { repo: SDK_REPO, file: SDK_FILE, mainAtRun: sdkHead, replays: Object.entries(REPLAYS).map(([mode, r]) => ({ mode, ...r })), avatarHosts: [...avatars].length },
+    selection: { ...selection, digest: digest(positive.map(t => t.name)), withEthereumExpectation: positive.filter(t => want.get(t)!.text !== '' || want.get(t)!.entry !== '').length },
+    sdk: { repo: SDK_REPO, file: SDK_FILE, pin, replays: Object.entries(REPLAYS).map(([mode, r]) => ({ mode, ...r })), avatarHosts: [...avatars].length },
   };
   writeFileSync(LOOKUP_JSON, `${JSON.stringify(meta, null, 1)}\n`);
   log(`wrote ${LOOKUP_CSV} (${rows.length} rows)`);

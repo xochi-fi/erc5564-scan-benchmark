@@ -118,7 +118,7 @@ describe('README findings', () => {
     expect(renderTables().get('docs/seed-recovery.md')!).toContain(`Base rescan of the oldest scheme-1 address, ${seedBase().measuredAt.slice(0, 10)}`);
   });
 
-  test('9 name lookup: replay and five-chain batched cost of the keyless names, from the raw CSV', () => {
+  test('9 name lookup: replay and five-chain batched cost of the names with no entry, from the raw CSV', () => {
     const rows = readFileSync('data/name-lookup/lookup.csv', 'utf8').trim().split('\n').slice(1).map(l => l.split(','));
     const cost = (mode: string) => {
       const r = rows.filter(x => x[0] === 'sdk-endpoints' && x[1] === 'example' && x[3] === mode);
@@ -127,7 +127,7 @@ describe('README findings', () => {
       return { requests: r[0]![10], roundTrips: r[0]![11] };
     };
     const replay = cost('sdk'), five = cost('batched-5');
-    expect(finding(9)).toBe(`Replayed SDK lookup of a keyless name: ${replay.requests} requests in ${replay.roundTrips} round trips; the same five chains batched: ${five.requests} in ${five.roundTrips} ([name lookup](docs/name-lookup.md)).`);
+    expect(finding(9)).toBe(`Replayed SDK lookup of a name with no entry: ${replay.requests} requests in ${replay.roundTrips} round trips; its five chains batched: ${five.requests} in ${five.roundTrips} ([name lookup](docs/name-lookup.md)).`);
     expect(renderTables().get('docs/name-lookup.md')!).toContain(raw('data/name-lookup/lookup.json').measuredAt.slice(0, 10));
   });
 

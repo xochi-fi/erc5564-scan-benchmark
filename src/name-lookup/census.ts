@@ -19,17 +19,18 @@ import { CENSUS, type Census, type RecordRow, type Snapshot, type SystemCensus }
 const log = (line: string) => process.stderr.write(`${new Date().toISOString().slice(11, 19)} ${line}\n`);
 // 2 requests/s per provider: other runs share these endpoints.
 const polite = new PoliteHttp({ minIntervalMs: 500, keyOf: url => providerKey(url.host), timeoutMs: 60_000 });
-/** Hard cap for one census; a recorded run took 1,905 to 3,342 requests. */
+/** Hard cap on HTTP attempts for one census, 429 retries included. */
 const MAX_REQUESTS = Number(process.env.MAX_REQUESTS ?? 6_000);
 let sent = 0;
 const transport: Transport = {
   request(url, init) {
-    if (++sent > MAX_REQUESTS) throw new Error(`census stopped at the ${MAX_REQUESTS}-request cap`);
-    return polite.request(url, init);
+    if (sent >= MAX_REQUESTS) throw new Error(`census stopped at the ${MAX_REQUESTS}-attempt cap`);
+    return polite.request(url, init).then(r => { sent += r.attempts; return r; });
   },
 };
-/** Exit code when the two endpoint sets disagree and the census keeps its previous counts. */
+/** Exit codes that keep the previous counts: the two endpoint sets disagree, or set B could not be read. */
 export const HELD = 3;
+export const UNCHECKED = 4;
 const DAY = 86_400;
 const DATA_ABI = parseAbi(['function data(bytes32 node, string key) view returns (bytes)']);
 const BLOCKS_PER_DAY = 7_200;
@@ -87,6 +88,7 @@ export async function census(since: number | null) {
 
   const got = new Map<string, RpcLog[]>();
   const disagree: string[] = [];
+  const unchecked: string[] = [];
   // REUSE_LOGS=1 rereads the raw logs of an earlier run at the same block from results/.
   const cache = (name: string) => `results/name-lookup/${name}-${toBlock}.json`;
   await Promise.all(filters.map(async f => {
@@ -98,7 +100,8 @@ export async function census(since: number | null) {
     if (!a.ok) throw new Error(`${f.name}: set A ${a.failure}`);
     const inCheck = (l: RpcLog) => l.blockNumber >= f.checkFrom && (!f.check || (f.check.address as string[]).includes(l.address.toLowerCase()));
     const agree = b.ok && sameLogs(a.logs.filter(inCheck), b.logs);
-    if (!agree) disagree.push(`${f.name} (A ${a.logs.length}, B ${b.ok ? b.logs.length : b.failure})`);
+    if (!b.ok) unchecked.push(`${f.name} (set B ${b.failure})`);
+    else if (!agree) disagree.push(`${f.name} (A ${a.logs.length}, B ${b.logs.length})`);
     log(`  ${f.name}: ${a.logs.length} logs (${a.requests} requests), set B ${b.ok ? `${b.logs.length} from ${f.checkFrom} (${b.requests} requests on ${b.hosts.join(', ')})` : b.failure}${agree ? '' : ' DIFFERS'}`);
     if (f.name === 'stealth-records') got.set(f.name, a.logs);
     else for (const [name, topic] of EVENTS) got.set(`${f.name}:${name}`, a.logs.filter(l => l.topics[0] === topic));
@@ -117,7 +120,8 @@ export async function census(since: number | null) {
   const registrantSplit = { mainnet: registrants.filter(a => [...liveOn.get(a)!].some(c => c !== 'sepolia')).length, sepoliaOnly: registrants.filter(a => [...liveOn.get(a)!].every(c => c === 'sepolia')).length };
 
   const systems: Record<string, SystemCensus> = {};
-  const keyed = new Set(registrants);
+  // "Keeps keys": a live valid scheme-1 entry on a mainnet, the keys a payer would use.
+  const keyed = new Set(perChain.filter(r => !r.registrant.startsWith('sepolia:') && r.schemeId === '1' && r.validKeys).map(r => r.registrant.split(':')[1]!));
   const snap: Snapshot = { date: '', toBlock, since: since ?? toBlock, records: 0, systems: {} };
   const resolvedBy = new Map<string, Map<string, string>>();
   const firsts: Record<string, Array<{ label: string; registrant: string }>> = {};
@@ -254,7 +258,7 @@ export async function census(since: number | null) {
 
   systems.ens = { names: null, subdomains: null, renewed: null, primaryNames: null, registrantsNamed: [ensNames.length, registrants.length], expired: null, expiry: {}, normalisation: null };
   const result: Census = {
-    measuredAt: new Date().toISOString(), toBlock, timestamp: now, requests, registrants: registrantSplit, hosts: { a: setA.map(u => new URL(u).host), b: setB.map(u => new URL(u).host) }, disagree,
+    measuredAt: new Date().toISOString(), toBlock, timestamp: now, requests, registrants: registrantSplit, hosts: { a: setA.map(u => new URL(u).host), b: setB.map(u => new URL(u).host) }, disagree, unchecked,
     systems, records,
     collisions: { shared: shared.shared.length, differentFirst: shared.differentFirst, threeWay, threeDiffer, anyDiffer },
     failures: {
@@ -295,6 +299,7 @@ export async function stageCensus() {
   const prior = existsSync(CENSUS) ? (JSON.parse(readFileSync(CENSUS, 'utf8')) as Census) : null;
   const result = await census(prior?.history[0]?.since ?? null);
   if (prior && result.disagree.length) { log(`census held: the endpoint sets disagree on ${result.disagree.join('; ')}`); process.exitCode = HELD; return; }
+  if (prior && result.unchecked?.length) { log(`census held: ${result.unchecked.join('; ')}`); process.exitCode = UNCHECKED; return; }
   result.history = [...(prior?.history ?? []).filter(h => h.date !== result.history[0]!.date), ...result.history];
   mkdirSync('data/name-lookup', { recursive: true });
   writeFileSync(CENSUS, `${compactJson(result)}\n`);

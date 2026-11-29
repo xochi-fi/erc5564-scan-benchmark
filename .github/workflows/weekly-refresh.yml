@@ -44,15 +44,24 @@ jobs:
         run: bun run sender-lookup --stage refresh
 
       - name: Refresh the name census
-        # Read-only, ≤2 requests/s per provider, capped at 6,000 requests (recorded runs: 1,905 to 3,342, 8 to 25 min).
-        # Exit 3: the two endpoint sets disagree and the counts are held; any other failure is reported as one.
+        # Read-only, ≤2 requests/s per provider, at most 6,000 HTTP attempts. Exit 3: the endpoint sets
+        # disagree; exit 4: set B could not be read. Both keep the previous counts; any other exit is a failure.
+        id: census
         timeout-minutes: 45
         continue-on-error: true
         run: |
           code=0
           bun run name-lookup --stage census || code=$?
-          if [ "$code" = 3 ]; then echo "Name census held: the endpoint sets disagree." >> "$RUNNER_TEMP/refresh-report.md"
-          elif [ "$code" != 0 ]; then echo "Name census failed (exit $code); see the job log." >> "$RUNNER_TEMP/refresh-report.md"; fi
+          case "$code" in
+            0) ;;
+            3) echo "Name census held: the endpoint sets disagree." >> "$RUNNER_TEMP/refresh-report.md" ;;
+            4) echo "Name census held: the second endpoint set could not be read." >> "$RUNNER_TEMP/refresh-report.md" ;;
+            *) echo "Name census failed (exit $code); see the job log." >> "$RUNNER_TEMP/refresh-report.md" ;;
+          esac
+
+      - name: Report a name census timeout
+        if: always() && steps.census.outcome == 'failure'
+        run: echo "Name census timed out or was stopped; counts kept." >> "$RUNNER_TEMP/refresh-report.md"
 
       - name: Regenerate tables and figures
         run: |

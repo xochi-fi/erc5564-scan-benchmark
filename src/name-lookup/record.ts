@@ -19,7 +19,7 @@ export interface RecordRow { system: string; convention: string; reachable: bool
 /** Counts since the baseline block `since`: the first census. */
 export interface Snapshot { date: string; toBlock: number; since: number; records: number; systems: Record<string, { names: number; ownerChanged: number; renewed: number; expired: number; handedOverWithKeys: number }> }
 export interface Census {
-  measuredAt: string; toBlock: number; timestamp: number; requests: number; registrants: { mainnet: number; sepoliaOnly: number }; hosts: { a: string[]; b: string[] }; disagree: string[];
+  measuredAt: string; toBlock: number; timestamp: number; requests: number; registrants: { mainnet: number; sepoliaOnly: number }; hosts: { a: string[]; b: string[] }; disagree: string[]; unchecked?: string[];
   systems: Record<string, SystemCensus>;
   records: RecordRow[];
   collisions: { shared: number; differentFirst: number; threeWay: number; threeDiffer: number; anyDiffer: number };
@@ -41,8 +41,18 @@ export interface LookupMeta {
   measuredAt: string; vantage: string; samples: number; sdkSamples: number; positiveSamples: number; deadlineMs: number; pacing: string;
   targets: Array<{ system: string; name: string; textKey: string; text: boolean; registry: boolean }>;
   positives: number;
-  sdk: { repo: string; file: string; mainAtRun: string; replays: Array<{ mode: string; commit: string; label: string }>; avatarHosts: number };
+  /** How the found names were chosen: block, candidates by system and reason, whether the cap bound, a digest of the sorted names. */
+  selection: Selection & { digest: string; withEthereumExpectation: number };
+  sdk: {
+    repo: string; file: string;
+    /** SDK main when the run started: head, the blobs of the mirrored files, and the size of the compromised-key list read from it. */
+    pin: { head: string; readAt: string; blobs: Record<string, string>; compromisedKeys: number };
+    replays: Array<{ mode: string; commit: string; date: string; label: string }>;
+    /** Found names whose avatar record the replay read; the avatar host is not contacted. */
+    avatarHosts: number;
+  };
 }
+export interface Selection { block: number; candidates: Record<string, { record: number; entry: number }>; total: number; capped: boolean }
 
 const COLUMNS = 'host,set,system,mode,samples,correct,empty,wrong,stale,error,requests,round_trips,median_ms,p90_ms';
 export const lookupCsv = (rows: LookupRow[]) => `${[COLUMNS, ...rows.map(r => [r.host, r.set, r.system, r.mode, r.samples, r.correct, r.empty, r.wrong, r.stale, r.error, r.requests, r.roundTrips, r.medianMs ?? '', r.p90Ms ?? ''].join(','))].join('\n')}\n`;

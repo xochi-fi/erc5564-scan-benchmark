@@ -44,8 +44,15 @@ jobs:
         run: bun run sender-lookup --stage refresh
 
       - name: Refresh the name census
-        # About 200 requests at ≤2/s per provider; holds the census if the two endpoint sets disagree.
-        run: bun run name-lookup --stage census || echo "name census held" >> "$RUNNER_TEMP/refresh-report.md"
+        # Read-only, ≤2 requests/s per provider, capped at 6,000 requests (recorded runs: 1,905 to 3,342, 8 to 25 min).
+        # Exit 3: the two endpoint sets disagree and the counts are held; any other failure is reported as one.
+        timeout-minutes: 45
+        continue-on-error: true
+        run: |
+          code=0
+          bun run name-lookup --stage census || code=$?
+          if [ "$code" = 3 ]; then echo "Name census held: the endpoint sets disagree." >> "$RUNNER_TEMP/refresh-report.md"
+          elif [ "$code" != 0 ]; then echo "Name census failed (exit $code); see the job log." >> "$RUNNER_TEMP/refresh-report.md"; fi
 
       - name: Regenerate tables and figures
         run: |
@@ -74,7 +81,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B "$BRANCH"
-          git add data/chain-volume/refresh data/sender-lookup data/name-lookup docs
+          git add data/chain-volume/refresh data/sender-lookup data/name-lookup docs README.md
           git commit -m "Weekly refresh, $date"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
           if [ -n "$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[].number')" ]; then

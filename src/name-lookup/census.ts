@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { decodeAbiParameters, encodeFunctionData, parseAbi, toHex, zeroAddress, type Hex } from 'viem';
 import { z } from 'zod';
-import { PoliteHttp } from '../chain-volume/http.ts';
+import { PoliteHttp, type Transport } from '../chain-volume/http.ts';
 import { providerKey } from '../chain-volume/refresh-state.ts';
 import { quantity, rpc, type RpcLog } from '../chain-volume/rpc.ts';
 import type { ProbeFile } from '../chain-volume/run.ts';
@@ -18,7 +18,18 @@ import { CENSUS, type Census, type RecordRow, type Snapshot, type SystemCensus }
 
 const log = (line: string) => process.stderr.write(`${new Date().toISOString().slice(11, 19)} ${line}\n`);
 // 2 requests/s per provider: other runs share these endpoints.
-const transport = new PoliteHttp({ minIntervalMs: 500, keyOf: url => providerKey(url.host), timeoutMs: 60_000 });
+const polite = new PoliteHttp({ minIntervalMs: 500, keyOf: url => providerKey(url.host), timeoutMs: 60_000 });
+/** Hard cap for one census; a recorded run took 1,905 to 3,342 requests. */
+const MAX_REQUESTS = Number(process.env.MAX_REQUESTS ?? 6_000);
+let sent = 0;
+const transport: Transport = {
+  request(url, init) {
+    if (++sent > MAX_REQUESTS) throw new Error(`census stopped at the ${MAX_REQUESTS}-request cap`);
+    return polite.request(url, init);
+  },
+};
+/** Exit code when the two endpoint sets disagree and the census keeps its previous counts. */
+export const HELD = 3;
 const DAY = 86_400;
 const DATA_ABI = parseAbi(['function data(bytes32 node, string key) view returns (bytes)']);
 const BLOCKS_PER_DAY = 7_200;
@@ -98,7 +109,12 @@ export async function census(since: number | null) {
   const { registrations } = readRecorded();
   const live = [...latestEntries(registrations.filter(r => r.chain === 'ethereum' && r.schemeId === '1')).values()].filter(r => r.metaBytes > 0);
   const mainnetEntry = new Map(live.map(r => [r.registrant, Number(r.id.split(':')[0])]));
-  const registrants = [...new Set([...latestEntries(registrations).values()].filter(r => r.metaBytes > 0).map(r => r.registrant))];
+  // Latest entry per chain, registrant and scheme: one chain's entry must not overwrite another's.
+  const perChain = [...latestEntries(registrations.map(r => ({ ...r, registrant: `${r.chain}:${r.registrant}` }))).values()].filter(r => r.metaBytes > 0);
+  const liveOn = new Map<string, Set<string>>();
+  for (const r of perChain) { const [chain, address] = r.registrant.split(':') as [string, string]; liveOn.set(address, (liveOn.get(address) ?? new Set()).add(chain)); }
+  const registrants = [...liveOn.keys()];
+  const registrantSplit = { mainnet: registrants.filter(a => [...liveOn.get(a)!].some(c => c !== 'sepolia')).length, sepoliaOnly: registrants.filter(a => [...liveOn.get(a)!].every(c => c === 'sepolia')).length };
 
   const systems: Record<string, SystemCensus> = {};
   const keyed = new Set(registrants);
@@ -158,14 +174,15 @@ export async function census(since: number | null) {
     const key = keyOf.get(l.topics[2] as Hex)!;
     const nft = nftOf.get(emitter);
     const isData = l.topics[0] === TOPIC.dataChanged;
-    let current: Hex | null = null, target: string | null = null, stranded = false;
+    let current: Hex | null = null, target: string | null = null, reachable = true;
     if (nft) {
       const [text, addr] = await reads([{ target: emitter, abi: NFT_ABI, functionName: 'text', args: [BigInt(node), key] }, { target: emitter, abi: NFT_ABI, functionName: 'resolve', args: [BigInt(node)] }]);
       current = parseStealthText(str(text) ?? '');
       target = lower(addr);
     } else {
       const [resolver] = await reads([{ target: ENS_REGISTRY, abi: ENS_ABI, functionName: 'resolver', args: [node] }]);
-      stranded = lower(resolver) !== emitter;
+      // Stranded: the registry now points the node at another resolver, so resolution never reads this record.
+      reachable = lower(resolver) === emitter;
       const [value, addr] = await reads([
         isData ? { target: emitter, abi: DATA_ABI, functionName: 'data', args: [node, key] } : { target: emitter, abi: ENS_ABI, functionName: 'text', args: [node, key] },
         { target: emitter, abi: ENS_ABI, functionName: 'addr', args: [node] },
@@ -175,12 +192,13 @@ export async function census(since: number | null) {
     }
     const [entry] = target && target !== zeroAddress ? await reads([{ target: REGISTRY, abi: REGISTRY_ABI, functionName: 'stealthMetaAddressOf', args: [target, 1n] }]) : [null];
     const registry = str(entry) && entry !== '0x' ? metaHash(entry as Hex) : null;
-    const status: RecordRow['status'] = stranded ? 'stranded' : current === null ? 'cleared or malformed' : registry === null ? 'no registry entry' : registry === metaHash(current) ? 'equal' : 'differs';
-    const row = records.find(r => r.system === (nft?.key ?? 'ens') && r.convention === conventionOf(key) && r.status === status);
+    const vsRegistry: RecordRow['vsRegistry'] = current === null ? 'cleared or malformed' : registry === null ? 'no registry entry' : registry === metaHash(current) ? 'equal' : 'differs';
+    const row = records.find(r => r.system === (nft?.key ?? 'ens') && r.convention === conventionOf(key) && r.reachable === reachable && r.vsRegistry === vsRegistry);
     if (row) row.count++;
-    else records.push({ system: nft?.key ?? 'ens', convention: conventionOf(key), status, count: 1 });
-    log(`  record ${nft?.key ?? 'ens'} ${key} at ${l.blockNumber}: ${status}`);
+    else records.push({ system: nft?.key ?? 'ens', convention: conventionOf(key), reachable, vsRegistry, count: 1 });
   }
+  // Counts only: a line per record would identify it in a public job log.
+  for (const r of records) log(`  records ${r.system} ${r.convention} ${r.reachable ? 'reachable' : 'stranded'}, ${r.vsRegistry}: ${r.count}`);
 
   // .eth names of the same labels, and ERC-6538 registrants' ENS primary names.
   const shared = sharedLabels(firsts.wns!, firsts.gns!);
@@ -236,11 +254,11 @@ export async function census(since: number | null) {
 
   systems.ens = { names: null, subdomains: null, renewed: null, primaryNames: null, registrantsNamed: [ensNames.length, registrants.length], expired: null, expiry: {}, normalisation: null };
   const result: Census = {
-    measuredAt: new Date().toISOString(), toBlock, timestamp: now, requests, hosts: { a: setA.map(u => new URL(u).host), b: setB.map(u => new URL(u).host) }, disagree,
+    measuredAt: new Date().toISOString(), toBlock, timestamp: now, requests, registrants: registrantSplit, hosts: { a: setA.map(u => new URL(u).host), b: setB.map(u => new URL(u).host) }, disagree,
     systems, records,
     collisions: { shared: shared.shared.length, differentFirst: shared.differentFirst, threeWay, threeDiffer, anyDiffer },
     failures: {
-      staleKey: stale,
+      handOverAfterEntry: stale,
       ensLapsed: { windows: windows.map(w => ({ fromBlock: w.fromBlock, registrations: w.registrations })), grace: [grace.filter(r => r.resolves).length, grace.length], past: [past.filter(r => r.resolves).length, past.length] },
       offchain,
     },
@@ -253,14 +271,21 @@ export async function census(since: number | null) {
   return result;
 }
 
-/** After the baseline block: top-level names handed to a new holder, those whose previous holder keeps an ERC-6538 entry, and renewals. */
+/**
+ * After the baseline block: top-level names that reach a holder other than their last one, by transfer or by a mint
+ * after expiry (re-registration burns and mints), those whose previous holder keeps an ERC-6538 entry, and renewals.
+ */
 export function sinceBaseline(transfers: RpcLog[], renewals: RpcLog[], since: number, tops: Set<string>, keyed: Set<string>) {
+  const holder = new Map<string, string>();
   const moved = new Set<string>(), withKeys = new Set<string>();
-  for (const l of transfers) {
-    const id = BigInt(l.topics[3]!).toString(), from = word(l.topics[1]!), to = word(l.topics[2]!);
-    if (l.blockNumber <= since || !tops.has(id) || from === zeroAddress || to === zeroAddress || from === to) continue;
+  for (const l of [...transfers].sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex)) {
+    const id = BigInt(l.topics[3]!).toString(), to = word(l.topics[2]!);
+    if (!tops.has(id) || to === zeroAddress) continue;
+    const prev = holder.get(id);
+    holder.set(id, to);
+    if (l.blockNumber <= since || prev === undefined || prev === to) continue;
     moved.add(id);
-    if (keyed.has(from)) withKeys.add(id);
+    if (keyed.has(prev)) withKeys.add(id);
   }
   const renewed = new Set(renewals.filter(l => l.blockNumber > since && tops.has(BigInt(l.topics[1]!).toString())).map(l => l.topics[1]));
   return { ownerChanged: moved.size, handedOverWithKeys: withKeys.size, renewed: renewed.size };
@@ -269,7 +294,7 @@ export function sinceBaseline(transfers: RpcLog[], renewals: RpcLog[], since: nu
 export async function stageCensus() {
   const prior = existsSync(CENSUS) ? (JSON.parse(readFileSync(CENSUS, 'utf8')) as Census) : null;
   const result = await census(prior?.history[0]?.since ?? null);
-  if (prior && result.disagree.length) { log('census held: the endpoint sets disagree'); process.exitCode = 1; return; }
+  if (prior && result.disagree.length) { log(`census held: the endpoint sets disagree on ${result.disagree.join('; ')}`); process.exitCode = HELD; return; }
   result.history = [...(prior?.history ?? []).filter(h => h.date !== result.history[0]!.date), ...result.history];
   mkdirSync('data/name-lookup', { recursive: true });
   writeFileSync(CENSUS, `${compactJson(result)}\n`);

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { namehash, pad, toHex } from 'viem';
 import { sinceBaseline } from '../src/name-lookup/census.ts';
 import { DATA_KEYS, byMonth, conventionOf, dnsEncode, normalisation, parseEnsip30, parseStealthText, sharedLabels } from '../src/name-lookup/names.ts';
-import { readNameLookup } from '../src/name-lookup/record.ts';
+import { MODES, readNameLookup } from '../src/name-lookup/record.ts';
 
 const keys = `${'02'}${'ab'.repeat(32)}${'03'}${'cd'.repeat(32)}`;
 
@@ -30,8 +30,10 @@ describe('name lookup', () => {
     const topic = (v: string) => pad(v as `0x${string}`, { size: 32 });
     const transfer = (block: number, from: string, to: string, id: number) => ({ blockNumber: block, logIndex: 0, topics: ['0x', topic(from), topic(to), toHex(id, { size: 32 })] }) as never;
     const renew = (block: number, id: number) => ({ blockNumber: block, logIndex: 0, topics: ['0x', toHex(id, { size: 32 })] }) as never;
-    const transfers = [transfer(1, zero, a, 1), transfer(5, a, b, 1), transfer(3, a, b, 2), transfer(6, b, a, 3), transfer(7, a, b, 9)];
-    expect(sinceBaseline(transfers, [renew(2, 1), renew(8, 1), renew(9, 3)], 4, new Set(['1', '2', '3']), new Set([a]))).toEqual({ ownerChanged: 2, handedOverWithKeys: 1, renewed: 2 });
+    const c = pad('0xc', { size: 20 });
+    // Token 4 lapses and is registered again by c: burn, then mint.
+    const transfers = [transfer(1, zero, a, 1), transfer(5, a, b, 1), transfer(3, a, b, 2), transfer(1, zero, b, 3), transfer(6, b, a, 3), transfer(7, a, b, 9), transfer(1, zero, a, 4), transfer(8, a, zero, 4), transfer(9, zero, c, 4), transfer(2, zero, b, 5), transfer(8, b, zero, 5), transfer(9, zero, b, 5)];
+    expect(sinceBaseline(transfers, [renew(2, 1), renew(8, 1), renew(9, 3)], 4, new Set(['1', '2', '3', '4', '5']), new Set([a]))).toEqual({ ownerChanged: 3, handedOverWithKeys: 2, renewed: 2 });
   });
 });
 
@@ -45,6 +47,8 @@ describe('recorded name-lookup data', () => {
       for (const h of census.history) expect(h.systems[key]!.handedOverWithKeys).toBeLessThanOrEqual(h.systems[key]!.ownerChanged);
     }
     expect(census.collisions.differentFirst).toBeLessThanOrEqual(census.collisions.shared);
+    expect(census.systems.ens!.registrantsNamed[1]).toBe(census.registrants.mainnet + census.registrants.sepoliaOnly);
+    expect(census.records.every(r => r.count > 0)).toBe(true);
     expect(census.collisions.threeDiffer).toBeLessThanOrEqual(census.collisions.threeWay);
     expect(new Set(census.history.map(h => h.since)).size).toBe(1);
     expect(census.history.at(-1)!.toBlock).toBe(census.toBlock);
@@ -53,7 +57,11 @@ describe('recorded name-lookup data', () => {
   });
   test('lookup verdicts add up and every target and mode is present', () => {
     for (const r of lookup) expect(r.correct + r.empty + r.wrong + r.stale + r.error).toBe(r.samples);
-    for (const t of meta.targets) for (const mode of ['sdk', 'sequential', 'batched', 'parallel']) expect(lookup.some(r => r.system === t.system && r.mode === mode)).toBe(true);
-    expect(lookup.filter(r => r.mode !== 'sdk').every(r => r.samples === meta.samples)).toBe(true);
+    for (const t of meta.targets) for (const mode of MODES) expect(lookup.some(r => r.set === 'example' && r.system === t.system && r.mode === mode)).toBe(true);
+    const examples = lookup.filter(r => r.set === 'example');
+    expect(examples.filter(r => r.host !== 'sdk-endpoints').every(r => r.samples === meta.samples)).toBe(true);
+    expect(examples.filter(r => r.host === 'sdk-endpoints').every(r => r.samples === meta.sdkSamples)).toBe(true);
+    expect(meta.sdk.replays[0]!.commit).toBe(meta.sdk.mainAtRun);
+    for (const r of lookup.filter(r => r.mode === 'batched-5')) expect([r.requests, r.roundTrips]).toEqual([6, 2]);
   });
 });

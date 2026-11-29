@@ -1,9 +1,11 @@
 {
- "measuredAt": "2026-11-29T22:25:33.394Z",
+ "measuredAt": "2026-11-29T23:17:25.518Z",
  "vantage": "bazzite",
  "samples": 9,
+ "sdkSamples": 12,
+ "positiveSamples": 3,
  "deadlineMs": 2000,
- "pacing": "≤2 request starts per provider per second; waits excluded from ms",
+ "pacing": "≤2 request starts per provider (probed endpoints) or per host (SDK endpoints) per second; waits excluded from ms",
  "targets": [
   {
    "system": "ens",
@@ -27,11 +29,23 @@
    "registry": false
   }
  ],
+ "positives": 15,
  "sdk": {
   "repo": "xochi-fi/xochi-sdk",
-  "commit": "e541fca6796df5c72f51e3e3c872165f09b9550c",
   "file": "packages/widget/src/lib/recipient/index.ts",
-  "pr272": "open",
-  "avatarHosts": []
+  "mainAtRun": "e7c70fca04f556ea5755914a00531dfd2870029b",
+  "replays": [
+   {
+    "mode": "sdk",
+    "commit": "e7c70fca04f556ea5755914a00531dfd2870029b",
+    "label": "SDK main (PR 272 merged)"
+   },
+   {
+    "mode": "sdk-e541fca",
+    "commit": "e541fca6796df5c72f51e3e3c872165f09b9550c",
+    "label": "before PR 272"
+   }
+  ],
+  "avatarHosts": 1
  }
 }

@@ -21,7 +21,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 6. 0 wrong answers in 1,086 ERC-6538 lookups from 113 keyless endpoints ([sender lookup](docs/sender-lookup.md)).
 7. Stealth-address gas adds under two cents over a token transfer; 33 of 55 spends link to a known address ([stealth gas](docs/stealth-gas.md)).
 8. Seed-only restore reads both feeds in 65 GETs; unannounced tokens need a log rescan, 93,144 requests for the oldest Base address ([seed recovery](docs/seed-recovery.md)).
-9. Name to stealth keys: 13 sequential requests in the SDK, 2 round trips batched; 3 of 4 name records match ERC-6538 ([name lookup](docs/name-lookup.md)).
+9. Replayed SDK lookup of a keyless name: 7 requests in 7 round trips; the same five chains batched: 6 in 2 ([name lookup](docs/name-lookup.md)).
 <!-- /generated:findings -->
 
 ![Outcome per strategy, fault and endpoint](docs/figures/outcome-matrix.svg)

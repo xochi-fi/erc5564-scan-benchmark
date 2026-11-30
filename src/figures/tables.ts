@@ -4,15 +4,18 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
-  CHAIN_LABELS, ROOT, browserSamples, feedSummary, num, pagedRepeat, pagedSingle, readCsv, readJson,
-  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, remoteSummary, rpcUnpaced, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, REMOTE_HOSTS, type FeedKey, type Row,
+  CHAIN_LABELS, ROOT, browserSamples, num, pagedRepeat, pagedSingle, readCsv, readJson,
+  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, type FeedKey, type Row,
   spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER, nameLookup,
   seedDerive, seedRecovery, seedBase, seedWallets,
-  backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, feedComparison, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS,
+  backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS, feedVsRpc, fourthProvider, compareRounds, modes, COMPARE_FILES,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
 import { FRESHNESS_CHAINS } from '../freshness/run.ts';
+import { ARMS } from '../shared-feed/compare.ts';
+import type { Request } from '../shared-feed/remote-format.ts';
+
 import { median } from '../shared/stats.ts';
 import { latestEntries } from '../sender-lookup/registry.ts';
 import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
@@ -297,42 +300,79 @@ function recoveryFaultTable() {
 
 // ---- shared feed --------------------------------------------------------------
 
-const MODE: Record<string, string> = { cold: 'Cold', warm: 'Warm' };
-const one = (values: number[], what: string) => {
-  if (new Set(values).size !== 1) throw new Error(`shared-feed: ${what} varies across samples: ${values}`);
-  return values[0]!;
-};
-const feedMedian = (values: number[]) => ms(median(values)!);
-const feedSpread = (values: number[]) => {
-  const { median, min, max } = spreadOf(values);
-  return `${ms(median)} [${ms(min)}–${ms(max)}]`;
-};
-const REMOTE_LABEL: Record<string, [label: string, rpcDir: string]> = { bazzite: [hostName('bazzite'), ''], 'turing-node-3': [hostName('turing-node-3'), 'turing-node-3'] };
-/** Remote feed (sequential and concurrent GETs) against live RPC without its pacing wait, per host and mode. */
-function feedTable() {
-  const rows: string[][] = [];
-  for (const host of REMOTE_HOSTS) {
-    const [label, rpcDir] = REMOTE_LABEL[host]!;
-    const remote = remoteSummary(host);
-    const rpc = feedSummary(rpcDir);
-    for (const mode of ['cold', 'warm'] as const) {
-      const seq = remote[`remote-${mode}`];
-      const con = remote[`remote-concurrent-${mode}`];
-      const r = rpc[`rpc-${mode}`];
-      rows.push([label, MODE[mode]!, feedSpread(seq.elapsedMs), feedSpread(con.elapsedMs), feedSpread(rpcUnpaced(rpcDir)[mode].map(row => row.busyMs)),
-        `${one(seq.gets, 'gets')} / ${one(r.posts, 'posts')}`,
-        `${fixed(one(seq.responseBytes, 'response bytes'), 0)} (${fixed(one(seq.wireBytes, 'wire bytes'), 0)}) / ${fixed(one(r.responseBytes, 'response bytes'), 0)}`]);
-    }
-  }
-  const runs = REMOTE_HOSTS.map(host => feedComparison(host));
-  const day = (iso: string) => iso.slice(0, 10);
-  const { feed, rpc } = runs[0]!;
-  return `${table(['Host', 'Mode', 'Feed, sequential GETs (ms)', 'Feed, concurrent GETs (ms)', 'RPC request, scan and verify time, unpaced (ms)', 'GET / POST',
-    'Decoded bytes, feed (compressed) / RPC'], ['l', 'l', 'r', 'r', 'r', 'r', 'r'], rows)}\n\n`
-    + `Median [min–max]. Feed: ${feed.n} runs per host on ${[...new Set(runs.map(r => day(r.feed.startedAt)))].join(', ')}; RPC: ${rpc.n} runs per host on ${[...new Set(runs.map(r => day(r.rpc.startedAt)))].join(', ')}, one provider. `
-    + `Feed: two byte-identical feeds from one commit, on ${feed.hosts.join(' and ')}. RPC wire bytes were not recorded.`;
+/** Load during one session, worded for how it was measured. */
+export function loadNote(d: ReturnType<typeof feedVsRpc>) {
+  const all = Object.values(d.arms), loads = all.every(a => a.load) ? all.flatMap(a => a.load!) : null;
+  if (!loads) return 'host load not recorded';
+  const measure = (loads[0] as { measure?: string }).measure;
+  const cpu = measure === 'interval' ? 'other node or bun processes used more than one core in a 2 s interval'
+    : measure === 'lifetime' ? 'other node or bun processes averaged more than one core over their lifetime (ps pcpu)'
+    : 'other node or bun processes used more than one core in a 5 s host-log reading taken outside the runner';
+  return `1-minute load ${fixed(Math.min(...loads.map(l => l.maxLoad1)), 1)}–${fixed(Math.max(...loads.map(l => l.maxLoad1)), 1)}; in ${loads.filter(l => l.maxOtherCpuPct > 100).length} of ${loads.length} samples ${cpu}`;
 }
-
+const SESSIONS = [['modes', 'C'], ['same-basis', 'B'], ['all', 'A']] as const;
+const ARM_SHORT: Record<string, string> = { feed: 'feeds at once', 'feed-seq': 'one feed host', 'feed-seq-jsd': 'jsDelivr', rpc: 'one RPC provider', 'rpc-3': 'three providers', 'rpc-cross': 'cross-check', full: 'full history' };
+const PUBLISHED_FEED = 'https://raw.githubusercontent.com/';
+const presentSessions = () => SESSIONS.filter(([s]) => existsSync(`${ROOT}${COMPARE_FILES[s]}`));
+const secs = (ms: number, d = 1) => `${fixed(ms / 1000, d)} s`;
+/** "k rounds a–b s, m rounds c–d s" when an arm's rounds split into two modes. */
+function modeNote(values: number[]) {
+  const m = modes(values);
+  if (!m) return null;
+  const span = (xs: number[]) => `${fixed(xs[0]! / 1000, xs.at(-1)! < 1000 ? 2 : 1)}–${secs(xs.at(-1)!, xs.at(-1)! < 1000 ? 2 : 1)}`;
+  return `${m.fast.length} of ${values.length} rounds ${span(m.fast)}, ${m.slow.length} ${span(m.slow)}`;
+}
+/** What the recorded per-request details show about an arm's two modes: the CDN's own timer, its sites, addresses and cache status. */
+function modeCause(own: { requestMs: number; requests: Request[] }[]) {
+  const m = modes(own.map(r => r.requestMs));
+  if (!m || !own.some(r => r.requests.some(q => q.detail))) return null;
+  const side = (values: number[]) => own.filter(r => values.includes(r.requestMs)).flatMap(r => r.requests);
+  const [fast, slow] = [side(m.fast), side(m.slow)];
+  const ve = (rs: Request[]) => median(rs.map(q => Number(/VE(\d+)/.exec(String(q.detail?.['x-timer'] ?? ''))?.[1])).filter(Number.isFinite));
+  const pops = (rs: Request[]) => new Set(rs.map(q => /-([A-Z]{3})$/.exec(q.servedBy ?? '')?.[1]).filter(Boolean));
+  const addrs = (rs: Request[]) => new Set(rs.flatMap(q => ((q.detail?.addrs as string[] | undefined) ?? []).slice(0, 1)));
+  const caches = new Set([...fast, ...slow].map(q => q.cache));
+  const same = (a: Set<unknown>, b: Set<unknown>) => [...b].every(x => a.has(x));
+  const fastVe = ve(fast), slowVe = ve(slow);
+  if (fastVe === null || slowVe === null) return null;
+  return ` (per GET, the CDN's own timer put a median ${fixed(slowVe, 0)} ms inside the edge in slow rounds against ${fixed(fastVe, 0)} ms; ${same(pops(fast), pops(slow)) && same(addrs(fast), addrs(slow)) ? 'both modes used the same edge sites and addresses' : 'the edge sites or addresses differed between modes'}, cache status ${list([...caches].map(String))})`;
+}
+/** Feed and RPC sessions: per arm the median [min-max] over complete rounds, and what each number includes. */
+function feedVsRpcTable() {
+  const known = recoveryReference().expected;
+  const host = (u: string) => new URL(u).host;
+  const sp = (x: number[]) => (x.every(Number.isFinite) ? `${ms(x[0]!)} [${ms(x[1]!)}–${ms(x[2]!)}]` : '-');
+  const rows: string[][] = [], notes: string[] = [], split: string[] = [], short: string[] = [], received = new Map<string, Set<string>>();
+  const reason = (stop: string) => stop.replace(/^Error: /, '').replace(/ failed: .*"message":"([^"]*)".*$/, ': $1').replace(/: requested \d+, earliest available (\d+)/, ' below $1');
+  for (const [session, tag] of presentSessions()) {
+    const d = feedVsRpc(session), rounds = compareRounds(session);
+    for (const [arm, a] of Object.entries(d.arms)) {
+      const hosts = arm === 'feed' ? d.urls.map(host).join(', ') : arm === 'full' ? host(PUBLISHED_FEED) : (a.endpoints as string[]).map(host).join(', ');
+      rows.push([tag, ARMS[arm as keyof typeof ARMS].label, hosts, `${a.n} of ${a.n + a.incomplete.length}`, sp(a.elapsedMs), sp(a.requestMs), sp(a.scanVerifyMs),
+        a.n ? fixed(a.requests[0]!, 0) : '-', a.n ? `${fixed(a.bytes[0]!, 0)} / ${a.wireBytes ? fixed(a.wireBytes[0]!, 0) : '-'}` : '-']);
+      short.push(...a.incomplete.map((r: any) => `${tag} ${r.label} (${r.stop ? reason(r.stop) : `${r.observed} of ${known}`})`));
+      const own = rounds.get(arm) ?? [];
+      // Paced arms split on request time; the unpaced arms on wall time.
+      const note = modeNote(own.map(r => (arm === 'feed' || arm === 'full' ? r.elapsedMs : r.requestMs)));
+      if (note) split.push(`${tag} ${ARM_SHORT[arm]!}: ${note}${modeCause(own) ?? ''}`);
+      for (const r of own.flatMap(x => x.requests)) if (r.encoding !== undefined) received.set(ARM_SHORT[arm]!, (received.get(ARM_SHORT[arm]!) ?? new Set()).add(r.encoding ?? 'uncompressed'));
+    }
+    notes.push(`${tag}: ${utc(String(d.startedAt))}, ${hostName(String(d.host))}${d.cpusAllowed ? `, CPUs ${d.cpusAllowed}` : ''}, ${d.rounds} rounds; ${loadNote(d)}.`);
+    if (d.arms.full) notes.push(`${tag} full history: ${d.feedCommit ? `\`feed\` at ${d.feedCommit.slice(0, 7)}, ` : ''}both manifests, then pages from ${list(d.arms.full.pageSources!.map(x => x.replace('feed-', 'feed ').replace(/ ([ab])$/, (_, c: string) => ` ${c.toUpperCase()}`)))} only, one GET at a time.`);
+  }
+  const pacing = feedVsRpc('all').pacingMs;
+  const c = fourthProvider(), recheck = refreshSnapshots().at(-1)?.date;
+  const why = (text: string) => text.replace(/^.*"message":"pruned history unavailable: requested \d+, earliest available (\d+)".*$/, 'pruned below $1').replace(/^.*"message":"([^"]*?)(\.| on your).*$/, '$1');
+  const failed = (c.candidates as Record<string, any>[]).map(x => `${x.host}: ${x.chainId !== 'ok' ? x.chainId : x.pinnedHead !== 'ok' ? why(x.pinnedHead)
+    : x.failed ? `${why(x.firstError)}${x.tried ? ` after ${x.tried} windows` : ''}` : `${x.found} of ${known} without an error`}`);
+  const enc = [...received].map(([arm, e]) => `${arm} ${list([...e])}`).join('; ');
+  return `${table(['Session', 'Arm', 'Hosts', 'Complete rounds', 'Wall time, ms', 'Request time, summed, ms', 'Scan and verify, ms', 'Requests', 'Bytes: decoded / compressed body'],
+    ['l', 'l', 'l', 'r', 'r', 'r', 'r', 'r', 'r'], rows)}\n\n`
+    + `- Median [min–max] over complete rounds. ${notes.join(' ')}\n`
+    + `- Wall time runs from an arm's first request to its last scan, scan and verify included. Request time sums each request from start to body read. Paced arms start requests to one host at least ${pacing} ms apart and a slower answer overlaps the next, so on several hosts the sum adds requests that ran together; the all-at-once arm is not paced. Paced arms ask for gzip or brotli; encodings received: ${enc}; the all-at-once arm takes the runtime's default, not recorded. Bytes are response bodies; headers and request bodies are not counted.\n`
+    + (split.length ? `- Arms whose rounds split into two modes: ${split.join('; ')}.\n` : '')
+    + `- ${short.length ? `Rounds that came back short or stopped, left out: ${short.join(', ')}.` : 'Every round found all known announcements.'} No fourth independent keyless provider served every window on ${c.measuredAt.slice(0, 10)} (${failed.join('; ')}${recheck ? `; compare the [${recheck} recheck](chain-volume.md#weekly-refresh)` : ''}). The RPC backfill of Base's full history is on [chain volume](chain-volume.md).`;
+}
 
 // ---- feed ---------------------------------------------------------------------
 
@@ -410,13 +450,20 @@ function scanFinding() {
   const rates = rows.map(r => `${fixed(r.sdk, 2)} ms (${r.machine}${one ? '' : `, ${r.engine}`})`);
   return `ScopeLift SDK scan per announcement: ${rates.join(', ')}${one ? `, all ${rows[0]!.engine}` : ''} ([scan cost](docs/scan-cost.md)).`;
 }
-const numberWord = (n: number) => ['no', 'one', 'two', 'three', 'four'][n] ?? String(n);
+/** Finding 4: the interleaved session; arms, n, providers and dates are on the shared-feed page. */
+function replayFinding(windows: number) {
+  // The session with the most rounds of the same-basis pair; a feed arm with two modes prints both.
+  const [session] = presentSessions().find(([x]) => feedVsRpc(x).arms['feed-seq'] && feedVsRpc(x).arms.rpc)!;
+  const b = feedVsRpc(session), rounds = compareRounds(session), a = feedVsRpc('all').arms.feed!;
+  const feedMs = (rounds.get('feed-seq') ?? []).map(r => r.requestMs), m = modes(feedMs);
+  const feed = m ? `${fixed(median(m.fast)! / 1000, 1)}–${secs(median(m.slow)!)}` : secs(b.arms['feed-seq']!.requestMs[0]!);
+  return `${windows} Base windows, sequential: feed ${feed}, RPC ${secs(b.arms.rpc!.requestMs[0]!)} request time; both feeds at once: ${secs(a.elapsedMs[0]!, 2)} wall ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).`;
+}
 /** README findings: the claim, its number and the words that stop it being misread; each links to the page that dates it and gives its sample size. */
 export function findings(): string[] {
   const b = backfillCost('base');
   const { expected, windows } = recoveryReference();
   const daybreak = recoveryRun('live-daybreak-single', 'single'), cross = recoveryRun('live-daybreak-cross', 'cross');
-  const { feed, rpc } = feedComparison(REMOTE_HOSTS[0]!);
   const seed = seedRecovery();
   const priced = spamCost().chains.filter(c => c.usdPerAnnouncement !== null), dearest = [...priced].sort((x, y) => y.usdPerAnnouncement! - x.usdPerAnnouncement!)[0]!;
   const { endpoints } = senderLookup();
@@ -427,7 +474,7 @@ export function findings(): string[] {
     scanFinding(),
     `${fixed(b.requests, 0)} requests and ${fixed(b.requestMs / 60_000, 0)} min of request time to backfill Base over keyless RPC ([chain volume](docs/chain-volume.md)).`,
     `Daybreak returned ${daybreak.observed} of ${expected} known Base announcements without an error; a cross-check found ${cross.observed === expected ? `all ${expected}` : cross.observed} ([RPC recovery](docs/rpc-recovery.md)).`,
-    `${fixed(feed.ms / 1000, 2)} s for ${numberWord(feed.hosts.length)} feeds vs ${fixed(rpc.ms / 1000, 1)} s of RPC request, scan and verify time, replaying ${windows} Base windows ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).`,
+    replayFinding(windows),
     `$${fixed(1e6 * dearest.usdPerAnnouncement!, 0)} a day buys 1M spam announcements on the dearest mainnet ([spam cost](docs/spam-cost.md)).`,
     `${fixed(sum('wrong') + sum('empty'), 0)} wrong answers in ${fixed(sum('correct'), 0)} ERC-6538 lookups from ${endpoints.filter(e => e.error < e.calls).length} keyless endpoints ([sender lookup](docs/sender-lookup.md)).`,
     `Stealth-address gas adds ${w.usd < 0.02 ? 'under two cents' : `$${w.usd.toFixed(4)}`} over a token transfer; ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address ([stealth gas](docs/stealth-gas.md)).`,
@@ -919,7 +966,7 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'recovery-faults': ['docs/rpc-recovery.md', recoveryFaultTable],
   'omr-schemes': ['docs/shared-feed.md', omrTable],
   privacy: ['docs/shared-feed.md', privacyTable],
-  'shared-feed': ['docs/shared-feed.md', feedTable],
+  'shared-feed': ['docs/shared-feed.md', feedVsRpcTable],
   'spam-cost': ['docs/spam-cost.md', spamTable],
   'stealth-gas': ['docs/stealth-gas.md', stealthGasTable],
   'stealth-gas-facts': ['docs/stealth-gas.md', stealthFacts],

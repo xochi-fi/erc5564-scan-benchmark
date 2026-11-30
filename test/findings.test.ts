@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import {
-  backfillCost, blockSeconds, feedComparison, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, seedCensus,
-  seedBase, seedRecovery, seedRescan, senderLookup, spamCost, stealthFeeWindow, stealthSpends, REMOTE_HOSTS,
+  backfillCost, blockSeconds, feedVsRpc, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, seedCensus,
+  seedBase, seedRecovery, seedRescan, senderLookup, spamCost, stealthFeeWindow, stealthSpends, COMPARE_FILES,
 } from '../src/figures/data.ts';
-import { cycleEnds, days, jsEngine, kilo, payerCount, phoneRun, renderTables } from '../src/figures/tables.ts';
+import { cycleEnds, days, jsEngine, kilo, loadNote, payerCount, phoneRun, renderTables } from '../src/figures/tables.ts';
 import { usageHeads } from '../src/stealth-gas/usage-heads.ts';
+import { readSamples } from '../src/shared-feed/remote-format.ts';
+import { summarize, verify } from '../src/shared-feed/compare.ts';
 import { hostByLabel } from '../src/device-bench/recorded.ts';
 
 // Each README finding against the loader values it states, and each new loader against the raw files it reads.
@@ -64,15 +66,63 @@ describe('README findings', () => {
     expect(renderTables().get('docs/rpc-recovery.md')!).toContain(`One run per strategy, ${recoveryRequestTime('live-daybreak-single', 'single').startedAt.slice(0, 10)}`);
   });
 
-  test('4 feed against RPC: a replay, against the raw summaries; n and dates on the page', () => {
-    const { feed, rpc } = feedComparison(REMOTE_HOSTS[0]!), f = finding(4);
-    expect(feed.ms).toBe(raw('data/shared-feed/remote/bazzite/summary.json').summaries['remote-concurrent-cold'].elapsedMs[0]);
-    const ev = raw('data/shared-feed/evidence.json').samples;
-    const busy = [1, 2, 3].map(r => { const x = ev[`rpc-cold-${r}`]; return x.requests.reduce((n: number, q: any) => n + q.fetchMs, 0) + x.scanMs + x.verificationMs; }).sort((a, b) => a - b)[1]!;
-    expect(rpc.ms).toBeCloseTo(busy, 6);
-    expect(f).toStartWith(`${(feed.ms / 1000).toFixed(2)} s for two feeds vs ${(rpc.ms / 1000).toFixed(1)} s of RPC request, scan and verify time, replaying ${recoveryReference().windows} Base windows`);
-    expect(renderTables().get('docs/shared-feed.md')!).toContain(`Feed: ${feed.n} runs per host on ${feed.startedAt.slice(0, 10)}; RPC: ${rpc.n} runs per host on ${rpc.startedAt.slice(0, 10)}`);
-    expect(feed.hosts.length).toBe(2);
+  // Raw reading of the compare samples, with its own completeness rule: no stop, every page's digest equals the reference,
+  // and on one host no request outlasted the 500 ms pacing.
+  const rawRounds = (file: string, arm: string) => {
+    const ref = new Map<number, string>();
+    for (const s of Object.values(readSamples(readFileSync(COMPARE_FILES.all, 'utf8')).samples) as any[])
+      if (s.arm === 'rpc' && !s.stop && s.differing?.length === 0) for (const p of s.pages) ref.set(p.index, p.digest);
+    return (Object.values(readSamples(readFileSync(file, 'utf8')).samples) as any[]).filter(s => s.arm === arm && !s.stop && s.pages.length === ref.size
+      && s.pages.every((p: any) => ref.get(p.index) === p.digest) && (arm !== 'full')
+      && !((s.endpoints?.length ?? 0) === 1 && s.requests.some((q: any) => q[7] >= 500 || q.fetchMs >= 500)));
+  };
+  const med = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); return (v[(v.length - 1) >> 1]! + v[v.length >> 1]!) / 2; };
+  const reqMs = (s: any) => s.requests.reduce((n: number, q: any) => n + q.fetchMs, 0);
+
+  test('4 feed against RPC: sequential request time with both feed modes, and both feeds at once as wall time, against the raw samples', () => {
+    const f = finding(4);
+    const session = existsSync(COMPARE_FILES.modes) ? COMPARE_FILES.modes : COMPARE_FILES['same-basis'];
+    const feed = rawRounds(session, 'feed-seq').map(reqMs).sort((a, b) => a - b), rpc = med(rawRounds(session, 'rpc').map(reqMs));
+    const gaps = feed.slice(1).map((x, i) => x / feed[i]!), cut = gaps.indexOf(Math.max(...gaps)) + 1;
+    const feedText = gaps[cut - 1]! > 3 ? `${(med(feed.slice(0, cut)) / 1000).toFixed(1)}–${(med(feed.slice(cut)) / 1000).toFixed(1)} s` : `${(med(feed) / 1000).toFixed(1)} s`;
+    const atOnce = med(rawRounds(COMPARE_FILES.all, 'feed').map(s => s.elapsedMs));
+    expect(f).toStartWith(`${recoveryReference().windows} Base windows, sequential: feed ${feedText}, RPC ${(rpc / 1000).toFixed(1)} s request time; both feeds at once: ${(atOnce / 1000).toFixed(2)} s wall`);
+    for (const [name, file] of Object.entries(COMPARE_FILES)) {
+      if (!existsSync(file)) continue;
+      const d = feedVsRpc(name as keyof typeof COMPARE_FILES);
+      for (const [arm, a] of Object.entries(d.arms)) if (arm !== 'full') expect([name, arm, a.n]).toEqual([name, arm, rawRounds(file, arm).length]);
+    }
+    // A multi-provider arm against the raw samples: the cross-check's median summed request time.
+    expect(feedVsRpc('all').arms['rpc-cross']!.requestMs[0]).toBeCloseTo(med(rawRounds(COMPARE_FILES.all, 'rpc-cross').map(reqMs)), 0);
+  });
+
+  test('the page states each split arm\'s two modes and the median-range legend', () => {
+    const page = renderTables().get('docs/shared-feed.md')!;
+    expect(page).toContain('Median [min–max] over complete rounds.');
+    const b = rawRounds(COMPARE_FILES['same-basis'], 'feed-seq').map(reqMs).sort((x, y) => x - y);
+    const fast = b.filter(x => x < 1000), slow = b.filter(x => x >= 1000);
+    expect(page).toContain(`B one feed host: ${fast.length} of ${b.length} rounds ${(fast[0]! / 1000).toFixed(2)}–${(fast.at(-1)! / 1000).toFixed(2)} s, ${slow.length} ${(slow[0]! / 1000).toFixed(1)}–${(slow.at(-1)! / 1000).toFixed(1)} s`);
+  });
+
+  test('compare samples verify offline; missing host load renders as not recorded; lifetime CPU is named', async () => {
+    for (const file of Object.values(COMPARE_FILES)) if (existsSync(file)) expect(await verify(readFileSync(file, 'utf8'))).toEqual([]);
+    const text = readFileSync(COMPARE_FILES['same-basis'], 'utf8').trim().split('\n').map(l => { const o = JSON.parse(l); delete o.hostLoad; return JSON.stringify(o); }).join('\n');
+    expect(loadNote(summarize(text, 48))).toBe('host load not recorded');
+    expect(loadNote(feedVsRpc('same-basis'))).toContain('lifetime (ps pcpu)');
+    // A one-host round with a request longer than the pacing is not counted, and is listed with that reason.
+    const slow = readFileSync(COMPARE_FILES['same-basis'], 'utf8').trim().split('\n').map((l, i) => {
+      if (i === 0) return l;
+      const o = JSON.parse(l); if (o.label === 'rpc-1') o.requests[3][7] = 900; return JSON.stringify(o);
+    }).join('\n');
+    const rpc = summarize(slow, 48).arms.rpc!;
+    expect(rpc.n).toBe(8);
+    expect(rpc.incomplete).toEqual([{ label: 'rpc-1', stop: 'a request took over 500 ms', observed: 48, differing: [] }]);
+  });
+
+  test('the format search cut cold page bytes by the share the page states', () => {
+    const log = readFileSync('data/shared-feed/autoresearch/feed-bytes.jsonl', 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    const base = log.find((r: any) => r.status === 'baseline').metric, best = Math.min(...log.filter((r: any) => r.status === 'keep').map((r: any) => r.metric));
+    expect(readFileSync('docs/shared-feed.md', 'utf8')).toContain(`${(100 * (1 - best / base)).toFixed(1)}%`);
   });
 
   test('the two remote feeds are byte-identical trees', () => {

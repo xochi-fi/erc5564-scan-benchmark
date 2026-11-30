@@ -1,5 +1,5 @@
 import { mkdtemp, rename, rm } from 'node:fs/promises';
-import { hostname, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { getAnnouncementsForUser } from '@scopelift/stealth-address-sdk';
 import { z } from 'zod';
 import { generateFixture } from '../shared/fixtures.ts';
@@ -27,8 +27,8 @@ type Params = z.infer<typeof paramsSchema>;
 type Row = ReturnType<typeof compact>[number];
 
 const [paramsPath, samplesArg] = Bun.argv.slice(2);
-if (!paramsPath || !/^(bazzite|turing-node-[123])$/.test(hostname())) {
-  throw new Error('Usage on Bazzite or a Turing node: bun run shared-feed:tune PARAMS_JSON [WARM_SAMPLES]');
+if (!paramsPath) {
+  throw new Error('Usage: bun run shared-feed:tune PARAMS_JSON [WARM_SAMPLES]');
 }
 const params = paramsSchema.parse(await Bun.file(paramsPath).json());
 const warmSamples = Number(samplesArg ?? 1);

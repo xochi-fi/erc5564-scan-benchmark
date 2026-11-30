@@ -40,8 +40,10 @@ Shared upstreams can agree falsely: a cross-check misses what both providers dro
 Daybreak returns no announcements in 6,120 successful 2,000-block pages through block 46,544,281. The replay takes the 29 that hold announcements plus five empty controls: 68 windows of 1,000 blocks, 48 receipt-checked announcements ([method](../METHODS.md#rpc-recovery)).
 
 ```sh
+bun x playwright install chromium   # once
+mkdir -p results/rpc-recovery-replay
 bun run rpc-recovery:serve data/rpc-recovery/reference.json results/rpc-recovery-replay
-bun run rpc-recovery "$ORCA_CLI" PAGE_ID data/rpc-recovery/reference.json results/rpc-recovery-replay   # all, live or fixture
+bun run rpc-recovery data/rpc-recovery/reference.json results/rpc-recovery-replay   # all, live or fixture
 bun run rpc-recovery:verify data/rpc-recovery/reference.json results/rpc-recovery-replay > results/rpc-recovery-replay/summary.json
 bun run rpc-recovery:verify data/rpc-recovery/reference.json data/rpc-recovery   # recorded samples
 bun run rpc-recovery:reference results/rpc-recovery-replay/reference-rediscovery.json   # recapture

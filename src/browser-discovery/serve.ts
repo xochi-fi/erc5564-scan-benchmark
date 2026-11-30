@@ -1,6 +1,6 @@
 import { generateFixture } from '../shared/fixtures.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { origin, scope } from './config.ts';
+import { origin, replay, scope } from './config.ts';
 import type { Input, RawLog } from './browser.ts';
 
 const output = Bun.argv[2];
@@ -59,4 +59,20 @@ Bun.serve({
     }
   },
 });
-console.log(origin);
+// Replay of the first reference capture: chain id, the pinned head and every log it returned, filtered by range.
+const capture = (await Bun.file('data/browser-discovery/reference.json').json()).captures[0] as { requests: { request: { method: string }; body: string }[] };
+const answer = (method: string) => capture.requests.filter(q => q.request.method === method).map(q => JSON.parse(q.body).result);
+const [chainId] = answer('eth_chainId'), [headBlock] = answer('eth_getBlockByNumber');
+const logs = answer('eth_getLogs').flat() as RawLog[];
+const cors = { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' };
+Bun.serve({
+  hostname: '127.0.0.1', port: Number(new URL(replay).port),
+  async fetch(request) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const { id, method, params } = await request.json() as { id: number; method: string; params: any[] };
+    const range = (p: { fromBlock: string; toBlock: string }) => logs.filter(l => Number(l.blockNumber) >= Number(p.fromBlock) && Number(l.blockNumber) <= Number(p.toBlock));
+    const result = method === 'eth_chainId' ? chainId : method === 'eth_getBlockByNumber' ? headBlock : method === 'eth_getLogs' ? range(params[0]) : null;
+    return Response.json({ jsonrpc: '2.0', id, result }, { headers: cors });
+  },
+});
+console.log(origin, replay);

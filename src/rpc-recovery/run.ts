@@ -1,28 +1,22 @@
 import { readFile } from 'node:fs/promises';
+import { openPage } from '../shared/page.ts';
 import { control, origin, rpc, scope, type Window } from './config.ts';
 
-const [cli, page, referencePath, output, suite = 'all'] = Bun.argv.slice(2);
-if (!cli || !page || !referencePath || !output || !['all', 'live', 'fixture'].includes(suite)) {
-  throw new Error('Usage: bun run rpc-recovery ORCA_CLI PAGE REFERENCE_JSON OUTPUT_DIR [all|live|fixture]');
+const [referencePath, output, suite = 'all'] = Bun.argv.slice(2);
+if (!referencePath || !output || !['all', 'live', 'fixture'].includes(suite)) {
+  throw new Error('Usage: bun run rpc-recovery REFERENCE_JSON OUTPUT_DIR [all|live|fixture]');
 }
 const { agreed, headHash, identities, windows } = await Bun.file(referencePath).json() as {
   agreed: boolean; headHash: string; identities: string[]; windows: Window[];
 };
 if (!agreed || identities.length !== 48) throw new Error('Need the corroborated 48-log reference');
 const reference = { headHash, identities, windows };
-function evaluate(expression: string) {
-  const result = Bun.spawnSync([cli!, 'eval', '--page', page!, '--expect-url', `${origin}/`, '--expression', expression, '--json']);
-  if (result.exitCode !== 0) throw new Error(result.stdout.toString() || result.stderr.toString());
-  try {
-    return JSON.parse(result.stdout.toString()).result.result;
-  } catch (error) {
-    throw new Error('Invalid Orca eval output: ' + result.stdout.toString() + result.stderr.toString(), { cause: error });
-  }
-}
+const page = await openPage(`${origin}/`);
+const evaluate = (expression: string) => page.evaluate(expression) as Promise<any>;
 const readControlEvents = async (): Promise<{ path: string; method: string }[]> =>
   await (await fetch(`${origin}/control-events`)).json() as { path: string; method: string }[];
 const priorControlEvents = (await readControlEvents()).length;
-const controls = JSON.parse(evaluate(`recovery.controls(${JSON.stringify(control)}).then(JSON.stringify)`));
+const controls = JSON.parse(await evaluate(`recovery.controls(${JSON.stringify(control)}).then(JSON.stringify)`));
 const controlEvents = (await readControlEvents()).slice(priorControlEvents);
 const methods = (path: string) => controlEvents.filter(event => event.path === path).map(event => event.method);
 if (controls[0]?.status !== 200 || controls[1]?.error?.kind !== 'fetch-rejection' ||
@@ -32,7 +26,7 @@ if (controls[0]?.status !== 200 || controls[1]?.error?.kind !== 'fetch-rejection
 }
 const revision = Bun.spawnSync(['git', 'rev-parse', 'HEAD']).stdout.toString().trim();
 await Bun.write(`${output}/run-${suite}.json`, JSON.stringify({
-  suite, scope, controls, controlEvents, revision, startedAt: new Date().toISOString(),
+  suite, scope, controls, controlEvents, revision, driver: page.driver, startedAt: new Date().toISOString(),
 }, null, 2));
 
 const originalWindows = [...new Set(windows.map(({ from }) => scope.start +
@@ -60,7 +54,7 @@ for (const sample of [...(suite === 'fixture' ? [] : liveCases), ...(suite === '
   const filename = `${sample.name}-${sample.mode}.json`;
   const file = Bun.file(`${output}/${filename}`);
   if (await file.exists()) throw new Error(`Sample already exists: ${filename}`);
-  evaluate(`(() => {
+  await evaluate(`(() => {
     globalThis.recoveryFailure = null;
     recovery.run(${JSON.stringify(sample)}).then(async result => {
       const saved = await fetch('/samples/${filename}', { method: 'POST', body: JSON.stringify(result) });
@@ -71,7 +65,7 @@ for (const sample of [...(suite === 'fixture' ? [] : liveCases), ...(suite === '
   const deadline = Date.now() + 240_000;
   while (!await file.exists()) {
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${filename}`);
-    const error = evaluate('globalThis.recoveryFailure ?? "in progress"');
+    const error = await evaluate('globalThis.recoveryFailure ?? "in progress"');
     if (error !== 'in progress') throw new Error(`${filename}: ${error}`);
     await Bun.sleep(750);
   }
@@ -79,3 +73,4 @@ for (const sample of [...(suite === 'fixture' ? [] : liveCases), ...(suite === '
     JSON.parse(await readFile(`${output}/${filename}`, 'utf8'));
   console.log(filename, JSON.stringify({ reachedEnd, initialNext, stop, requestCount, missing: missing.length, catchUpMs, extra: extra.length }));
 }
+await page.close();

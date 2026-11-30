@@ -27,7 +27,7 @@
     "shared-feed:tune": "bun run src/shared-feed/tune.ts",
     "shared-feed:static": "bun run src/shared-feed/static.ts",
     "shared-feed:remote": "bun run src/shared-feed/remote.ts",
-    "shared-feed:remote-verify": "bun run src/shared-feed/remote-verify.ts",
+    "shared-feed:compare": "bun run src/shared-feed/compare.ts",
     "feed:build-a": "bun run src/feed/build-a.ts",
     "feed:build-b": "bun run src/feed/build-b.ts",
     "feed:verify": "bun run src/feed/verify.ts",
@@ -72,6 +72,7 @@
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
+    "playwright": "1.57.0",
     "typescript": "7.0.2"
   },
   "trustedDependencies": [

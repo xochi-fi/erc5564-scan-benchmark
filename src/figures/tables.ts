@@ -1,7 +1,7 @@
 // `bun run tables`: regenerates result tables from data/ and writes them between
 // `<!-- generated:NAME -->` and `<!-- /generated:NAME -->` markers in docs/*.md.
 // Pass --check to fail instead of writing when a file would change.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, num, pagedRepeat, pagedSingle, readCsv, readJson,
@@ -12,6 +12,8 @@ import {
   backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS, feedVsRpc, fourthProvider, compareRounds, modes, COMPARE_FILES,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
+import { DRAFT } from '../scheme3/scheme3.ts';
+import { feedBytes } from '../scheme3/feed-bytes.ts';
 import { FRESHNESS_CHAINS } from '../freshness/run.ts';
 import { ARMS } from '../shared-feed/compare.ts';
 import type { Request } from '../shared-feed/remote-format.ts';
@@ -159,6 +161,42 @@ function scanEnginesRuns() {
   const phone = phoneRun();
   return [...runtimes.map(r => `Runtime: ${r} (${jsEngine(r)}), ${days(...rows.filter(x => x.runtime === r).map(x => x.startedAt))}; the SDK and noble rows use \`@noble/secp256k1\` ${noble}. Runs per cell and host: ${per(r)}.`),
     `The README's ${phone.name} rate is ${phone.browser} (${jsEngine(phone.browser, phone.os)}), n=${phone.sdkRuns} at ${kilo(phone.sdkCount)}, ${phone.day} ([device bench](device-bench.md)).`].join('\n\n');
+}
+
+// ---- ERC-8441 scheme 3 ---------------------------------------------------------
+
+const S3_ENGINES: Record<string, string> = { js: '@noble/curves 1.9.1 + @noble/post-quantum 0.7.1', wasm: 'tiny-secp256k1 + liboqs-js 0.15.1 (WASM)', native: 'secp256k1 N-API + node:crypto (OpenSSL 3.5)', rust: 'Rust reference 9e05321 (k256, ml-kem 0.3)' };
+function scheme3Rows() {
+  const base = 'data/scheme3/runs';
+  return readdirSync(`${ROOT}${base}`).flatMap(host => readFileSync(`${ROOT}${base}/${host}/samples.jsonl`, 'utf8').trim().split('\n').map(l => ({ host, ...JSON.parse(l) })));
+}
+function scheme3Table() {
+  const rows = scheme3Rows();
+  const rate = (host: string, runtime: string, engine: string, scheme: number) => {
+    const xs = rows.filter(r => r.host === host && r.runtime === runtime && r.engine === engine && r.scheme === scheme);
+    if (xs.some(r => !r.verified)) throw new Error('scheme3: unverified sample');
+    return xs.length ? { ms: median(['zero', 'sparse'].map(c => median(xs.filter(r => r.case === c).map(r => r.msPerAnnouncement))!).filter(x => x != null))!, n: xs.length } : null;
+  };
+  const keys = [...new Set(rows.map(r => JSON.stringify([r.host, r.runtime, r.engine])))].map(k => JSON.parse(k) as [string, string, string]);
+  const order = (k: [string, string, string]) => [k[0], k[1].startsWith('rust') ? 'z' : k[1], Object.keys(S3_ENGINES).indexOf(k[2])].join('|');
+  return table(['Host', 'Runtime', 'Engine', 'Scheme 1, µs', 'Scheme 3, µs', 'Scheme 3 / 1', 'Samples'], ['l', 'l', 'l', 'r', 'r', 'r', 'r'],
+    keys.sort((a, b) => order(a).localeCompare(order(b))).map(([host, runtime, engine]) => {
+      const one = rate(host, runtime, engine, 1), three = rate(host, runtime, engine, 3)!;
+      return [hostName(host), engine === 'rust' ? 'Rust 1.91, release' : runtime.replace(/ \(V8 [^)]*\)/, '').replace(/^\w/, (c: string) => c.toUpperCase()), S3_ENGINES[engine]!, one ? fixed(one.ms * 1e3, 1) : '-', fixed(three.ms * 1e3, 1),
+        one ? `${fixed(three.ms / one.ms, 2)}×` : '-', `${one ? one.n : 0} / ${three.n}`];
+    })) + `\n\nDraft ${DRAFT.split('@')[1]!.slice(0, 7)} (${DRAFT}), measured 2026-11-29 to 30 UTC; 10k zero and sparse fixtures, 3 fresh processes each; scheme 1 on the pinned [scan-cost](scan-cost.md) fixtures. JS engines hold the expanded decapsulation key; the Rust reference expands it from (d, z) per announcement, as its scanner does. Bun has no native ML-KEM.`;
+}
+function scheme3Facts() {
+  const b = feedBytes();
+  const budget = 60e6, cpu = 180;
+  const a76 = scheme3Rows().filter(r => r.host.startsWith('turing') && r.scheme === 3);
+  const best = (pred: (r: any) => boolean) => median(a76.filter(pred).map(r => r.msPerAnnouncement))!;
+  const js = best(r => r.engine === 'js' && r.runtime.startsWith('bun')), fast = Math.min(...['native', 'rust'].map(e => best(r => r.engine === e)).filter(Number.isFinite));
+  return [
+    `- A scheme-3 announcement takes ${fixed(b.synthetic.raw, 0)} B raw and ${fixed(b.synthetic.gzip, 0)} B gzip in the [feed format](feed-format.md) (${b.synthetic.rows} seeded rows), against ${fixed(b.scheme1.raw, 0)} and ${fixed(b.scheme1.gzip, 0)} B for scheme 1 (${b.scheme1.rows} Ethereum rows). The 60 MB [feed budget](../METHODS.md#decision-budgets) at 2 × raw falls from ~${fixed(budget / 2 / b.scheme1.raw / 1e3, 0)}k to ~${fixed(budget / 2 / b.synthetic.raw / 1e3, 0)}k a day; the 3-minute Cortex-A76 CPU budget covers ~${fixed(cpu / js, 0)}k a day in pure JS (Bun) and ~${fixed(cpu / fast, 0)}k natively.`,
+    `- The draft has no cheaper prefilter. Its view tag hashes the hybrid secret, so every announcement costs one ECDH and one decapsulation (§2.5, Rationale); a tag from the ECDH half alone would skip the KEM, but a quantum adversary could compute it.`,
+    `- Sepolia feed A holds ${b.real.rows} scheme-3 announcements of 1,122 B (${fixed(b.real.raw, 0)} B raw in the feed) in the superseded layout (${b.realLayout[0]}-byte \`ephemeralPubKey\`, ${b.realLayout[1]}-byte metadata, vector V3-08), which a scanner of this draft skips; [sender lookup](sender-lookup.md) holds 4 scheme-3 registrations of 1,250 B.`,
+  ].join('\n');
 }
 
 // ---- paged discovery ----------------------------------------------------------
@@ -1110,6 +1148,8 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'js-engines': ['docs/js-engines.md', jsEnginesTable],
   'js-engines-facts': ['docs/js-engines.md', jsEnginesFacts],
   'scan-engines-runs': ['docs/scan-cost.md', scanEnginesRuns],
+  scheme3: ['docs/scheme3.md', scheme3Table],
+  'scheme3-facts': ['docs/scheme3.md', scheme3Facts],
   'paged-cold': ['docs/paged-discovery.md', pagedColdTable],
   'paged-catchup': ['docs/paged-discovery.md', pagedCatchupTable],
   'chain-volume': ['docs/chain-volume.md', chainVolumeTable],

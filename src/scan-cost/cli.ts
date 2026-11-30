@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +23,10 @@ Usage: bun run bench [options]
   --cases zero,sparse        Generate no-match and/or sparse-match fixtures
   --match-every 1000          Sparse fixture matches indices 0, 1000, ...
   --engines sdk,crypto       sdk: public SDK wrapper; crypto: SDK checkStealthAddress loop;
-                             noble, wasm, native: the same check on @noble/secp256k1,
-                             tiny-secp256k1 (WASM libsecp256k1) or secp256k1 (N-API libsecp256k1)
+                             noble, curves, wasm, native: the same check on @noble/secp256k1,
+                             @noble/curves, tiny-secp256k1 (WASM libsecp256k1) or secp256k1 (N-API)
+  --view-tag on,off          off: noble/curves/wasm/native derive every address, one thread
+  --runtime PATH             bun (default) or a node binary, run with --expose-gc
   --threads 1                Comma-separated Bun worker-thread counts for noble/wasm/native
                              full scans; 1 scans in the main thread
   --reuse-fixtures DIR       Comma-separated directories holding <count>-<case>/ fixtures;
@@ -62,6 +65,8 @@ function parseOptions() {
       'match-every': { type: 'string', default: '1000' },
       engines: { type: 'string', default: 'sdk,crypto' },
       threads: { type: 'string', default: '1' },
+      'view-tag': { type: 'string', default: 'on' },
+      runtime: { type: 'string' },
       'reuse-fixtures': { type: 'string' },
       modes: { type: 'string', default: 'full,incremental' },
       'batch-size': { type: 'string', default: '1000' },
@@ -79,6 +84,8 @@ function parseOptions() {
     matchEvery: integer.parse(values['match-every']),
     engines: choices<Engine>(values.engines, ENGINES, 'engines'),
     threads: [...new Set(values.threads.split(',').map(value => integer.max(64).parse(value.trim())))],
+    viewTags: choices(values['view-tag'], ['on', 'off'], 'view-tag').map(value => value === 'on'),
+    runtime: values.runtime === undefined ? process.execPath : resolve(values.runtime),
     reuseFixtures: values['reuse-fixtures']?.split(',').filter(Boolean).map(path => resolve(path)) ?? null,
     modes: choices(values.modes, ['full', 'incremental'], 'modes'),
     batchSize: integer.parse(values['batch-size']),
@@ -97,6 +104,7 @@ const sampleSchema = z.object({
   engine: z.enum(ENGINES),
   mode: z.enum(['full', 'incremental']),
   threads: integer,
+  viewTag: z.boolean(),
   count: integer,
   matchEvery: nonnegativeInteger,
   matches: nonnegativeInteger,
@@ -108,8 +116,18 @@ const sampleSchema = z.object({
 }).passthrough();
 type Sample = z.infer<typeof sampleSchema>;
 
-async function launchWorker(options: WorkerOptions): Promise<Sample> {
-  const child = Bun.spawn([process.execPath, join(root, 'src', 'shared', 'worker.ts'), JSON.stringify(options)], {
+/** Pages swapped in and out since boot (Linux), or null. */
+function swapPages(): number | null {
+  try {
+    return readFileSync('/proc/vmstat', 'utf8').split('\n').filter(l => /^pswp(in|out) /.test(l)).reduce((n, l) => n + Number(l.split(' ')[1]), 0);
+  } catch { return null; }
+}
+
+const isNode = (runtime: string) => /(^|\/)node[^/]*$/.test(runtime);
+
+async function launchWorker(runtime: string, options: WorkerOptions): Promise<Sample> {
+  const args = isNode(runtime) ? [runtime, '--expose-gc', '--disable-warning=ExperimentalWarning', '--import', join(root, 'src', 'shared', 'node-resolve.mjs')] : [runtime];
+  const child = Bun.spawn([...args, join(root, 'src', 'shared', 'worker.ts'), JSON.stringify(options)], {
     cwd: root,
     stdout: 'pipe',
     stderr: 'pipe',
@@ -129,7 +147,7 @@ async function launchWorker(options: WorkerOptions): Promise<Sample> {
 function summarize(samples: Sample[]) {
   const groups = new Map<string, Sample[]>();
   for (const sample of samples) {
-    const key = JSON.stringify([sample.count, sample.matchEvery, sample.engine, sample.mode, sample.threads]);
+    const key = JSON.stringify([sample.count, sample.matchEvery, sample.engine, sample.mode, sample.threads, sample.viewTag]);
     const group = groups.get(key);
     if (group) group.push(sample);
     else groups.set(key, [sample]);
@@ -146,6 +164,7 @@ function summarize(samples: Sample[]) {
       engine: first.engine,
       mode: first.mode,
       threads: first.threads,
+      viewTag: first.viewTag,
       matches: first.matches,
       samples: group.length,
       medianMs: Number(median.toFixed(3)),
@@ -198,24 +217,30 @@ async function main() {
         for (const mode of options.modes) {
           const threadCounts = (FAST_ENGINES as readonly string[]).includes(engine) && mode === 'full' ? options.threads : [1];
           for (const threads of threadCounts) {
+          for (const viewTag of options.viewTags) {
+          if (!viewTag && (threads !== 1 || !(FAST_ENGINES as readonly string[]).includes(engine))) continue;
           for (let repetition = 1; repetition <= options.repetitions; repetition += 1) {
-            console.error(`Scanning ${count} ${fixtureCase}: ${engine}/${mode}/${threads}t (${repetition}/${options.repetitions})`);
-            const sample = await launchWorker({
+            console.error(`Scanning ${count} ${fixtureCase}: ${engine}/${mode}/${threads}t${viewTag ? '' : '/no-view-tag'} (${repetition}/${options.repetitions})`);
+            const swapBefore = swapPages();
+            const sample = await launchWorker(options.runtime, {
               fixtureDir,
               engine,
               batchSize: mode === 'full' ? 0 : options.batchSize,
               warmupCount: options.warmupCount,
               repetition,
               threads,
+              viewTag,
             });
             if (sample.count !== count || sample.matchEvery !== manifest.matchEvery
               || sample.engine !== engine || sample.mode !== mode || sample.threads !== threads
-              || sample.repetition !== repetition || sample.fixtureSha256 !== manifest.fixtureSha256
+              || sample.viewTag !== viewTag || sample.repetition !== repetition || sample.fixtureSha256 !== manifest.fixtureSha256
               || sample.matches !== manifest.expectedIndices.length) {
               throw new Error('Worker result does not match the requested fixture and scenario');
             }
+            const swapped = swapBefore === null ? null : swapPages()! - swapBefore;
             samples.push(sample);
-            await appendFile(join(options.output, 'samples.jsonl'), `${JSON.stringify(sample)}\n`);
+            await appendFile(join(options.output, 'samples.jsonl'), `${JSON.stringify({ ...sample, swapPagesDuringSample: swapped })}\n`);
+          }
           }
           }
         }
@@ -230,6 +255,7 @@ async function main() {
     engine: row.engine,
     mode: row.mode,
     threads: row.threads,
+    'view tag': row.viewTag,
     matches: row.matches,
     runs: row.samples,
     'median ms': row.medianMs,

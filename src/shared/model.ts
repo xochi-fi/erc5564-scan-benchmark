@@ -34,7 +34,7 @@ export interface LoadedFixture {
   fixtureBytes: number;
 }
 
-export type Engine = 'sdk' | 'crypto' | 'noble' | 'wasm' | 'native';
+export type Engine = 'sdk' | 'crypto' | 'noble' | 'curves' | 'wasm' | 'native';
 
 export interface WorkerOptions {
   fixtureDir: string;
@@ -44,6 +44,8 @@ export interface WorkerOptions {
   repetition: number;
   /** Bun worker threads for a fast engine; 1 scans in the main thread. */
   threads?: number;
+  /** false: a fast engine derives every address (no view-tag skip). */
+  viewTag?: boolean;
 }
 
 export interface MemorySnapshot {
@@ -69,6 +71,7 @@ export interface BenchmarkSample {
   mode: 'full' | 'incremental';
   batchSize: number;
   threads: number;
+  viewTag: boolean;
   /** Starting the threads and copying their slices, outside scanMs. */
   threadSetupMs: number;
   warmupCount: number;
@@ -84,7 +87,8 @@ export interface BenchmarkSample {
   processLifetimePeakRssBytes: number;
   verified: true;
   environment: {
-    bun: string;
+    runtime: string;
+    bun: string | null;
     node: string;
     platform: string;
     arch: string;

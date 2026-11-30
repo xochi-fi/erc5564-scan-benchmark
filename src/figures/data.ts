@@ -269,14 +269,15 @@ export interface EngineRow {
 export const HOST_RUNTIME = 'Bun';
 /** A sample's runtime by name: its `runtime` field ("node 26.13.1"), else Bun when only Bun's version is recorded. */
 export function sampleRuntime(s: { runtime?: string; environment?: Record<string, unknown> }): string {
-  const name = s.runtime?.split(' ')[0]?.toLowerCase() ?? (s.environment?.bun ? 'bun' : null);
+  const recorded = s.runtime ?? (typeof s.environment?.runtime === 'string' ? s.environment.runtime : undefined);
+  const name = recorded?.split(' ')[0]?.toLowerCase() ?? (s.environment?.bun ? 'bun' : null);
   const known: Record<string, string> = { bun: 'Bun', node: 'Node', deno: 'Deno' };
   if (!name || !known[name]) throw new Error(`scan-engines: runtime not recorded or unknown: ${JSON.stringify(s.runtime ?? s.environment)}`);
   return known[name]!;
 }
-/** Every recorded scan-engine scenario, from each run's samples.jsonl. */
+/** Every recorded scan-engine scenario, from each run's samples.jsonl, and the Node LTS rows of the runtime runs. */
 export function scanEngines(): EngineRow[] {
-  return ENGINE_HOSTS.flatMap(host => ENGINE_RUNS.flatMap(run => {
+  return [...ENGINE_HOSTS.flatMap(host => ENGINE_RUNS.flatMap(run => {
     const runInfo = readJson(`data/scan-cost/engines/${host}/${run}/run.json`);
     const samples = readFileSync(path(`data/scan-cost/engines/${host}/${run}/samples.jsonl`), 'utf8').trim().split('\n').map(l => JSON.parse(l));
     const groups = new Map<string, any[]>();
@@ -294,7 +295,47 @@ export function scanEngines(): EngineRow[] {
         cpuMsMedian: median(group.map(s => (s.cpuUserMs as number) + (s.cpuSystemMs as number)))!,
       } as EngineRow;
     });
+  })), ...runtimeEngines().filter(r => r.runtime === 'Node' && r.version === NODE_LTS && r.viewTag).map(r => ({
+    host: r.host, run: `runtimes/${r.run}`, runtime: r.runtime, count: r.count, case: r.case, engine: r.engine, threads: 1,
+    samples: r.samples, medianMs: r.medianMs, minMs: r.minMs, maxMs: r.maxMs, startedAt: r.startedAt, cpuMsMedian: r.cpuMsMedian,
+  }))];
+}
+
+export interface RuntimeRow {
+  host: string; run: string; runtime: 'Bun' | 'Node'; version: string; engine: string; viewTag: boolean; count: number; case: 'zero' | 'sparse';
+  samples: number; medianMs: number; minMs: number; maxMs: number; cpuMsMedian: number; startedAt: string; swapPages: number;
+}
+/** Node LTS, the V8 runtime the headline rows use. */
+export const NODE_LTS = '26.13.1';
+/** Pinned runs under a chosen runtime (scripts/runtime-engines.sh), one row per runtime, engine, view tag and fixture. */
+export function runtimeEngines(): RuntimeRow[] {
+  const base = 'data/scan-cost/runtimes';
+  return readdirSync(path(base)).flatMap(host => readdirSync(path(`${base}/${host}`)).flatMap(run => {
+    // Samples carry their own swap count; the first runs only the whole run's.
+    const runSwap = Number(/: (\d+)/.exec(readFileSync(path(`${base}/${host}/${run}/SWAP.txt`), 'utf8'))![1]);
+    const startedAt = readJson(`${base}/${host}/${run}/engines/run.json`).startedAt as string;
+    const groups = new Map<string, any[]>();
+    for (const l of readFileSync(path(`${base}/${host}/${run}/engines/samples.jsonl`), 'utf8').trim().split('\n')) {
+      const s = JSON.parse(l);
+      if (s.verified !== true) throw new Error(`runtime-engines: unverified sample in ${host}/${run}`);
+      const key = JSON.stringify([s.environment.runtime, s.engine, s.viewTag, s.count, s.matchEvery]);
+      groups.set(key, [...(groups.get(key) ?? []), s]);
+    }
+    return [...groups.values()].map(group => {
+      const first = group[0]!, version = String(first.environment.runtime).split(' ')[1]!;
+      const times = spreadOf(group.map(s => s.scanMs as number));
+      return { host, run, runtime: sampleRuntime(first) as RuntimeRow['runtime'], version, engine: first.engine, viewTag: first.viewTag, count: first.count,
+        case: first.matchEvery === 0 ? 'zero' : 'sparse', samples: group.length, medianMs: times.median, minMs: times.min, maxMs: times.max, startedAt,
+        cpuMsMedian: median(group.map(s => (s.cpuUserMs as number) + (s.cpuSystemMs as number)))!,
+        swapPages: group.some(s => s.swapPagesDuringSample === undefined) ? runSwap : group.reduce((n, s) => n + s.swapPagesDuringSample, 0) } as RuntimeRow;
+    });
   }));
+}
+/** Seconds per announcement under one runtime version: the median over its zero and sparse fixtures, of one size if given. */
+export function runtimeRate(rows: readonly RuntimeRow[], host: string, runtime: string, version: string, engine: string, viewTag = true, count?: number): number | null {
+  const values = rows.filter(r => r.host === host && r.runtime === runtime && r.version === version && r.engine === engine && r.viewTag === viewTag && (count === undefined || r.count === count))
+    .map(r => r.medianMs / 1000 / r.count);
+  return values.length === 0 ? null : median(values)!;
 }
 
 /** Seconds per announcement for one engine and thread count in one runtime: the median over its 100k and 1M, zero and sparse scans. */

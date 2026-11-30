@@ -4,7 +4,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 
 | Directory | Contents |
 | --- | --- |
-| [scan-cost/](scan-cost/) | [Scan cost](../docs/scan-cost.md): results, controls, profiles and M1 sweeps |
+| [scan-cost/](scan-cost/) | [Scan cost](../docs/scan-cost.md): results, controls, profiles and M1 sweeps; `runtimes/`, the Node and Bun runs of [JavaScript engines](../docs/js-engines.md), and the outside rates it compares |
 | [paged-discovery/](paged-discovery/) | [Paged discovery](../docs/paged-discovery.md): per-host runs, the repeat and single-run CSVs |
 | [chain-volume/](chain-volume/) | [Chain volume](../docs/chain-volume.md): probes, retrievals, rechecks and weekly refreshes |
 | [browser-discovery/](browser-discovery/) | [Browser discovery](../docs/browser-discovery.md): browser samples and their reference |
@@ -13,7 +13,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [stealth-gas/](stealth-gas/) | [Stealth gas](../docs/stealth-gas.md): per-chain gas, spend counts per route and linkage rule (no addresses) and the block times of their heads, Umbra token and ETH summaries and the live Sepolia runs |
 | [omission-cause/](omission-cause/) | [Omission cause](../docs/omission-cause.md): per-chain query answers |
 | [freshness/](freshness/) | [Freshness](../docs/freshness.md): per-chain header samples and the published feed's lag |
-| [device-bench/](device-bench/) | [Device bench](../docs/device-bench.md): accepted submissions; `proxy/`, Cortex-A76 runs |
+| [device-bench/](device-bench/) | [Device bench](../docs/device-bench.md): accepted submissions; `proxy/`, Cortex-A76 runs in Bun and Hermes |
 | [real-announcements/](real-announcements/) | [Real announcements](../docs/real-announcements.md): engine results and timings |
 | [sender-lookup/](sender-lookup/) | [Sender lookup](../docs/sender-lookup.md): per-chain summary, registrations and endpoint verdicts |
 | [name-lookup/](name-lookup/) | [Name lookup](../docs/name-lookup.md): census counts with their weekly history, lookup verdicts per endpoint |

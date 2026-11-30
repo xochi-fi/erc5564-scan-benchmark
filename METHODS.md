@@ -139,7 +139,8 @@ bun x playwright install chromium   # once
 | All | A fresh Bun process per run, fixed order; `scanMs` is one scan with allocation and GC, after loading |
 | `sdk` | Unmodified `getAnnouncementsForUser`, no sender filter or client |
 | `crypto` | `checkStealthAddress`: ECDH and hash, then the view tag |
-| `noble`, `wasm`, `native` | The same check ([`engines.ts`](src/shared/engines.ts)) on `@noble/secp256k1` 2.3.0 (the SDK's curve), `tiny-secp256k1` 2.2.5 (WASM) or `secp256k1` 5.0.2 (N-API); keccak256 from `@noble/hashes` 1.8.0 |
+| `noble`, `curves`, `wasm`, `native` | The same check ([`engines.ts`](src/shared/engines.ts)) on `@noble/secp256k1` 2.3.0 (the SDK's curve), `@noble/curves` 1.9.1 (as in outside JS figures), `tiny-secp256k1` 2.2.5 (WASM) or `secp256k1` 5.0.2 (N-API); keccak256 from `@noble/hashes` 1.8.0 |
+| `--view-tag off` | A fast engine derives every address, as a contract without view tags (Umbra) requires |
 | threads | 2 or 4 Bun workers, one slice each; setup (`threadSetupMs`) outside `scanMs` |
 | `full`, `incremental` | The whole array once (lost checkpoint, retained keys), or contiguous batches |
 | `processLifetimePeakRssBytes`, `syntheticRpcResponseBytes` | Includes imports; the uncompressed `{"jsonrpc":"2.0","id":1,"result":[...rawLogs]}` |
@@ -151,6 +152,18 @@ bun x playwright install chromium   # once
 | `scripts/scan-engines.sh bazzite\|turing\|smoke` | Pinned run of every engine and thread count between 100k `crypto` controls; `scripts/record-scan-engines.sh RUN LABEL` records it |
 | `REUSE_FIXTURES` | Fixture directories, SHA256-checked |
 | `secp256k1` addon | x86-64: prebuild. aarch64: built by `bun install` (`trustedDependencies`) |
+
+### Runtimes
+
+| Item | Rule |
+| --- | --- |
+| Runner | `scripts/runtime-engines.sh`: a 100k Bun `crypto` control before and after, between them one runtime's engines, 3 fresh processes per engine and fixture |
+| Node | Official 22.23.5, 24.22.3 and 26.13.1 (LTS) Linux tarballs, SHASUMS256-checked; `--expose-gc`; [`node-resolve.mjs`](src/shared/node-resolve.mjs) adds the `.js` the SDK's ESM build omits |
+| Fixtures | i7-13700K: 100k zero and sparse. Cortex-A76 node 1: 10k zero and sparse, and 100k zero for the SDK under Node 26 |
+| Gate | Waits for 8 GiB available (4 GiB on node 1), at most 100 swap pages/s over 10 s and memory PSI avg60 at most 1.0, never overridden |
+| Accepted | A run counts when both controls sit within 5% of 480 µs (i7-13700K) or 1.76 ms (Cortex-A76 node 1). Four i7 runs that missed it were rerun; the Node 24 SDK cell, whose sparse samples swapped up to 87k pages and ran 11% slow, was rerun alone. Each sample keeps its swap count |
+| Chromium | Playwright 1.61.1's headless Chromium 149.0.7827.55 in `mcr.microsoft.com/playwright:v1.61.1-noble`, [`browser-run.mjs`](src/device-bench/browser-run.mjs) on the page from `device-bench:serve`, `taskset -c 0,2,4,6`, 3 full runs |
+| Hermes | [facebook/hermes](https://github.com/facebook/hermes/tree/68272abc6b3079246c1972be443f595be07dde08) `260318099.0.0-stable` (React Native 0.88.1 ships `hermes-compiler` 260318099.0.5), Release, no JIT (`HERMESVM_ALLOW_JIT=0`, the default); the page's scan and fixture bundled by [`hermes.ts`](src/device-bench/hermes.ts), `hermesc -O -Xasync-generators`; Cortex-A76 node 3, `taskset -c 4-7` |
 
 ### Profiling
 

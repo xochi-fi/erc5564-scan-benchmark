@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "sdkVersion": "1.0.0-beta.5",
+  "sdkCommit": "88bcc27c3b6163080ee18f330dfd6336dc8bd2e2",
+  "startedAt": "2026-11-29T21:52:20.346Z",
+  "options": {
+    "sizes": [
+      10000
+    ],
+    "cases": [
+      "zero",
+      "sparse"
+    ],
+    "matchEvery": 1000,
+    "engines": [
+      "sdk",
+      "curves",
+      "wasm",
+      "native"
+    ],
+    "threads": [
+      1
+    ],
+    "viewTags": [
+      true
+    ],
+    "runtime": "~/erc5564-v8/node/node-v22.23.5-linux-arm64/bin/node",
+    "reuseFixtures": [
+      "~/erc5564-v8/repo/work/fixtures"
+    ],
+    "modes": [
+      "full"
+    ],
+    "batchSize": 1000,
+    "repetitions": 3,
+    "warmupCount": 0,
+    "seed": "erc5564-scan-v1",
+    "output": "~/erc5564-v8/repo/results/runtime-engines/turing-node-1-node22-a-20261129T214853Z/engines"
+  }
+}

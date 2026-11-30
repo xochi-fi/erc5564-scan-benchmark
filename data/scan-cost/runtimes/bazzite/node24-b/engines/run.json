@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "sdkVersion": "1.0.0-beta.5",
+  "sdkCommit": "88bcc27c3b6163080ee18f330dfd6336dc8bd2e2",
+  "startedAt": "2026-11-30T00:03:52.116Z",
+  "options": {
+    "sizes": [
+      100000
+    ],
+    "cases": [
+      "zero",
+      "sparse"
+    ],
+    "matchEvery": 1000,
+    "engines": [
+      "curves"
+    ],
+    "threads": [
+      1
+    ],
+    "viewTags": [
+      true
+    ],
+    "runtime": "~/orca/workspaces/erc5564-scan-benchmark/v8-scheme3/.runtime/node-24.22.3/bin/node",
+    "reuseFixtures": [
+      "~/orca/workspaces/erc5564-scan-benchmark/v8-scheme3/work/fixtures"
+    ],
+    "modes": [
+      "full"
+    ],
+    "batchSize": 1000,
+    "repetitions": 3,
+    "warmupCount": 0,
+    "seed": "erc5564-scan-v1",
+    "output": "~/orca/workspaces/erc5564-scan-benchmark/v8-scheme3/results/runtime-engines/bazzite-node24-b-20261130T000249Z/engines"
+  }
+}

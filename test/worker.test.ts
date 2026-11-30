@@ -172,3 +172,12 @@ describe('multi-threaded scan', () => {
     }
   });
 });
+
+describe('no-view-tag control', () => {
+  for (const engine of FAST_ENGINES) {
+    test(`${engine} derives every address and finds the same matches`, async () => {
+      const actual = await scanAnnouncements(sparse.announcements, sparse.manifest.recipient, engine, 0, false);
+      expect(() => assertMatches(actual, expectedMatches(sparse).map(announcementIdentity))).not.toThrow();
+    });
+  }
+});

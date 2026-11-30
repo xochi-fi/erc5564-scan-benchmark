@@ -13,7 +13,7 @@ describe('figures and tables', () => {
   test('every table renders from recorded data', () => {
     const files = renderTables();
     expect([...files.keys()].sort()).toEqual(
-      ['README.md', 'docs/browser-discovery.md', 'docs/chain-volume.md', 'docs/device-bench.md', 'docs/feed-format.md', 'docs/freshness.md', 'docs/name-lookup.md', 'docs/omission-cause.md', 'docs/paged-discovery.md', 'docs/real-announcements.md', 'docs/rpc-recovery.md', 'docs/scan-cost.md', 'docs/seed-recovery.md', 'docs/sender-lookup.md', 'docs/shared-feed.md', 'docs/spam-cost.md', 'docs/stealth-gas.md']);
+      ['README.md', 'docs/browser-discovery.md', 'docs/chain-volume.md', 'docs/device-bench.md', 'docs/feed-format.md', 'docs/freshness.md', 'docs/js-engines.md', 'docs/name-lookup.md', 'docs/omission-cause.md', 'docs/paged-discovery.md', 'docs/real-announcements.md', 'docs/rpc-recovery.md', 'docs/scan-cost.md', 'docs/seed-recovery.md', 'docs/sender-lookup.md', 'docs/shared-feed.md', 'docs/spam-cost.md', 'docs/stealth-gas.md']);
   });
 
   test('every figure is a standalone SVG with light and dark styles', () => {
@@ -76,7 +76,7 @@ describe('figures and tables', () => {
     const extra = [['Pixel 9', 3], ['Galaxy S24', 2.5], ['ThinkPad X1', 0.9], ['Steam Deck', 2.2], ['Mac mini M4', 0.3], ['Moto G', 6]] as const;
     const bench = benchLines([...benchResults(), ...extra.map(([d, ms]) => run(d, 'Chrome 140.0', ms))]);
     for (const svg of [scanVsVolume(bench), scanBudget(bench)]) {
-      expect(svg).toContain('>10 runs, 6 labelled<');
+      expect(svg).toContain('>11 runs, 7 labelled<');
       for (const label of ['>Mac mini M4 Chrome 0.30 ms<', '>Moto G Chrome 6.00 ms<', '>i7-13700K Firefox 1.20 ms<', '>iPhone 17 Pro DuckDuckGo 0.54 ms<']) expect(svg).toContain(label);
       for (const absent of ['>Pixel 9 Chrome 3.00 ms<', '>Galaxy S24 Chrome 2.50 ms<', '>ThinkPad X1 Chrome 0.90 ms<']) expect(svg).not.toContain(absent);
       // Every run is still drawn, thin; new machines take the next palette slots, which the style then defines.

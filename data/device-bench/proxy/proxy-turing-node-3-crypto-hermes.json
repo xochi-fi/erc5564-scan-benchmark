@@ -1,0 +1,26 @@
+{
+  "kind": "device-bench-proxy",
+  "pageVersion": "11",
+  "startedAt": "2026-11-29T20:48:30+00:00",
+  "host": "turing-node-3",
+  "cpu": "Cortex-A76 (CPU part 0xd05), taskset 4-7",
+  "runtime": "hermes 1.0.0",
+  "build": "facebook/hermes 260318099.0.0-stable@68272abc6b3079246c1972be443f595be07dde08, Release, HERMESVM_ALLOW_JIT=0 (default); hermesc -O -Xasync-generators",
+  "jit": "none",
+  "engine": "crypto",
+  "count": 1000,
+  "chunk": 250,
+  "packedSha256": "59eed706f08063ec731f66f6868376f1bef809c5fcb98151850a11badd00720d",
+  "scanMs": 92856,
+  "msPerAnnouncement": 92.856,
+  "samples": [
+    92792,
+    92856,
+    93467
+  ],
+  "matches": 1,
+  "expectedMatches": 1,
+  "verified": true,
+  "typeofBigInt": "function",
+  "typeofWebAssembly": "undefined"
+}

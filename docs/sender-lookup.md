@@ -19,10 +19,10 @@ It takes one `stealthMetaAddressOf` call to the ERC-6538 registry, and no keyles
 Lookups on 2026-11-28, every probed endpoint, each target twice. Correct answers include the empty ones expected for unregistered addresses; empty counts only wrongly empty answers.
 <!-- /generated:sender-lookup -->
 
-- The Xochi SDK [resolver](https://github.com/xochi-fi/xochi-sdk/blob/e4efe00c87086642fc2dae147f2fc94b964d0ebc/packages/widget/src/lib/recipient/index.ts#L163-L195) parses each entry and reports an RPC error as unavailable, not unregistered, and every endpoint in its [fallback list](https://github.com/xochi-fi/xochi-sdk/blob/e4efe00c87086642fc2dae147f2fc94b964d0ebc/packages/widget/src/wagmi.ts#L82-L97) answered every lookup ([endpoints](../data/sender-lookup/endpoints.csv)). Its `eth_getCode` before every read re-checks a deployment confirmed on all seven chains ([chains.json](../data/sender-lookup/chains.json)).
+- The Xochi SDK [resolver](https://github.com/xochi-fi/xochi-sdk/blob/e7c70fca04f556ea5755914a00531dfd2870029b/packages/widget/src/lib/recipient/index.ts#L166-L196) parses each entry and reports an RPC error as unavailable, not unregistered, and every endpoint in its [fallback list](https://github.com/xochi-fi/xochi-sdk/blob/e7c70fca04f556ea5755914a00531dfd2870029b/packages/widget/src/wagmi.ts#L82-L97) answered every lookup ([endpoints](../data/sender-lookup/endpoints.csv)). Its call sequence and what it costs: [name lookup](name-lookup.md).
 <!-- generated:sender-lookup-facts -->
 - Of 137 entries, 23 changed keys, 9 hold invalid scheme-1 keys and 5 were cleared. The registry returns the newest with no age; cleared, unregistered and wrong-scheme lookups all return empty ([registrations](../data/sender-lookup/registrations.csv)).
-- No ENS record is standardized ([draft ENSIP](https://discuss.ens.domains/t/rfc-privacy-preserving-names-ensip-for-stealth-address-resolution/22354)). 5 of 11 mainnet registrants have a primary name, none sets the draft record, and name to address costs one extra `eth_call` ([chains.json](../data/sender-lookup/chains.json)).
+- Name to address, and the stealth records on names, including draft ENSIP-30: [name lookup](name-lookup.md).
 <!-- /generated:sender-lookup-facts -->
 
 ```sh

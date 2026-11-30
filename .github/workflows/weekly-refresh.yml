@@ -43,6 +43,26 @@ jobs:
         # Same pacing and endpoint sets; appends only when both sets agree.
         run: bun run sender-lookup --stage refresh
 
+      - name: Refresh the name census
+        # Read-only, ≤2 requests/s per provider, at most 6,000 HTTP attempts. Exit 3: the endpoint sets
+        # disagree; exit 4: set B could not be read. Both keep the previous counts; any other exit is a failure.
+        id: census
+        timeout-minutes: 45
+        continue-on-error: true
+        run: |
+          code=0
+          bun run name-lookup --stage census || code=$?
+          case "$code" in
+            0) ;;
+            3) echo "Name census held: the endpoint sets disagree." >> "$RUNNER_TEMP/refresh-report.md" ;;
+            4) echo "Name census held: the second endpoint set could not be read." >> "$RUNNER_TEMP/refresh-report.md" ;;
+            *) echo "Name census failed (exit $code); see the job log." >> "$RUNNER_TEMP/refresh-report.md" ;;
+          esac
+
+      - name: Report a name census timeout
+        if: always() && steps.census.outcome == 'failure'
+        run: echo "Name census timed out or was stopped; counts kept." >> "$RUNNER_TEMP/refresh-report.md"
+
       - name: Regenerate tables and figures
         run: |
           bun run tables
@@ -70,7 +90,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B "$BRANCH"
-          git add data/chain-volume/refresh data/sender-lookup docs
+          git add data/chain-volume/refresh data/sender-lookup data/name-lookup docs README.md
           git commit -m "Weekly refresh, $date"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
           if [ -n "$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[].number')" ]; then

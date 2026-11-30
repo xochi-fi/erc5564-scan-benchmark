@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readRecorded } from '../sender-lookup/record.ts';
+import { readNameLookup } from '../name-lookup/record.ts';
 import { median } from '../shared/stats.ts';
 import { chainState, loadBaseline, loadSnapshots, type ChainState, type RefreshSnapshot } from '../chain-volume/refresh-state.ts';
 import { norm, runsOf } from '../device-bench/recorded.ts';
@@ -633,6 +634,7 @@ export const SHORT_RUN_MS = 2000;
 // ---- sender lookup --------------------------------------------------------------
 
 export const senderLookup = () => readRecorded(path('data/sender-lookup'));
+export const nameLookup = () => readNameLookup(path('data/name-lookup'));
 
 // ---- seed recovery ----------------------------------------------------------------
 

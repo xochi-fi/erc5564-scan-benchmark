@@ -21,8 +21,8 @@ describe('README findings', () => {
   const words = (f: string) => f.replace(/\s*\(\[[^\]]+\]\([^)]+\)\)\.?$/, '').split(/\s+/).length;
   const page = (f: string) => renderTables().get(/\]\((docs\/[^)#]+)/.exec(f)![1]!) ?? readFileSync(/\]\((docs\/[^)#]+)/.exec(f)![1]!, 'utf8');
 
-  test('eight short findings, each linking to a page that carries a date', () => {
-    for (let i = 1; i <= 8; i++) {
+  test('nine short findings, each linking to a page that carries a date', () => {
+    for (let i = 1; i <= 9; i++) {
       const f = finding(i);
       expect(words(f)).toBeLessThanOrEqual(22);
       expect(f).toMatch(/\]\(docs\/[a-z-]+\.md(#[a-z-]+)?\)\)\.$/);
@@ -116,6 +116,19 @@ describe('README findings', () => {
     expect(f).toContain(`reads both feeds in ${seedRecovery().reduce((n, c) => n + c.feed.requests, 0)} GETs`);
     expect(f).toContain(`${n0(raw('data/seed-recovery/base-scan.json').scan.requests)} requests for the oldest Base address`);
     expect(renderTables().get('docs/seed-recovery.md')!).toContain(`Base rescan of the oldest scheme-1 address, ${seedBase().measuredAt.slice(0, 10)}`);
+  });
+
+  test('9 name lookup: replay and five-chain batched cost of the names with no entry, from the raw CSV', () => {
+    const rows = readFileSync('data/name-lookup/lookup.csv', 'utf8').trim().split('\n').slice(1).map(l => l.split(','));
+    const cost = (mode: string) => {
+      const r = rows.filter(x => x[0] === 'sdk-endpoints' && x[1] === 'example' && x[3] === mode);
+      expect(r.length).toBe(3);
+      expect(new Set(r.map(x => `${x[10]}/${x[11]}`)).size).toBe(1);
+      return { requests: r[0]![10], roundTrips: r[0]![11] };
+    };
+    const replay = cost('sdk'), five = cost('batched-5');
+    expect(finding(9)).toBe(`Replayed SDK lookup of a name with no entry: ${replay.requests} requests in ${replay.roundTrips} round trips; its five chains batched: ${five.requests} in ${five.roundTrips} ([name lookup](docs/name-lookup.md)).`);
+    expect(renderTables().get('docs/name-lookup.md')!).toContain(raw('data/name-lookup/lookup.json').measuredAt.slice(0, 10));
   });
 
   test('decision line: the feed ran hours behind; figures and dates on the freshness page', () => {

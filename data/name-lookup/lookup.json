@@ -1,0 +1,83 @@
+{
+ "measuredAt": "2026-11-29T23:55:52.803Z",
+ "vantage": "bazzite",
+ "samples": 9,
+ "sdkSamples": 12,
+ "positiveSamples": 3,
+ "deadlineMs": 2000,
+ "pacing": "≤2 request starts per provider (probed endpoints) or per host (SDK endpoints) per second; waits excluded from ms",
+ "targets": [
+  {
+   "system": "ens",
+   "name": "ur.integration-tests.eth",
+   "textKey": "stealth-meta-address[1]",
+   "text": false,
+   "registry": false
+  },
+  {
+   "system": "wns",
+   "name": "eth.wei",
+   "textKey": "stealth-address-scheme-1",
+   "text": false,
+   "registry": false
+  },
+  {
+   "system": "gns",
+   "name": "gns.gwei",
+   "textKey": "stealth-address-scheme-1",
+   "text": false,
+   "registry": false
+  }
+ ],
+ "positives": 15,
+ "selection": {
+  "block": 26524272,
+  "candidates": {
+   "wns": {
+    "record": 0,
+    "entry": 1
+   },
+   "gns": {
+    "record": 3,
+    "entry": 8
+   },
+   "ens": {
+    "record": 0,
+    "entry": 6
+   }
+  },
+  "total": 15,
+  "capped": false,
+  "digest": "0xce0415aada9d179d59c1921b1b4a95e04ca5546caa1c6803f59eb71ed23a8be8",
+  "withEthereumExpectation": 9
+ },
+ "sdk": {
+  "repo": "xochi-fi/xochi-sdk",
+  "file": "packages/widget/src/lib/recipient/index.ts",
+  "pin": {
+   "head": "84924bc58fed9296d99abe167df36bf069aaa360",
+   "readAt": "2026-11-29T23:42:31.559Z",
+   "blobs": {
+    "packages/widget/src/lib/recipient/index.ts": "6921d4f722b7f7065197e25900e9907c52fac83a",
+    "packages/widget/src/wagmi.ts": "6f38e2b5bba6821fca7922b676d94b091b98b7ec",
+    "packages/widget/src/pages/send/stealthRecipient.ts": "657d4cfc93865dcf3a86ded10bc229b42b766655"
+   },
+   "compromisedKeys": 1
+  },
+  "replays": [
+   {
+    "mode": "sdk",
+    "commit": "e7c70fca04f556ea5755914a00531dfd2870029b",
+    "date": "2026-11-29",
+    "label": "PR 272 merged"
+   },
+   {
+    "mode": "sdk-e541fca",
+    "commit": "e541fca6796df5c72f51e3e3c872165f09b9550c",
+    "date": "2026-11-29",
+    "label": "before PR 272"
+   }
+  ],
+  "avatarHosts": 1
+ }
+}

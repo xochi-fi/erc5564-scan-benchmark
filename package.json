@@ -53,6 +53,7 @@
     "device-bench:record": "bun run src/device-bench/record.ts",
     "device-bench:cli": "bun run src/device-bench/cli.ts",
     "sender-lookup": "bun run src/sender-lookup/run.ts",
+    "name-lookup": "bun run src/name-lookup/run.ts",
     "seed-recovery": "bun run src/seed-recovery/run.ts",
     "seed-recovery:derive": "bun run src/seed-recovery/derive.ts",
     "seed-recovery:base": "bun run src/seed-recovery/base-scan.ts",

@@ -39,7 +39,7 @@ flowchart LR
 | Label in data | Hardware and OS | Pinning | Used for |
 | --- | --- | --- | --- |
 | `bazzite` | i7-13700K (Bazzite): desktop, Intel i7-13700K, 32 GB RAM, Bazzite 45 | Wallet on P-core threads 0,2,4,6; paged-discovery chain server on 8,10 | Scan-cost controls and profiles, all later experiments |
-| `turing-node-1..3` | Cortex-A76 (Turing RK1): Turing Pi RK1 modules (Rockchip RK3588, Cortex-A76 cores 4–7), 8 GB (node 1) / 16 GB (nodes 2–3); kernels 5.10.160-rockchip (node 1), 6.1.0-1012-rockchip (node 2), 6.1.0-1025-rockchip (node 3) | `taskset -c 4-7`; paged-discovery wallet on 4–6, server on 7 | Scan cost (node 1), paged discovery, shared feed |
+| `turing-node-1..3` | Cortex-A76 (Turing RK1): Turing Pi RK1 modules (Rockchip RK3588, Cortex-A76 cores 4–7), 8 GB (node 1) / 16 GB (nodes 2–3); kernels 5.10.160-rockchip (node 1), 6.1.0-1012-rockchip (node 2), 6.1.0-1025-rockchip (node 3) | `taskset -c 4-7`; paged-discovery wallet on 4–6, server on 7 | Scan cost (node 1), paged discovery |
 | `iPhone 17 Pro` (device bench) | iPhone 17 Pro: iOS 18.7, DuckDuckGo 27.2, in-browser runs of seconds | none | Device bench; the phone in the scan figures |
 | Apple M1 | Apple M1 (MacBook): 8 GiB RAM | none | Scan-cost initial sweep and retained-set control |
 | Software | Bun 1.4.4, unmodified [`@scopelift/stealth-address-sdk`](https://github.com/ScopeLift/stealth-address-sdk) 1.0.0-beta.5 ([`88bcc27c`](https://github.com/ScopeLift/stealth-address-sdk/tree/88bcc27c3b6163080ee18f330dfd6336dc8bd2e2)); browser runs in Chromium 150.0.7871.250, Orca Electron 43.8.10 | | |
@@ -79,7 +79,7 @@ bun x playwright install chromium   # once
 | Item | Rule |
 | --- | --- |
 | Runner | Opens the served page in headless Playwright Chromium and records the driver in `run.json` (rpc-recovery: `run-<suite>.json`), after the experiment's server starts |
-| Rerun under Playwright | rpc-recovery's fixture suite; browser-discovery's controls and one fresh and one resume sample against the loopback replay of its reference. Neither live suite |
+| Rerun under Playwright, 2026-11-29 | rpc-recovery's fixture suite; browser-discovery's controls and one fresh and one resume sample against the loopback replay of its reference. Neither live suite |
 | Recorded samples | Made in Orca's Electron Chromium 150 before the Playwright runner; a rerun records its own browser |
 | Network | Chromium calls providers directly, without credentials |
 | Caches | One profile serves all samples, so caches can shorten later timings |
@@ -237,9 +237,9 @@ bun x playwright install chromium   # once
 | --- | --- |
 | Windows | The [RPC-recovery windows](docs/rpc-recovery.md#windows) in 17 pages of four, a fresh process per run; warm catch-up starts after window 32 |
 | Remote feeds | Two byte-identical feeds from one commit, on two hosts: `data/shared-feed/static/` at `7b78192`, built from Tenderly's and Sentio's answers, on raw.githubusercontent.com and jsDelivr |
-| Session | `shared-feed:compare`: the chosen arms each round, each in a fresh process, in rotating order; a round counts only if every reference page matches, others are listed. The runner reads load average and other node or bun processes' CPU every 2 s |
-| Pacing | Paced arms start requests to one host at least 500 ms apart and do not wait for the answer, so a slower answer overlaps the next. The all-at-once feed arm sends its 36 GETs unpaced |
-| Arms | All at once: both feeds, all pages together. Same basis: one feed host and one RPC provider, one request at a time. Three RPC providers ([no fourth answered](data/shared-feed/compare/candidates.json)); Tenderly and Sentio cross-checked |
+| Session | `shared-feed:compare`: the chosen arms each round, each in a fresh process, in rotating order; a round counts only if every reference page matches, others are listed. The runner reads load average and other node or bun processes' CPU over each 2 s interval (Linux, from /proc); paced arms record per request the time to headers, the resolver's addresses and the CDN's timing, hit and age headers |
+| Pacing | Paced arms start requests to one host at least 500 ms apart and do not wait for the answer, so a slower answer overlaps the next. The all-at-once feed arm sends all its GETs unpaced |
+| Arms | All at once: both feeds, all pages together. Same basis: one feed host (raw.githubusercontent.com, or the same files on jsDelivr) and one RPC provider, one request at a time; a one-host round where a request outlasted the pacing is not counted. Three RPC providers ([no fourth answered](data/shared-feed/compare/candidates.json)); Tenderly and Sentio cross-checked |
 | Full history | Both manifests of the published `feed` branch, then each page from feed A when the manifests' digests match, one GET at a time; the branch commit is recorded |
 | Bytes | Response bodies, decoded and as received; paced arms ask for gzip or brotli, the all-at-once arm takes the runtime's default; headers and request bodies are not counted |
 

@@ -24,6 +24,7 @@ jobs:
           bun run shared-feed:verify data/shared-feed/evidence.json
           bun run shared-feed:compare --verify data/shared-feed/compare/bazzite.samples.jsonl
           bun run shared-feed:compare --verify data/shared-feed/compare/bazzite-same-basis.samples.jsonl
+          bun run shared-feed:compare --verify data/shared-feed/compare/bazzite-modes.samples.jsonl
           bun run rpc-recovery:verify data/rpc-recovery/reference.json data/rpc-recovery
       - name: Recorded feeds verify
         run: |

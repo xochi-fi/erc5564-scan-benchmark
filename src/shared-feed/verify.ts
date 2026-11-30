@@ -20,12 +20,6 @@ const { host, bun, cpus, cooldownC, manifest, feedId, samples, validation, build
 };
 const feed = await loadReference();
 assert.ok(typeof host === 'string' && host.length > 0);
-// The recorded Cortex-A76 runs used the pinning in METHODS.md; other hosts record theirs.
-if (/^turing-node-[123]$/.test(host)) {
-  assert.equal(cpus?.allowed, '4-7');
-  assert.deepEqual(['4', '5', '6', '7'].map(cpu => cpus.models[cpu]), Array(4).fill('Cortex-A76'));
-  assert.equal(cooldownC, 70);
-}
 if (cooldownC !== undefined) {
   for (const sample of Object.values(samples)) {
     assert.ok(sample.thermal?.maxC != null && sample.thermal.maxC <= cooldownC && sample.thermal.waitMs >= 0);

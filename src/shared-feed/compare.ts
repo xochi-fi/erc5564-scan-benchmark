@@ -1,12 +1,13 @@
 // `bun run shared-feed:compare NEW_OUTPUT_DIR [ROUNDS] [ARM,...]`: the feed-against-RPC replay as one session. Each round
 // runs every chosen arm in a fresh process, in rotating order: two byte-identical feeds from one commit on two hosts
-// (all GETs at once), one feed host one GET at a time, one RPC provider, three providers at once, a two-provider
-// cross-check, and the published Base feed's full history. Live, read-only, keyless. Paced arms start requests to one
+// (all GETs at once), each feed host one GET at a time, one RPC provider, three providers at once, a two-provider
+// cross-check, and the published Base feed's full history. Linux: host load comes from /proc. Live, read-only, keyless. Paced arms start requests to one
 // host at least 500 ms apart; a slower response overlaps the next request. Paced arms ask for gzip or brotli and keep
 // the body as received; the concurrent feed arm takes the runtime's default encoding. Host load is sampled every 2 s.
 // `--summary SAMPLES_JSONL` prints the per-arm summary the tables read; `--verify SAMPLES_JSONL` checks it offline.
 import { mkdir } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { lookup } from 'node:dns/promises';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 import { release } from 'node:os';
 import { getAnnouncementsForUser } from '@scopelift/stealth-address-sdk';
@@ -32,6 +33,7 @@ export const FEED_URLS = [
 export const ARMS = {
   feed: { label: 'Two byte-identical feeds from one commit, on two hosts, all GETs at once' },
   'feed-seq': { label: 'One feed host, one GET at a time, paced', endpoints: [FEED_URLS[0]!] },
+  'feed-seq-jsd': { label: 'The same files on jsDelivr, one GET at a time, paced', endpoints: [FEED_URLS[1]!] },
   rpc: { label: 'One RPC provider, one request at a time, paced', endpoints: [rpc.tenderly] },
   // No fourth independent keyless provider served these windows on 2026-11-29 (data/shared-feed/compare/candidates.json).
   'rpc-3': { label: 'Three RPC providers at once, paced per host', endpoints: [rpc.tenderly, rpc.sentio, rpc.pocket] },
@@ -41,7 +43,9 @@ export const ARMS = {
 type Arm = keyof typeof ARMS;
 
 /** Fetch with timing and bytes; when `paced`, requests to one host start at least PACING_MS apart (they may overlap). */
-function transport(paced: boolean) {
+/** Edge headers kept per request when `detailed`: Fastly's timer and hit count, object age, and the CDN's own cache status. */
+const DETAIL_HEADERS = ['x-timer', 'x-cache-hits', 'age', 'cf-cache-status', 'x-github-edge-region'];
+function transport(paced: boolean, detailed = false) {
   const requests: Request[] = [];
   const next = new Map<string, Promise<void>>();
   async function slot(host: string) {
@@ -54,19 +58,23 @@ function transport(paced: boolean) {
   async function get(source: string, url: string, operation: string, body?: string): Promise<string> {
     const host = new URL(url).host;
     if (paced) await slot(host);
+    // The resolver's answer just before the request: the address a new connection would use (a reused one may differ).
+    const addrs = detailed ? await lookup(host, { all: true }).then(a => a.map(x => x.address), () => []) : null;
     const start = performance.now();
     const response = await fetch(url, {
       ...(body === undefined ? {} : { method: 'POST', body }),
       headers: { 'accept-encoding': 'gzip, br', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
       redirect: 'error', signal: AbortSignal.timeout(30_000), decompress: false,
     } as RequestInit);
+    const headersMs = performance.now() - start;
     // The body as received, decoded here: chunked responses carry no Content-Length.
     const wire = new Uint8Array(await response.arrayBuffer());
     const encoding = response.headers.get('content-encoding');
     const bytes = encoding === 'gzip' ? gunzipSync(wire) : encoding === 'br' ? brotliDecompressSync(wire) : encoding === 'deflate' ? inflateSync(wire) : wire;
     requests.push({ source, operation, status: response.status, responseBytes: bytes.byteLength, wireBytes: wire.byteLength,
       cache: response.headers.get('x-cache') ?? response.headers.get('cf-cache-status'), servedBy: response.headers.get('x-served-by') ?? response.headers.get('cf-ray'),
-      fetchMs: performance.now() - start, encoding });
+      fetchMs: performance.now() - start, encoding,
+      ...(detailed ? { detail: { headersMs: Math.round(headersMs * 10) / 10, addrs, ...Object.fromEntries(DETAIL_HEADERS.map(h => [h, response.headers.get(h)]).filter(([, v]) => v !== null)) } } : {}) });
     if (!response.ok) throw new Error(`${host} ${operation} HTTP ${response.status}`);
     return new TextDecoder().decode(bytes);
   }
@@ -101,7 +109,7 @@ const outcome = (feed: Feed, pages: PageRecord[]) => ({
 async function rpcChild(output: string, arm: 'rpc' | 'rpc-3' | 'rpc-cross') {
   const feed = await loadReference();
   const endpoints: readonly string[] = ARMS[arm].endpoints;
-  const io = transport(true), scan = await syntheticScan(output, arm);
+  const io = transport(true, true), scan = await syntheticScan(output, arm);
   let scanMs = 0, verificationMs = 0, stop: string | null = null;
   const pages: PageRecord[] = [];
   const start = performance.now();
@@ -141,10 +149,10 @@ async function rpcChild(output: string, arm: 'rpc' | 'rpc-3' | 'rpc-cross') {
 }
 
 /** One feed host, the manifest then each page, one GET at a time on the RPC arms' pacing: the same basis as `rpc`. */
-async function feedSeqChild(output: string) {
+async function feedSeqChild(output: string, arm: 'feed-seq' | 'feed-seq-jsd') {
   const feed = await loadReference();
-  const [base] = ARMS['feed-seq'].endpoints;
-  const io = transport(true), scan = await syntheticScan(output, 'feed-seq');
+  const [base] = ARMS[arm].endpoints;
+  const io = transport(true, true), scan = await syntheticScan(output, arm);
   let scanMs = 0, verificationMs = 0, stop: string | null = null;
   const pages: PageRecord[] = [];
   const start = performance.now();
@@ -164,7 +172,7 @@ async function feedSeqChild(output: string) {
   } catch (error) {
     stop = String(error);
   }
-  return { arm: 'feed-seq', endpoints: [base], elapsedMs: performance.now() - start, scanMs, verificationMs, stop, ...outcome(feed, pages), pages, requests: io.requests };
+  return { arm, endpoints: [base], elapsedMs: performance.now() - start, scanMs, verificationMs, stop, ...outcome(feed, pages), pages, requests: io.requests };
 }
 
 /** The published Base feed from the deploy block: both manifests; pages from feed A when the manifests' digests match. */
@@ -230,23 +238,25 @@ async function candidates() {
   return { measuredAt: new Date().toISOString(), expected: feed.primary.reduce((n, p) => n + p.rows.length, 0), candidates: out };
 }
 
-/** A round counts only if it finished and matched every reference page; others are listed, not averaged in. */
+/** A one-host arm with a request longer than the pacing ran two requests at once in that round. */
+export const overlapped = (s: Record<string, any>) => (s.endpoints?.length ?? 0) === 1 && s.requests.some((r: Request) => r.fetchMs >= PACING_MS);
+/** A round counts only if it finished, matched every reference page and, on one host, never overlapped; others are listed, not averaged in. */
 export function complete(s: Record<string, any>, known: number) {
-  if (s.stop) return false;
+  if (s.stop || overlapped(s)) return false;
   if (s.arm === 'full') return true;
   if (s.arm === 'feed') return s.pages?.reduce((n: number, p: any) => n + p.count, 0) === known;
   return s.differing?.length === 0 && s.observed === s.expected;
 }
 
 /** Per arm: n, dates, and median [min, max] of wall time, summed request time, scan and verify, requests and bytes. */
-export function summarize(text: string, known = 48) {
+export function summarize(text: string, known: number) {
   const { header, samples } = readSamples(text);
   const stats = (xs: number[]) => [median(xs)!, Math.min(...xs), Math.max(...xs)].map(v => Math.round(v * 10) / 10);
   const arms = Object.fromEntries(Object.keys(ARMS).flatMap(arm => {
     const all = Object.values(samples).filter(s => s.arm === arm) as (typeof samples[string] & Record<string, any>)[];
     if (!all.length) return [];
     const rows = all.filter(s => complete(s, known));
-    const incomplete = all.filter(s => !complete(s, known)).map(s => ({ label: s.label, stop: s.stop ?? null, observed: s.observed ?? null, differing: s.differing ?? null }));
+    const incomplete = all.filter(s => !complete(s, known)).map(s => ({ label: s.label, stop: s.stop ?? (overlapped(s) ? `a request took over ${PACING_MS} ms` : null), observed: s.observed ?? null, differing: s.differing ?? null }));
     const wire = rows.flatMap(s => s.requests.map(r => r.wireBytes));
     return [[arm, {
       n: rows.length, incomplete, endpoints: all[0]?.endpoints ?? null, first: rows[0]?.startedAt, last: rows.at(-1)?.startedAt,
@@ -274,38 +284,57 @@ export async function verify(text: string) {
       continue;
     }
     for (const p of s.pages ?? []) if (p.index < 0 || p.index >= feed.primary.length) problems.push(`${label}: page ${p.index}`);
-    if (s.arm === 'feed') continue;
+    if (s.arm === 'feed') {
+      if (!s.stop && outcome(feed, s.pages ?? []).differing.length) problems.push(`${label}: a page differs from the reference`);
+      continue;
+    }
     const o = outcome(feed, s.pages ?? []);
     if (o.observed !== s.observed || o.expected !== s.expected || JSON.stringify(o.differing) !== JSON.stringify(s.differing)) problems.push(`${label}: recorded outcome differs from its pages`);
   }
   return problems;
 }
 
-/** Load average and summed CPU% of other node and bun processes, every 2 s while `pid` runs. */
+/** CPU ticks per process of every node or bun process except this runner and its child, from /proc/<pid>/stat. */
+function busyTicks(mine: Set<number>) {
+  const ticks = new Map<number, number>();
+  for (const name of readdirSync('/proc')) {
+    const pid = Number(name);
+    if (!Number.isInteger(pid) || mine.has(pid)) continue;
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const comm = stat.slice(stat.indexOf('(') + 1, stat.lastIndexOf(')'));
+      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      if (Number(fields[1]) && mine.has(Number(fields[1]))) continue;
+      if (/^(node|bun)$/.test(comm)) ticks.set(pid, Number(fields[11]) + Number(fields[12]));
+    } catch { /* exited */ }
+  }
+  return ticks;
+}
+/** Every 2 s while `pid` runs: the 1-minute load average, and other node and bun processes' CPU% over that interval. */
 function watchLoad(pid: number) {
+  const mine = new Set([process.pid, pid]), hz = 100;
   const readings: { load1: number; otherCpuPct: number }[] = [];
+  let last = { at: performance.now(), ticks: busyTicks(mine) };
   const read = () => {
-    const load1 = Number(readFileSync('/proc/loadavg', 'utf8').split(' ')[0]);
-    const ps = Bun.spawnSync(['ps', '-eo', 'pid=,ppid=,pcpu=,comm=']).stdout.toString().trim().split('\n').map(l => l.trim().split(/\s+/));
-    const mine = new Set([process.pid, pid]);
-    const otherCpuPct = ps.filter(([p, pp, , comm]) => /^(node|bun)$/.test(comm ?? '') && !mine.has(Number(p)) && !mine.has(Number(pp)))
-      .reduce((n, [, , cpu]) => n + Number(cpu), 0);
-    readings.push({ load1, otherCpuPct: Math.round(otherCpuPct) });
+    const now = { at: performance.now(), ticks: busyTicks(mine) };
+    let used = 0;
+    for (const [p, t] of now.ticks) used += t - (last.ticks.get(p) ?? t);
+    readings.push({ load1: Number(readFileSync('/proc/loadavg', 'utf8').split(' ')[0]), otherCpuPct: Math.round(100 * used / hz / ((now.at - last.at) / 1000)) });
+    last = now;
   };
-  read();
   const timer = setInterval(read, 2000);
   return () => { clearInterval(timer); read();
-    return { readings: readings.length, maxLoad1: Math.max(...readings.map(r => r.load1)), maxOtherCpuPct: Math.max(...readings.map(r => r.otherCpuPct)) }; };
+    return { readings: readings.length, maxLoad1: Math.max(...readings.map(r => r.load1)), maxOtherCpuPct: Math.max(...readings.map(r => r.otherCpuPct)), measure: 'interval' }; };
 }
 
 const [command, ...args] = Bun.argv.slice(2);
 if (!import.meta.main) { /* imported for summarize() and verify() */ } else if (command === 'child') {
   const [output, arm] = args as [string, Arm];
-  console.log(JSON.stringify(arm === 'full' ? await fullChild(output) : arm === 'feed-seq' ? await feedSeqChild(output) : await rpcChild(output, arm as 'rpc')));
+  console.log(JSON.stringify(arm === 'full' ? await fullChild(output) : arm.startsWith('feed-seq') ? await feedSeqChild(output, arm as 'feed-seq') : await rpcChild(output, arm as 'rpc')));
 } else if (command === '--candidates') {
   console.log(JSON.stringify(await candidates()));
 } else if (command === '--summary') {
-  console.log(JSON.stringify(summarize(await Bun.file(args[0]!).text()), null, 1));
+  console.log(JSON.stringify(summarize(await Bun.file(args[0]!).text(), (await loadReference()).primary.reduce((n, p) => n + p.rows.length, 0)), null, 1));
 } else if (command === '--verify') {
   const problems = await verify(await Bun.file(args[0]!).text());
   for (const p of problems) console.error(p);
@@ -323,7 +352,7 @@ if (!import.meta.main) { /* imported for summarize() and verify() */ } else if (
   const head = await fetch(`https://api.github.com/repos/${REPO}/commits/feed`, { headers: { accept: 'application/vnd.github.sha' } }).then(r => (r.ok ? r.text() : null), () => null);
   const header = { startedAt: new Date().toISOString(), host: hostLabel(), kernel: release(), bun: Bun.version, cpusAllowed: allowed, cooldownC,
     feedId: feed.id, urls: FEED_URLS, feedCommit: head, rounds, pacingMs: PACING_MS, arms: Object.fromEntries(order.map(a => [a, ARMS[a]])),
-    hostLoad: 'Per sample: 1-minute load average and summed CPU% of other node or bun processes, read every 2 s by the runner' };
+    hostLoad: 'Per sample: 1-minute load average, and other node or bun processes\' CPU% over each 2 s interval, read by the runner' };
   const samples: Record<string, Record<string, unknown> & { requests: Request[] }> = {};
   for (let round = 1; round <= rounds; round++) {
     // Rotate the order so no arm always runs first or after the same neighbour.

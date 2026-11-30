@@ -10,7 +10,8 @@ import { expand as expandSpends, type SpendSummary } from '../stealth-gas/spends
 import { MAX_WORKERS } from '../chain-volume/run.ts';
 import { PACING_MS as RECOVERY_PACING } from '../rpc-recovery/config.ts';
 import { PACING_MS as RESCAN_PACING } from '../seed-recovery/base-scan.ts';
-import { summarize } from '../shared-feed/compare.ts';
+import { complete as completeRound, summarize } from '../shared-feed/compare.ts';
+import { readSamples, type Request } from '../shared-feed/remote-format.ts';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const path = (relative: string) => `${ROOT}${relative}`;
@@ -220,19 +221,35 @@ export interface FeedSummary {
 /** Omission and resume controls from the verified shared-feed summary. */
 export const feedControls = () => readJson('data/shared-feed/summary.json').controls as Record<'omit' | 'hold' | 'resume' | 'altered',
   { expected: number; observed: number; gets: number; elapsedMs: number }>;
-export const feedEvidence = (host = '') => readJson(`data/shared-feed/${host ? `${host}/` : ''}evidence.json`);
+export const feedEvidence = () => readJson('data/shared-feed/evidence.json');
 /** Feed format search log: one row per iteration. */
 export const feedBytesLog = () => readFileSync(path('data/shared-feed/autoresearch/feed-bytes.jsonl'), 'utf8').trim().split('\n')
   .map(line => JSON.parse(line) as { run: number; description: string; status: string; metric: number; metrics: Record<string, string> });
-export const feedSummary = (host = '') =>
-  readJson<{ summaries: Record<FeedKey, FeedSummary> }>(`data/shared-feed/${host ? `${host}/` : ''}summary.json`).summaries;
+export const feedSummary = () => readJson<{ summaries: Record<FeedKey, FeedSummary> }>('data/shared-feed/summary.json').summaries;
 
 /**
  * The interleaved feed-against-RPC sessions (bun run shared-feed:compare): `all` ran every arm on 2026-11-29; `same-basis`
  * ran one feed host and one RPC provider, both one request at a time on the same pacing. Plus the fourth-provider check.
  */
-export const COMPARE_FILES = { all: 'data/shared-feed/compare/bazzite.samples.jsonl', 'same-basis': 'data/shared-feed/compare/bazzite-same-basis.samples.jsonl' } as const;
-export const feedVsRpc = (session: keyof typeof COMPARE_FILES = 'all') => summarize(readFileSync(path(COMPARE_FILES[session]), 'utf8'));
+export const COMPARE_FILES = { modes: 'data/shared-feed/compare/bazzite-modes.samples.jsonl', 'same-basis': 'data/shared-feed/compare/bazzite-same-basis.samples.jsonl', all: 'data/shared-feed/compare/bazzite.samples.jsonl' } as const;
+export const feedVsRpc = (session: keyof typeof COMPARE_FILES = 'all') => summarize(readFileSync(path(COMPARE_FILES[session]), 'utf8'), recoveryReference().expected);
+/** Per arm, each complete round: summed request time, wall time, and its requests, for the per-round notes. */
+export function compareRounds(session: keyof typeof COMPARE_FILES) {
+  const { samples } = readSamples(readFileSync(path(COMPARE_FILES[session]), 'utf8'));
+  const rounds = new Map<string, { label: string; requestMs: number; elapsedMs: number; requests: Request[] }[]>();
+  for (const s of Object.values(samples) as any[]) {
+    if (!completeRound(s, recoveryReference().expected)) continue;
+    rounds.set(s.arm, [...(rounds.get(s.arm) ?? []), { label: s.label, requestMs: s.requests.reduce((n: number, r: Request) => n + r.fetchMs, 0), elapsedMs: s.elapsedMs, requests: s.requests }]);
+  }
+  return rounds;
+}
+/** Splits values at their largest ratio gap when it exceeds `ratio` and leaves two or more on each side: the fast and slow modes, or null. */
+export function modes(values: number[], ratio = 3) {
+  const v = [...values].sort((a, b) => a - b);
+  if (v.length < 2) return null;
+  const gaps = v.slice(1).map((x, i) => x / v[i]!), cut = gaps.indexOf(Math.max(...gaps)) + 1;
+  return gaps[cut - 1]! > ratio && cut >= 2 && v.length - cut >= 2 ? { fast: v.slice(0, cut), slow: v.slice(cut) } : null;
+}
 export const fourthProvider = () => readJson('data/shared-feed/compare/candidates.json');
 
 // ---- scan engines -------------------------------------------------------------

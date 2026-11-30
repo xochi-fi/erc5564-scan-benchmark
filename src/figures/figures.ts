@@ -2,12 +2,12 @@
 // Pass --check to fail instead of writing when a figure would change.
 // Figures carry a short title, minimal axes and direct labels on the key marks only. Exact values
 // sit in hover tooltips; sources, scope and caveats go in the Markdown caption under each image.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   CHAIN_LABELS, ROOT, STRATEGIES, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
   pagedBatched, recoveryReference, recoveryRun, recoveryTimeline, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
-import { benchLines, chainCount, feedAgreed, feedVsRpc, readJson, SHORT_RUN_MS, type BenchLine, type ChainCount } from './data.ts';
+import { benchLines, chainCount, compareRounds, COMPARE_FILES, feedAgreed, feedVsRpc, modes, readJson, SHORT_RUN_MS, type BenchLine, type ChainCount } from './data.ts';
 import { HOSTS, hostByLabel, hostName, hostOf } from '../device-bench/recorded.ts';
 import { stealthLinkage, RECOVERY_PACING_MS } from './data.ts';
 import { FAULTS } from './tables.ts';
@@ -514,6 +514,9 @@ function costFrontier(): string {
   const { expected } = recoveryReference();
   const a = feedVsRpc('all').arms, b = feedVsRpc('same-basis').arms;
   const sec = (ms: number) => `${fmt(ms / 1000, 2)} s`;
+  // The one-host feed's two modes, from the session with the most rounds of it.
+  const seq = existsSync(`${ROOT}${COMPARE_FILES.modes}`) ? 'modes' : 'same-basis';
+  const feedModes = modes((compareRounds(seq).get('feed-seq') ?? []).map(r => r.requestMs));
   type Place = 'above' | 'below' | 'none';
   interface Point { label: string; requests: number; unit: string; found: number; verified: boolean; time: string; place: Place }
   const live = (label: string, name: string, mode: string, place: Place): Point => {
@@ -526,7 +529,8 @@ function costFrontier(): string {
     time: paced ? `${sec(arm.requestMs[0])} request time (${sec(arm.elapsedMs[0])} paced), ${arm.n} rounds` : `${sec(arm.elapsedMs[0])} wall, all at once, ${arm.n} rounds` });
   const points: Point[] = [
     compare('Both feeds', a.feed, 'GET', true, 'above', false),
-    compare('One feed', b['feed-seq'], 'GET', false, 'below', true),
+    { ...compare('One feed', feedVsRpc(seq).arms['feed-seq'], 'GET', false, 'below', true),
+      ...(feedModes ? { time: `${feedModes.fast.length} rounds ${sec(median(feedModes.fast)!)} and ${feedModes.slow.length} rounds ${sec(median(feedModes.slow)!)} request time, paced` } : {}) },
     live('Tenderly alone', 'live-healthy-single', 'single', 'above'),
     // The Bun client sits on the browser run's point; the shared label covers both.
     compare('Tenderly alone, Bun client', b.rpc, 'POST', false, 'none', true),

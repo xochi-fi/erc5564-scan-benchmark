@@ -40,16 +40,27 @@ export function targetWindows(targets: string[], window: number, deployBlock = 0
   }
   return windows;
 }
-/** "0 of 14 known announcements missing (6 requests)": what a counted recheck counts. Requests default to two attempts per window. */
-export const countedText = (c: { returned: number; empty: number; window: number; requests?: number }, requests = c.requests) =>
-  `${c.empty} of ${c.returned + c.empty} known announcements missing${requests ? ` (${requests} requests` : ''}${requests ? ` at ${c.window.toLocaleString('en-US')} blocks)` : ` at ${c.window.toLocaleString('en-US')} blocks`}`;
+/** Each target of a silent recheck is asked this many times. */
+export const RECHECK_ATTEMPTS = 2;
+/**
+ * What a counted recheck counts: answers (per target and attempt) that came back empty, the known announcements asked,
+ * answers lost to errors, and the requests sent only where the snapshot recorded them, e.g. "0 of 14 answers empty for
+ * 7 known announcements, each asked twice at 1,000 blocks".
+ */
+export const countedText = (c: { returned: number; empty: number; errors: number; window: number; requests?: number }) => {
+  const asks = c.returned + c.empty + c.errors;
+  return `${c.empty} of ${c.returned + c.empty} answers empty for ${asks / RECHECK_ATTEMPTS} known announcements, each asked twice at ${c.window.toLocaleString('en-US')} blocks`
+    + `${c.errors ? `; ${c.errors} not answered (error)` : ''}${c.requests ? ` (${c.requests} requests)` : ''}`;
+};
 
 /** What caught a silent host; rows from before it was recorded came from the 2026-11-26 consistency check. */
 export const caughtBy = (c: { caught?: string }) => c.caught ?? 'consistency check 2026-11-26';
 /** A re-ask suspect is named in data only; anything a reader sees says "one endpoint" (the attribution is not proven). */
 export const silentLabel = (c: { host: string; verdict: string }) => (c.verdict === 'counted' ? 'one endpoint' : c.host);
+/** The kind of runner (text before the comma: "residential", "GitHub-hosted runner"); the region stays in the header. */
+export const runnerKind = (vantage: string) => vantage.split(',')[0]!.trim();
 
-/** `counted`: an intermittent host from a re-ask, reported as n empty of m answers, not as silent or recovered. */
+/** `counted`: an intermittent host from a re-ask, reported as empty answers of those asked, not as silent or recovered. */
 export type SilentVerdict = 'still silent' | 'returns all' | 'errors' | 'inconclusive' | 'counted';
 
 export interface SilentCheck {
@@ -60,7 +71,7 @@ export interface SilentCheck {
   verdict: SilentVerdict;
   /** What caught the host and when: "consistency check 2026-11-26" or "re-ask 2026-11-29". */
   caught?: string;
-  /** Requests the recheck sent (a window holding several targets is asked once per attempt). */
+  /** Requests the recheck sent, recorded from 2026-12 on (a window holding several targets is asked once per attempt). */
   requests?: number;
 }
 
@@ -375,13 +386,16 @@ export interface VantageRow { chain: string; host: string; measure: string; cell
  * Fewer than two vantages: no rows.
  */
 export function vantageComparison(snapshots: RefreshSnapshot[]): { columns: Array<{ vantage: string; date: string }>; rows: VantageRow[] } {
+  // One column per runner kind (residential, GitHub-hosted runner): a new cloud region is the same kind, not a new column.
+  // A trimmed snapshot (no endpoint lines) cannot stand for its kind: it would read as every check "not checked".
   const latest = new Map<string, RefreshSnapshot>();
-  // A trimmed snapshot (no endpoint lines) cannot stand for its vantage: it would read as every check "not checked".
-  for (const snapshot of [...snapshots].sort((a, b) => a.date.localeCompare(b.date))) if (snapshot.vantage && snapshot.endpoints.length) latest.set(snapshot.vantage, snapshot);
+  for (const snapshot of [...snapshots].sort((a, b) => a.date.localeCompare(b.date))) if (snapshot.vantage && snapshot.endpoints.length) latest.set(runnerKind(snapshot.vantage), snapshot);
   const picked = [...latest.values()];
   const columns = picked.map(s => ({ vantage: s.vantage, date: s.date }));
   if (picked.length < 2) return { columns, rows: [] };
+  // Rows are keyed by the real host; a counted host gets its label only when printed.
   const cells = new Map<string, { chain: string; host: string; measure: string; cells: string[] }>();
+  const counted = new Set<string>();
   const put = (i: number, chain: string, host: string, measure: string, value: string) => {
     const key = `${chain}\u0000${host}\u0000${measure}`;
     const row = cells.get(key) ?? { chain, host, measure, cells: picked.map(() => 'not checked') };
@@ -393,9 +407,18 @@ export function vantageComparison(snapshots: RefreshSnapshot[]): { columns: Arra
       put(i, e.chain, e.host, 'getLogs, 10 recent blocks', outcomeLabel(e.recent));
       if (e.span) put(i, e.chain, e.host, `getLogs, recorded span (${typeof e.span.blocks === 'number' ? e.span.blocks.toLocaleString('en-US') : e.span.blocks})`, outcomeLabel(e.span.outcome));
     }
-    for (const c of snapshot.silent) put(i, c.chain, silentLabel(c), 'silent recheck', c.verdict === 'counted' ? `${c.empty} of ${c.returned + c.empty} missing` : c.verdict);
+    for (const c of snapshot.silent) {
+      if (c.verdict === 'counted') counted.add(`${c.chain}\u0000${c.host}`);
+      put(i, c.chain, c.host, 'silent recheck', c.verdict === 'counted' ? `${c.empty} of ${c.returned + c.empty} answers empty` : c.verdict);
+    }
   });
-  const rows = [...cells.values()].filter(row => new Set(row.cells).size > 1);
+  // Several counted hosts on one chain are numbered in a stable (host) order so their rows stay apart.
+  const label = (chain: string, host: string) => {
+    if (!counted.has(`${chain}\u0000${host}`)) return host;
+    const same = [...counted].filter(k => k.startsWith(`${chain}\u0000`)).sort();
+    return same.length > 1 ? `one endpoint (${same.indexOf(`${chain}\u0000${host}`) + 1} of ${same.length})` : 'one endpoint';
+  };
+  const rows = [...cells.values()].filter(row => new Set(row.cells).size > 1).map(row => ({ ...row, host: label(row.chain, row.host) }));
   return { columns, rows };
 }
 
@@ -482,13 +505,13 @@ export function parseSnapshot(text: string): RefreshSnapshot {
  */
 export const trimSnapshot = (text: string) => `${text.trim().split('\n').filter(line => !line.startsWith('{"endpoint"')).join('\n')}\n`;
 const hasEndpoints = (text: string) => text.split('\n').some(line => line.startsWith('{"endpoint"'));
-/** Trims every snapshot in refresh/ except each vantage's newest with endpoint lines. Returns the files it rewrote. */
+/** Trims every snapshot in refresh/ except each runner kind's newest with endpoint lines. Returns the files it rewrote. */
 export function trimOlderSnapshots(dir: string): string[] {
   const folder = join(dir, REFRESH_DIR);
   if (!existsSync(folder)) return [];
   const files = readdirSync(folder).filter(f => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort().map(name => {
     const text = readFileSync(join(folder, name), 'utf8');
-    return { name, text, vantage: JSON.parse(text.split('\n', 1)[0]!).vantage as string };
+    return { name, text, vantage: runnerKind(JSON.parse(text.split('\n', 1)[0]!).vantage as string) };
   });
   const keep = new Map<string, string>();
   for (const f of files) if (hasEndpoints(f.text)) keep.set(f.vantage, f.name);

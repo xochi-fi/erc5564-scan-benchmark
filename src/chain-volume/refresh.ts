@@ -17,7 +17,7 @@ import { decodePage, FEED_CHAINS, manifestSchema, pagePath } from '../feed/forma
 import { reader } from '../feed/verify.ts';
 import { getLogsParams, quantity, rpc, rpcLogsSchema, toHex } from './rpc.ts';
 import {
-  REFRESH_DIR, trimOlderSnapshots, caughtBy, silentLabel, countedText, targetWindows, answered, dayOfBlocks, reaskSuspects, refreshSets, chainState, formatSnapshot, reconcile, skipped, outcomeLabel, vantageComparison, disjointSets, loadBaseline, loadSnapshots, providerKey, silentVerdict, statePerMonth, stateSinceBaseline,
+  REFRESH_DIR, RECHECK_ATTEMPTS, trimOlderSnapshots, caughtBy, silentLabel, countedText, targetWindows, answered, dayOfBlocks, reaskSuspects, refreshSets, chainState, formatSnapshot, reconcile, skipped, outcomeLabel, vantageComparison, disjointSets, loadBaseline, loadSnapshots, providerKey, silentVerdict, statePerMonth, stateSinceBaseline,
   type CallOutcome, type EndpointCheck, type RefreshChain, type RefreshSet, type RefreshSnapshot, type SilentCheck,
 } from './refresh-state.ts';
 
@@ -118,7 +118,7 @@ async function refreshChain(transport: Transport, dir: string, chain: ChainConfi
 }
 
 /** Re-asks each silent host for the recorded known announcements, in the recorded windows, beside a control endpoint. */
-async function recheckSilent(transport: Transport, dir: string, chain: ChainConfig): Promise<SilentCheck[]> {
+export async function recheckSilent(transport: Transport, dir: string, chain: ChainConfig): Promise<SilentCheck[]> {
   const path = join(dir, 'consistency', `${chain.key}.json`);
   if (!existsSync(path)) return [];
   const recorded = readJson(path);
@@ -146,7 +146,7 @@ async function recheckSilent(transport: Transport, dir: string, chain: ChainConf
     const own = endpoint.targets ? (endpoint.targets as string[]).map(key => ({ key, blockNumber: Number(key.split(':')[0]) })) : targets;
     // Targets in one window share it: asked once per attempt.
     const windows = targetWindows(own.map(t => t.key), endpoint.window, probe.deployBlock);
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    for (let attempt = 1; attempt <= RECHECK_ATTEMPTS; attempt++) {
       for (const [from, keys] of windows) {
         const [mine, ctl] = await Promise.all([
           ask(endpoint.url, from, endpoint.window, keys),
@@ -161,7 +161,7 @@ async function recheckSilent(transport: Transport, dir: string, chain: ChainConf
     const result: SilentCheck = {
       chain: chain.key, host: endpoint.host, url: endpoint.url, window: endpoint.window, control: endpoint.targets ? 'agreed rows' : control?.host ?? null, checks,
       returned: outcomes.filter(o => o === 'returned').length, empty: outcomes.filter(o => o === 'empty').length,
-      errors: outcomes.filter(o => o.startsWith('error')).length, verdict: endpoint.targets ? 'counted' : silentVerdict(checks), caught: endpoint.caught, requests: windows.size * 2,
+      errors: outcomes.filter(o => o.startsWith('error')).length, verdict: endpoint.targets ? 'counted' : silentVerdict(checks), caught: endpoint.caught, requests: windows.size * RECHECK_ATTEMPTS,
     };
     log(`[${chain.key}] ${endpoint.host}: ${result.verdict} (${result.returned} returned, ${result.empty} empty, ${result.errors} errors; control ${result.control})`);
     return result;
@@ -211,7 +211,7 @@ async function detectVantage(flag: string | undefined): Promise<string> {
 
 const n = (value: number) => value.toLocaleString('en-US');
 
-function report(dir: string, snapshot: RefreshSnapshot): string {
+export function report(dir: string, snapshot: RefreshSnapshot): string {
   const lines = [
     `Chain-volume refresh, ${snapshot.date}, from ${snapshot.vantage}.`,
     '', '| Chain | Status | Announcements | New this run | Checked through | Requests A + B | Note |', '| --- | --- | ---: | ---: | --- | ---: | --- |',

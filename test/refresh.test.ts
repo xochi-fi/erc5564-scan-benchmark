@@ -210,7 +210,10 @@ describe('re-ask', () => {
     expect(suspect!.targets.length).toBe(7);
     const page = readFileSync('docs/chain-volume.md', 'utf8');
     expect(page).toContain('windows of 100 and 1,000 blocks (10,000 for the one endpoint only): one endpoint answered short or empty in 2 of 27 re-asks near the missed blocks (2 of 27 elsewhere); 3 other hosts (2 operators), 108 answers, none short or empty; likely cause, not proven; one host not tested (36 of 36 requests rate-limited)');
-    expect(page).toContain('One Base endpoint (caught by the re-ask 2026-11-29): 0 of 14 known announcements missing (6 requests at 1,000 blocks)');
+    // The weekly line comes from the newest snapshot's counted row, whatever that week found; never a pinned count.
+    const { countedText } = await import('../src/chain-volume/refresh-state.ts');
+    const row = loadSnapshots('data/chain-volume').at(-1)!.silent.find(c => c.verdict === 'counted');
+    if (row) expect(page).toContain(`One Base endpoint (caught by the ${row.caught}): ${countedText(row)}.`);
     expect(page).not.toContain(counts.missers[0]!);
   });
 
@@ -313,7 +316,7 @@ describe('trimmed snapshots', () => {
     const differ = vantageSnap('2026-12-10', 'cloud', {});
     differ.silent[1] = { ...differ.silent[1]!, returned: 13, empty: 1 };
     const cmp = vantageComparison([...loadSnapshots(dir), differ]);
-    expect(cmp.rows.map(r => [r.host, r.cells])).toEqual([['one endpoint', ['0 of 14 missing', '1 of 14 missing']]]);
+    expect(cmp.rows.map(r => [r.host, r.cells])).toEqual([['one endpoint', ['0 of 14 answers empty', '1 of 14 answers empty']]]);
   });
 
   test('the committed snapshots: only each vantage newest with endpoint lines keeps them', () => {
@@ -324,5 +327,89 @@ describe('trimmed snapshots', () => {
       if (newer.length) expect([x.f, x.has]).toEqual([x.f, false]);
     }
     expect(loadSnapshots('data/chain-volume').length).toBe(files.length);
+  });
+});
+
+describe('counted recheck wording and the weekly report', () => {
+  test('countedText says what it counts: empty answers, announcements asked twice, errors, and requests only when recorded', async () => {
+    const { countedText } = await import('../src/chain-volume/refresh-state.ts');
+    const c = (returned: number, empty: number, errors: number, requests?: number) => countedText({ returned, empty, errors, window: 1000, ...(requests ? { requests } : {}) });
+    expect(c(14, 0, 0)).toBe('0 of 14 answers empty for 7 known announcements, each asked twice at 1,000 blocks');
+    expect(c(13, 1, 0)).toBe('1 of 14 answers empty for 7 known announcements, each asked twice at 1,000 blocks');
+    expect(c(9, 0, 5, 6)).toBe('0 of 9 answers empty for 7 known announcements, each asked twice at 1,000 blocks; 5 not answered (error) (6 requests)');
+  });
+
+  test('the recheck asks each window once per attempt and records that many requests', async () => {
+    const { recheckSilent } = await import('../src/chain-volume/refresh.ts');
+    const { chainByKey } = await import('../src/chain-volume/chains.ts');
+    const { reaskSuspects } = await import('../src/chain-volume/refresh-state.ts');
+    const calls = new Map<string, number>();
+    const transport: Transport = { async request(url, init) {
+      calls.set(new URL(url).host, (calls.get(new URL(url).host) ?? 0) + 1);
+      const text = JSON.stringify({ jsonrpc: '2.0', id: JSON.parse(init.body!).id, result: [] });
+      return { url, status: 200, ok: true, ms: 1, requestBytes: 1, responseBytes: text.length, contentLength: null, contentEncoding: null, retryAfter: null,
+        lastModified: null, text, networkError: null, cloudflareChallenge: false, rateLimited: false, attempts: 1, rateLimitHits: 0 };
+    } };
+    const checks = await recheckSilent(transport, 'data/chain-volume', chainByKey('base'));
+    const suspect = reaskSuspects('data/chain-volume', 'base')[0]!;
+    const counted = checks.find(c => c.verdict === 'counted')!;
+    expect(counted.host).toBe(suspect.host);
+    expect(counted.requests).toBe(calls.get(suspect.host));
+    expect(counted.requests).toBe(6);
+    expect([counted.returned, counted.empty]).toEqual([0, 14]);
+  });
+
+  test('a snapshot keeps the recorded requests of a counted row', () => {
+    const s: RefreshSnapshot = { ...snap('2026-12-01', entry({})), silent: [{ chain: 'base', host: 'z.example', url: '', window: 1000, control: 'agreed rows', checks: [], returned: 13, empty: 1, errors: 0, verdict: 'counted', caught: 're-ask 2026-11-29', requests: 6 }] };
+    expect(parseSnapshot(formatSnapshot(s)).silent[0]).toMatchObject({ requests: 6, caught: 're-ask 2026-11-29', window: 1000 });
+  });
+
+  test('runner kind groups regions: the older region is trimmed and the comparison has one column per kind', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kind-'));
+    mkdirSync(join(dir, 'refresh'));
+    const at = (date: string, vantage: string, recent: string) => ({ ...snap(date, entry({})), vantage, endpoints: [{ chain: 'base', host: 'a.example', recent, span: null }] }) as RefreshSnapshot;
+    for (const s of [at('2026-12-01', 'residential, Europe', 'OK'), at('2026-12-07', 'GitHub-hosted runner, Azure eastus', 'OK'), at('2026-12-14', 'GitHub-hosted runner, Azure westus2', 'rate-limit 429')])
+      writeFileSync(join(dir, 'refresh', `${s.date}.jsonl`), formatSnapshot(s));
+    expect(trimOlderSnapshots(dir)).toEqual(['2026-12-07.jsonl']);
+    const { columns, rows } = vantageComparison(loadSnapshots(dir));
+    expect(columns).toEqual([{ vantage: 'residential, Europe', date: '2026-12-01' }, { vantage: 'GitHub-hosted runner, Azure westus2', date: '2026-12-14' }]);
+    expect(rows.map(r => r.cells)).toEqual([['OK', 'rate-limit 429']]);
+  });
+
+  test('two counted hosts on one chain keep separate rows, each unnamed', () => {
+    const counted = (host: string, empty: number) => ({ chain: 'base', host, url: '', window: 1000, control: 'agreed rows', checks: [], returned: 14 - empty, empty, errors: 0, verdict: 'counted' as const });
+    const at = (date: string, vantage: string, a: number, b: number) => ({ ...snap(date, entry({})), vantage, silent: [counted('p.example', a), counted('q.example', b)],
+      endpoints: [{ chain: 'base', host: 'a.example', recent: 'OK', span: null }] }) as RefreshSnapshot;
+    const { rows } = vantageComparison([at('2026-12-01', 'residential', 0, 0), at('2026-12-07', 'GitHub-hosted runner, Azure eastus', 1, 2)]);
+    expect(rows.map(r => [r.host, r.cells])).toEqual([['one endpoint (1 of 2)', ['0 of 14 answers empty', '1 of 14 answers empty']], ['one endpoint (2 of 2)', ['0 of 14 answers empty', '2 of 14 answers empty']]]);
+  });
+
+  test('the weekly report names no counted host, in the silent table or the vantage table', async () => {
+    const { report } = await import('../src/chain-volume/refresh.ts');
+    const dir = mkdtempSync(join(tmpdir(), 'report-'));
+    mkdirSync(join(dir, 'canonical'));
+    mkdirSync(join(dir, 'refresh'));
+    writeFileSync(join(dir, 'canonical', 'retrieve-base-parallel.json'), JSON.stringify({ measuredAt: 'm', result: { success: true, toBlock: 100, count: 2, firstBlock: 10, firstTime: 't0', lastBlock: 50, lastTime: 't1' }, identities: ['10:0:0xa', '50:1:0xb'] }));
+    const row = { chain: 'base', host: 'secret.example', url: '', window: 1000, control: 'agreed rows', checks: [], returned: 13, empty: 1, errors: 0, verdict: 'counted' as const, caught: 're-ask 2026-11-29', requests: 6 };
+    const older: RefreshSnapshot = { ...snap('2026-12-01', entry({})), vantage: 'residential, Europe', silent: [{ ...row, returned: 14, empty: 0 }], endpoints: [{ chain: 'base', host: 'a.example', recent: 'OK', span: null }] };
+    writeFileSync(join(dir, 'refresh', '2026-12-01.jsonl'), formatSnapshot(older));
+    const now: RefreshSnapshot = { ...snap('2026-12-08', entry({ fromBlock: 201, toBlock: 300 })), vantage: 'GitHub-hosted runner, Azure eastus', silent: [row], endpoints: [{ chain: 'base', host: 'a.example', recent: 'OK', span: null }] };
+    const text = report(dir, now);
+    expect(text).not.toContain('secret.example');
+    expect(text).toContain('| Base | one endpoint | re-ask 2026-11-29 | 1 of 14 answers empty for 7 known announcements, each asked twice at 1,000 blocks (6 requests) |');
+    expect(text).toContain('| Base | one endpoint | silent recheck | 0 of 14 answers empty | 1 of 14 answers empty |');
+  });
+});
+
+describe('re-ask line', () => {
+  const r = (answers: any[]) => ({ kind: 'chain-volume-reask' as const, chain: 'base', measuredAt: '', runner: '', vantage: '', userAgent: '', reason: '', targets: [10], controls: [90], answers });
+  test('windows only the one endpoint was asked, with unequal caps elsewhere; a control-only miss by another host is counted', async () => {
+    const { reaskLine } = await import('../src/figures/tables.ts');
+    const line = reaskLine(r([
+      ['a.one', 't', 'target', 5, 100, 1, 'empty'], ['a.one', 't', 'target', 5, 1000, 1, 'complete'], ['a.one', 't', 'target', 5, 10000, 1, 'complete'],
+      ['b.two', 't', 'target', 5, 100, 1, 'complete'], ['b.two', 't', 'target', 5, 1000, 1, 'complete'],
+      ['c.three', 't', 'target', 5, 100, 1, 'complete'], ['c.three', 't', 'control', 85, 100, 1, 'empty']]));
+    // c.three's cap is 100: 1,000 is still not the one endpoint's alone, because b.two was asked it.
+    expect(line).toBe('3 hosts, windows of 100 and 1,000 blocks (10,000 for the one endpoint only): one endpoint answered short or empty in 1 of 3 re-asks near the missed blocks (0 of 0 elsewhere); 2 other hosts (2 operators), 4 answers, 1 short or empty; likely cause, not proven');
   });
 });

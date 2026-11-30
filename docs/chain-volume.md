@@ -39,7 +39,7 @@ Base: the 2026-11-26 keyless backfill missed 7 of 686; blocks 58,943,524–60,41
 | Polygon PoS | 9 | 9 | 1.3 | agree | same rows through 98,185,834 |
 | Sepolia | 1,039 | 1,047 | 36.3 | agree | same rows through 12,226,700 (feed 13,270 blocks behind) |
 
-Still silent on 2026-11-30: Base `rpc.degenprotocol.io`, `base.daybreak-rpc.network`, `rpc.baseazul.dev`; OP Mainnet `public.1rpc.io`. One Base endpoint (caught by the re-ask 2026-11-29): 0 of 14 known announcements missing (6 requests at 1,000 blocks). Feed check against the feed branch 435ff80. Detail per endpoint and vantage is in [2026-11-30.jsonl](../data/chain-volume/refresh/2026-11-30.jsonl).
+Still silent on 2026-11-30: Base `rpc.degenprotocol.io`, `base.daybreak-rpc.network`, `rpc.baseazul.dev`; OP Mainnet `public.1rpc.io`. One Base endpoint (caught by the re-ask 2026-11-29): 0 of 14 answers empty for 7 known announcements, each asked twice at 1,000 blocks. Feed check against the feed branch 435ff80. Detail per endpoint and vantage is in [2026-11-30.jsonl](../data/chain-volume/refresh/2026-11-30.jsonl).
 <!-- /generated:chain-volume-refresh -->
 
 ## Wallet guidance

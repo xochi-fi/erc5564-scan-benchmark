@@ -18,7 +18,7 @@ import type { Request } from '../shared-feed/remote-format.ts';
 
 import { median } from '../shared/stats.ts';
 import { latestEntries } from '../sender-lookup/registry.ts';
-import { loadReasks, loadRechecks, reaskCounts, statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
+import { caughtBy, countedText, loadReasks, loadRechecks, providerKey, reaskCounts, reaskSuspects, statePerMonth, targetWindows, vantageComparison } from '../chain-volume/refresh-state.ts';
 import { HOSTS, byMachine, entries, hostByLabel, hostName, hostOf, machineName, norm, runsOf, type Entry } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
@@ -226,9 +226,14 @@ function chainRefreshTable() {
   if (hosts('still silent', c => !again(c))) lines.push(`Still silent on ${latest.date}: ${hosts('still silent', c => !again(c))}.`);
   if (hosts('still silent', again)) lines.push(`Silent again on ${latest.date} after returning everything on ${before!.date}: ${hosts('still silent', again)}.`);
   // Dated by what caught each host (the consistency check or a re-ask), never by a fixed date.
-  for (const c of latest.silent.filter(c => c.verdict === 'returns all')) lines.push(`${CHAIN_LABELS[c.chain]} \`${c.host}\` returned every known announcement this time, after empty answers in the ${c.caught}.`);
+  for (const c of latest.silent.filter(c => c.verdict === 'returns all')) lines.push(`${CHAIN_LABELS[c.chain]} \`${c.host}\` returned every known announcement this time, after empty answers in the ${caughtBy(c)}.`);
   // Intermittent hosts from a re-ask: counts, which a single verdict would flip week to week.
-  for (const c of latest.silent.filter(c => c.verdict === 'counted')) lines.push(`One ${CHAIN_LABELS[c.chain]} endpoint (caught by the ${c.caught}): ${c.empty} empty of ${c.returned + c.empty} answers at ${fixed(c.window, 0)} blocks${c.errors ? `, ${c.errors} errors` : ''}.`);
+  for (const c of latest.silent.filter(c => c.verdict === 'counted')) {
+    // Requests: as recorded, or (snapshots before it was) the windows the suspect's targets fall in, two attempts each.
+    const suspect = reaskSuspects(`${ROOT}data/chain-volume`, c.chain).find(s => s.host === c.host);
+    const requests = c.requests ?? (suspect ? targetWindows(suspect.targets, c.window).size * 2 : undefined);
+    lines.push(`One ${CHAIN_LABELS[c.chain]} endpoint (caught by the ${caughtBy(c)}): ${countedText(c, requests)}${c.errors ? `, ${c.errors} errors` : ''}.`);
+  }
   for (const verdict of ['errors', 'inconclusive']) if (hosts(verdict)) lines.push(`${hosts(verdict)}: ${verdict}.`);
   const { columns, rows: differing } = vantageComparison(refreshSnapshots());
   if (columns.length >= 2) lines.push(`${differing.length} endpoint checks differ between ${list(columns.map(c => `${c.vantage} (${c.date})`))}.`);
@@ -243,7 +248,6 @@ function chainRefreshTable() {
  */
 function recheckFindings() {
   const dir = `${ROOT}data/chain-volume`;
-  const host = (h: string) => `\`${h}\``;
   const lines = Object.keys(CHAIN_LABELS).flatMap(chain => {
     const rechecks = loadRechecks(dir, chain).filter(r => r.status === 'agreed');
     const b = chainBaseline(chain);
@@ -259,11 +263,18 @@ function recheckFindings() {
     const one = tally.missers.length === 1 ? tally.hosts.find(h => h.host === tally.missers[0])! : null;
     const others = tally.hosts.filter(h => h !== one && h.answered > 0);
     const untested = tally.hosts.filter(h => h.answered === 0);
+    const fmtList = (ws: number[]) => ws.map(w => fixed(w, 0)).join(' and ');
+    const all = [...new Set(tally.hosts.flatMap(h => h.windows))].sort((a, b) => a - b);
+    const common = all.filter(w => tally.hosts.every(h => h.windows.includes(w)));
+    const oneOnly = one ? one.windows.filter(w => !common.includes(w)) : [];
+    const windows = `windows of ${fmtList(common)} blocks${oneOnly.length ? ` (${fmtList(oneOnly)} for the one endpoint only)` : ''}`;
+    const othersMissed = others.reduce((n, h) => n + h.nearMissed + h.elseMissed, 0);
+    const operators = new Set(others.map(h => providerKey(h.host))).size;
     const cause = one
-      ? `one endpoint answered short or empty in ${one.nearMissed} of ${one.nearAnswered} re-asks near the missed blocks (${one.elseMissed} of ${one.elseAnswered} elsewhere); ${others.length} other hosts, ${others.reduce((n, h) => n + h.answered, 0)} answers, none short or empty; likely cause, not proven`
+      ? `one endpoint answered short or empty in ${one.nearMissed} of ${one.nearAnswered} re-asks near the missed blocks (${one.elseMissed} of ${one.elseAnswered} elsewhere); ${others.length} other hosts (${operators} operators), ${others.reduce((n, h) => n + h.answered, 0)} answers, ${othersMissed ? `${othersMissed} short or empty` : 'none short or empty'}; likely cause, not proven`
       : tally.missers.length ? 'more than one host answered short or empty; cause not attributable' : 'no host answered short or empty; cause not attributable';
     const skipped = untested.map(h => `one host not tested (${h.errors} of ${h.errors} requests ${h.kinds})`).join(', ');
-    return [`${head} Re-asked on ${r.measuredAt.slice(0, 10)}, ${tally.hosts.length} hosts, windows of ${tally.windows} blocks: ${cause}${skipped ? `; ${skipped}` : ''} ([re-ask](../data/chain-volume/reask/${chain}-${r.measuredAt.slice(0, 10)}.json)).`];
+    return [`${head} Re-asked on ${r.measuredAt.slice(0, 10)}, ${tally.hosts.length} hosts, ${windows}: ${cause}${skipped ? `; ${skipped}` : ''} ([re-ask](../data/chain-volume/reask/${chain}-${r.measuredAt.slice(0, 10)}.json)).`];
   });
   return lines.join('\n\n') || 'No recheck has changed a count.';
 }

@@ -6,7 +6,7 @@ import { compareSets, formatKeyed, parseKeyed, retrieveHistory } from '../src/ch
 import { ANNOUNCEMENT_TOPIC, ANNOUNCER } from '../src/chain-volume/rpc.ts';
 import { join } from 'node:path';
 import {
-  answered, chainState, disjointSets, formatSnapshot, loadBaseline, outcomeLabel, parseSnapshot, reconcile, vantageComparison, providerKey, silentVerdict, statePerMonth, stateSinceBaseline,
+  answered, chainState, disjointSets, formatSnapshot, loadBaseline, loadSnapshots, outcomeLabel, trimOlderSnapshots, trimSnapshot, parseSnapshot, reconcile, vantageComparison, providerKey, silentVerdict, statePerMonth, stateSinceBaseline,
   type Baseline, type CallOutcome, type RefreshChain, type RefreshSnapshot,
 } from '../src/chain-volume/refresh-state.ts';
 
@@ -197,18 +197,21 @@ describe('re-ask', () => {
     const reask = loadReasks('data/chain-volume', 'base').at(-1)!;
     // Recomputed from the compact file: its rows and its counts.
     const counts = reaskCounts(reask);
-    expect(counts.missers).toEqual(['base.api.pocket.network']);
+    expect(counts.missers.length).toBe(1);
     const one = counts.hosts.find(h => h.host === counts.missers[0])!;
     expect([one.nearMissed, one.nearAnswered, one.elseMissed, one.elseAnswered]).toEqual([2, 27, 2, 27]);
     expect(counts.hosts.filter(h => h !== one && h.answered > 0).map(h => [h.answered, h.nearMissed + h.elseMissed])).toEqual([[36, 0], [36, 0], [36, 0]]);
     expect(counts.hosts.filter(h => h.answered === 0).map(h => [h.errors, h.kinds])).toEqual([[36, 'rate-limited']]);
     const [suspect, ...rest] = reaskSuspects('data/chain-volume', 'base');
     expect(rest).toEqual([]);
-    // The largest window with a miss near the missed blocks (its 10,000-block misses were controls elsewhere).
-    expect(suspect).toMatchObject({ host: 'base.api.pocket.network', window: 1000, date: '2026-11-29' });
+    // The largest window with a miss near the missed blocks: 100 and 1,000 there; the other two misses (1,000 and
+    // 10,000 blocks) were controls elsewhere.
+    expect(suspect).toMatchObject({ host: counts.missers[0], window: 1000, date: '2026-11-29' });
     expect(suspect!.targets.length).toBe(7);
     const page = readFileSync('docs/chain-volume.md', 'utf8');
-    expect(page).toContain('one endpoint answered short or empty in 2 of 27 re-asks near the missed blocks (2 of 27 elsewhere); 3 other hosts, 108 answers, none short or empty; likely cause, not proven; one host not tested (36 of 36 requests rate-limited)');
+    expect(page).toContain('windows of 100 and 1,000 blocks (10,000 for the one endpoint only): one endpoint answered short or empty in 2 of 27 re-asks near the missed blocks (2 of 27 elsewhere); 3 other hosts (2 operators), 108 answers, none short or empty; likely cause, not proven; one host not tested (36 of 36 requests rate-limited)');
+    expect(page).toContain('One Base endpoint (caught by the re-ask 2026-11-29): 0 of 14 known announcements missing (6 requests at 1,000 blocks)');
+    expect(page).not.toContain(counts.missers[0]!);
   });
 
   test('a compact re-ask keeps the tally of the full one', async () => {
@@ -224,21 +227,26 @@ describe('re-ask', () => {
 
 describe('refresh endpoint sets', () => {
   test('each Base set leads with a working 1,000-block provider and covers a week of Base within the 6,000-request budget', async () => {
-    const { refreshSets, probeSpan, loadReasks, providerKey, loadSnapshots } = await import('../src/chain-volume/refresh-state.ts');
+    const { refreshSets, probeSpan, loadReasks, providerKey, loadSnapshots, reaskCounts, reaskSuspects } = await import('../src/chain-volume/refresh-state.ts');
     const probe = JSON.parse(readFileSync('data/chain-volume/probe/base.json', 'utf8'));
     const { sets, fixed } = refreshSets('data/chain-volume', 'base', 4);
     expect(fixed).toBe(true);
-    // A week of Base at the block rate between the two newest snapshots.
-    const [prev, last] = loadSnapshots('data/chain-volume').slice(-2).map(s => s.chains.base!);
-    const perSecond = (last!.toBlock! - prev!.toBlock!) / ((Date.parse(last!.throughTime!) - Date.parse(prev!.throughTime!)) / 1000);
+    // A week of Base at the block rate between the two newest snapshots whose Base entry agreed (a held run has no blocks).
+    const agreed = loadSnapshots('data/chain-volume').map(s => s.chains.base).filter(e => e?.status === 'agreed' && e.toBlock !== null && e.throughTime !== null);
+    const [prev, last] = agreed.slice(-2);
+    const perSecond = last?.blockSeconds ? 1 / last.blockSeconds : (last!.toBlock! - prev!.toBlock!) / ((Date.parse(last!.throughTime!) - Date.parse(prev!.throughTime!)) / 1000);
     const week = perSecond * 7 * 86400;
-    const allErrors = new Set(loadReasks('data/chain-volume', 'base').flatMap(r => [...new Set(r.answers.map(a => a[0]))].filter(h => r.answers.filter(a => a[0] === h).every(a => a[6].startsWith('error')))));
+    expect(Number.isFinite(week) && week > 0).toBe(true);
+    // Hosts a re-ask never got an answer from (every request an error), from the tally: rows and counts alike.
+    const allErrors = new Set(loadReasks('data/chain-volume', 'base').flatMap(r => reaskCounts(r).hosts.filter(h => h.answered === 0 && h.errors > 0).map(h => h.host)));
+    expect(allErrors.size).toBeGreaterThan(0);
+    const suspects = reaskSuspects('data/chain-volume', 'base').map(s => s.host);
     for (const set of sets) {
       const lead = probe.endpoints.find((e: any) => e.url === set[0]);
       expect(probeSpan(lead)).toBeGreaterThanOrEqual(1000);
       expect(allErrors.has(lead.host)).toBe(false);
       expect(Math.ceil(week / Math.min(probeSpan(lead), 1000))).toBeLessThan(6000);
-      expect(set.some(u => new URL(u).host === 'base.api.pocket.network')).toBe(false);
+      expect(set.some(u => suspects.includes(new URL(u).host))).toBe(false);
     }
     expect(sets[0].some(a => sets[1].some(b => providerKey(new URL(a).host) === providerKey(new URL(b).host)))).toBe(false);
   });
@@ -261,19 +269,60 @@ describe('refresh endpoint sets', () => {
 });
 
 describe('trimmed snapshots', () => {
-  test('an older snapshot without endpoint lines loads and gives the same per-chain state', async () => {
-    const { trimSnapshot, loadSnapshots, chainState: state } = await import('../src/chain-volume/refresh-state.ts');
-    const full: RefreshSnapshot = { ...snap('2026-12-01', entry({ identities: ['150:0:0xc'], lastTime: '2026-11-30T00:00:00.000Z' })),
-      endpoints: [{ chain: 'base', host: 'y.example', recent: 'OK', span: null }] };
-    const text = formatSnapshot(full), trimmed = trimSnapshot(text);
-    expect(trimmed.split('\n').some(line => line.startsWith('{"endpoint"'))).toBe(false);
-    expect(trimmed.trim().split('\n').length).toBe(text.trim().split('\n').length - 1);
-    const { keys: _a, ...before } = state(baseline, [parseSnapshot(text)]);
-    const { keys: _b, ...after } = state(baseline, [parseSnapshot(trimmed)]);
-    expect(after).toEqual(before);
-    // The committed snapshots: only the newest keeps endpoint lines.
+  const vantageSnap = (date: string, vantage: string, over: Partial<RefreshChain>, endpoints = true): RefreshSnapshot => ({
+    ...snap(date, entry(over)), vantage,
+    silent: [{ chain: 'base', host: 'x.example', url: '', window: 100, control: 'y.example', checks: [], returned: 1, empty: 5, errors: 0, verdict: 'still silent' },
+      { chain: 'base', host: 'z.example', url: '', window: 1000, control: 'agreed rows', checks: [], returned: 14, empty: 0, errors: 0, verdict: 'counted', caught: 're-ask 2026-11-29', requests: 6 }],
+    reconcile: [{ chain: 'base', status: 'reconciled', reason: null, through: 200, refresh: 3, feed: 3, onlyFeed: [], onlyRefresh: [], behind: null }],
+    endpoints: endpoints ? [{ chain: 'base', host: 'a.example', recent: 'OK', span: { blocks: 1000, outcome: 'OK' } }] : [],
+  });
+
+  test('a trimmed snapshot loads and gives the same per-chain state, silent rows and feed check, disagreeing chains included', () => {
+    for (const over of [{ identities: ['150:0:0xc'], lastTime: '2026-11-30T00:00:00.000Z' },
+      { status: 'disagree' as const, toBlock: null, reason: 'x', comparison: { missing: ['120:0'], extra: [], txMismatch: [] } }]) {
+      const text = formatSnapshot(vantageSnap('2026-12-01', 'home', over)), trimmed = trimSnapshot(text);
+      expect(trimmed.split('\n').some(line => line.startsWith('{"endpoint"'))).toBe(false);
+      expect(trimmed.trim().split('\n').length).toBe(text.trim().split('\n').length - 1);
+      const [full, cut] = [parseSnapshot(text), parseSnapshot(trimmed)];
+      const { keys: _a, ...before } = chainState(baseline, [full]);
+      const { keys: _b, ...after } = chainState(baseline, [cut]);
+      expect(after).toEqual(before);
+      expect([cut.chains, cut.silent, cut.reconcile]).toEqual([full.chains, full.silent, full.reconcile]);
+      // Written back as read: a trimmed file reformats to itself (the reconcile command depends on it).
+      expect(formatSnapshot(cut)).toBe(trimmed);
+    }
+  });
+
+  test('the trim keeps each vantage newest whole; the vantage comparison ignores trimmed files and never names a counted host', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'trim-'));
+    mkdirSync(join(dir, 'refresh'));
+    const write = (s: RefreshSnapshot) => writeFileSync(join(dir, 'refresh', `${s.date}.jsonl`), formatSnapshot(s));
+    write(vantageSnap('2026-12-01', 'home', {}));
+    write(vantageSnap('2026-12-08', 'home', {}));
+    write(vantageSnap('2026-12-09', 'cloud', {}));
+    // A held newest run with no endpoint lines (no chain got a head) must not cost the previous one its lines.
+    write(vantageSnap('2026-12-15', 'home', { status: 'failed', toBlock: null, reason: 'no head' }, false));
+    expect(trimOlderSnapshots(dir)).toEqual(['2026-12-01.jsonl']);
+    expect(trimOlderSnapshots(dir)).toEqual([]);
+    const has = (name: string) => readFileSync(join(dir, 'refresh', name), 'utf8').includes('{"endpoint"');
+    expect(['2026-12-01', '2026-12-08', '2026-12-09', '2026-12-15'].map(d => has(`${d}.jsonl`))).toEqual([false, true, true, false]);
+    const { columns, rows } = vantageComparison(loadSnapshots(dir));
+    expect(columns).toEqual([{ vantage: 'home', date: '2026-12-08' }, { vantage: 'cloud', date: '2026-12-09' }]);
+    expect(rows).toEqual([]);
+    // A counted row that differs between vantages is listed without its host.
+    const differ = vantageSnap('2026-12-10', 'cloud', {});
+    differ.silent[1] = { ...differ.silent[1]!, returned: 13, empty: 1 };
+    const cmp = vantageComparison([...loadSnapshots(dir), differ]);
+    expect(cmp.rows.map(r => [r.host, r.cells])).toEqual([['one endpoint', ['0 of 14 missing', '1 of 14 missing']]]);
+  });
+
+  test('the committed snapshots: only each vantage newest with endpoint lines keeps them', () => {
     const files = readdirSync('data/chain-volume/refresh').filter(f => f.endsWith('.jsonl')).sort();
-    files.forEach((f, i) => expect([f, readFileSync(`data/chain-volume/refresh/${f}`, 'utf8').includes('{"endpoint"')]).toEqual([f, i === files.length - 1]));
+    const parsed = files.map(f => ({ f, text: readFileSync(`data/chain-volume/refresh/${f}`, 'utf8') })).map(x => ({ ...x, vantage: JSON.parse(x.text.split('\n', 1)[0]!).vantage, has: x.text.includes('{"endpoint"') }));
+    for (const x of parsed) {
+      const newer = parsed.filter(y => y.vantage === x.vantage && y.f > x.f && y.has);
+      if (newer.length) expect([x.f, x.has]).toEqual([x.f, false]);
+    }
     expect(loadSnapshots('data/chain-volume').length).toBe(files.length);
   });
 });

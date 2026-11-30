@@ -1,7 +1,7 @@
 // Weekly refresh snapshots (data/chain-volume/refresh/<date>.jsonl) and the per-chain state they add up to.
 // Pure: callers load the files. The 2026-11-26 recordings stay the baseline; each snapshot adds only the
 // announcements two disjoint provider sets agreed on since the previous agreed block.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseKeyed } from './retrieve.ts';
 
@@ -29,6 +29,26 @@ export interface RefreshChain {
   blockSeconds?: number;
 }
 
+/** Windows a recheck asks for its targets: one per target, or a shared one when targets fall in the same window. */
+export function targetWindows(targets: string[], window: number, deployBlock = 0): Map<number, string[]> {
+  const windows = new Map<number, string[]>();
+  for (const key of targets) {
+    const block = Number(key.split(':')[0]);
+    const shared = [...windows.keys()].find(f => block >= f && block < f + window);
+    const from = shared ?? Math.max(deployBlock, block - Math.floor(window / 2));
+    windows.set(from, [...(windows.get(from) ?? []), key]);
+  }
+  return windows;
+}
+/** "0 of 14 known announcements missing (6 requests)": what a counted recheck counts. Requests default to two attempts per window. */
+export const countedText = (c: { returned: number; empty: number; window: number; requests?: number }, requests = c.requests) =>
+  `${c.empty} of ${c.returned + c.empty} known announcements missing${requests ? ` (${requests} requests` : ''}${requests ? ` at ${c.window.toLocaleString('en-US')} blocks)` : ` at ${c.window.toLocaleString('en-US')} blocks`}`;
+
+/** What caught a silent host; rows from before it was recorded came from the 2026-11-26 consistency check. */
+export const caughtBy = (c: { caught?: string }) => c.caught ?? 'consistency check 2026-11-26';
+/** A re-ask suspect is named in data only; anything a reader sees says "one endpoint" (the attribution is not proven). */
+export const silentLabel = (c: { host: string; verdict: string }) => (c.verdict === 'counted' ? 'one endpoint' : c.host);
+
 /** `counted`: an intermittent host from a re-ask, reported as n empty of m answers, not as silent or recovered. */
 export type SilentVerdict = 'still silent' | 'returns all' | 'errors' | 'inconclusive' | 'counted';
 
@@ -40,6 +60,8 @@ export interface SilentCheck {
   verdict: SilentVerdict;
   /** What caught the host and when: "consistency check 2026-11-26" or "re-ask 2026-11-29". */
   caught?: string;
+  /** Requests the recheck sent (a window holding several targets is asked once per attempt). */
+  requests?: number;
 }
 
 /** One request's outcome. Codes and kinds as in rpc.ts; no addresses or bodies beyond a trimmed message. */
@@ -116,7 +138,7 @@ export interface Recheck {
   comparison: { missing: string[]; extra: string[]; txMismatch: string[] } | null;
   identities: string[];
 }
-/** reask/<chain>-<date>.json (bun run chain-volume:reask): every answer of each host for windows around known announcements. */
+/** reask/<chain>-<date>.json (bun run chain-volume:reask): answers around known announcements; rows for a host that answered short or empty, counts for the rest. */
 export const REASK_DIR = 'reask';
 export type ReaskAnswer = [host: string, at: string, kind: 'target' | 'control', fromBlock: number, window: number, known: number, outcome: 'complete' | 'short' | 'empty' | `error: ${string}`];
 /** Counted answers of a host with no short or empty one: [host, target or control, window, answered, errors, error kinds]. */
@@ -180,6 +202,7 @@ export function reaskCounts(reask: Reask) {
     const nearAnswered = sum('target', 'asked') - sum('target', 'errors'), elseAnswered = sum('control', 'asked') - sum('control', 'errors');
     return { host, nearAnswered, nearMissed: sum('target', 'missed'), elseAnswered, elseMissed: sum('control', 'missed'),
       answered: nearAnswered + elseAnswered, errors: sum('target', 'errors') + sum('control', 'errors'),
+      windows: [...new Set(t.filter(x => x.host === host).map(x => x.window))].sort((a, b) => a - b),
       kinds: [...new Set(t.filter(x => x.host === host).flatMap(x => x.kinds.split(',').filter(Boolean)))].map(k => (k === 'rate-limit' ? 'rate-limited' : k)).join(', ') };
   });
   const sizes = [...new Set(t.map(x => x.window))].sort((a, b) => a - b);
@@ -353,7 +376,8 @@ export interface VantageRow { chain: string; host: string; measure: string; cell
  */
 export function vantageComparison(snapshots: RefreshSnapshot[]): { columns: Array<{ vantage: string; date: string }>; rows: VantageRow[] } {
   const latest = new Map<string, RefreshSnapshot>();
-  for (const snapshot of [...snapshots].sort((a, b) => a.date.localeCompare(b.date))) if (snapshot.vantage && snapshot.endpoints) latest.set(snapshot.vantage, snapshot);
+  // A trimmed snapshot (no endpoint lines) cannot stand for its vantage: it would read as every check "not checked".
+  for (const snapshot of [...snapshots].sort((a, b) => a.date.localeCompare(b.date))) if (snapshot.vantage && snapshot.endpoints.length) latest.set(snapshot.vantage, snapshot);
   const picked = [...latest.values()];
   const columns = picked.map(s => ({ vantage: s.vantage, date: s.date }));
   if (picked.length < 2) return { columns, rows: [] };
@@ -369,7 +393,7 @@ export function vantageComparison(snapshots: RefreshSnapshot[]): { columns: Arra
       put(i, e.chain, e.host, 'getLogs, 10 recent blocks', outcomeLabel(e.recent));
       if (e.span) put(i, e.chain, e.host, `getLogs, recorded span (${typeof e.span.blocks === 'number' ? e.span.blocks.toLocaleString('en-US') : e.span.blocks})`, outcomeLabel(e.span.outcome));
     }
-    for (const c of snapshot.silent) put(i, c.chain, c.host, 'silent recheck', c.verdict);
+    for (const c of snapshot.silent) put(i, c.chain, silentLabel(c), 'silent recheck', c.verdict === 'counted' ? `${c.empty} of ${c.returned + c.empty} missing` : c.verdict);
   });
   const rows = [...cells.values()].filter(row => new Set(row.cells).size > 1);
   return { columns, rows };
@@ -422,7 +446,7 @@ export function formatSnapshot(s: RefreshSnapshot): string {
       sets: c.sets.map(set => [set.endpoints.join(' '), set.requests, set.count, ...(set.served ? [set.served] : [])]),
       ...(c.status !== 'agreed' && c.comparison ? { comparison: c.comparison } : {}), identities: c.identities });
   }
-  for (const c of s.silent) lines.push({ silent: [c.chain, c.host, c.verdict, c.returned, c.empty, c.errors, c.control, ...(c.caught ? [c.caught, c.window] : [])] });
+  for (const c of s.silent) lines.push({ silent: [c.chain, c.host, c.verdict, c.returned, c.empty, c.errors, c.control, ...(c.caught ? [c.caught, c.window, ...(c.requests ? [c.requests] : [])] : [])] });
   for (const r of s.reconcile ?? []) lines.push({ reconcile: [r.chain, r.status, r.reason, r.through, r.refresh, r.feed, r.onlyFeed, r.onlyRefresh, r.behind] });
   for (const e of s.endpoints) lines.push({ endpoint: [e.chain, e.host, outcomeLabel(e.recent), e.span?.blocks ?? null, e.span ? outcomeLabel(e.span.outcome) : null] });
   return `${lines.map(line => JSON.stringify(line)).join('\n')}\n`;
@@ -437,9 +461,9 @@ export function parseSnapshot(text: string): RefreshSnapshot {
         sets: (sets as [string, number, number | null, RefreshSet['served']?][]).map(([endpoints, requests, count, served]) =>
           ({ endpoints: endpoints.split(' ').filter(Boolean), head: null, success: count !== null, failure: null, requests, count, ...(served ? { served } : {}) })) };
     } else if (row.silent !== undefined) {
-      // Rows written before `caught` was recorded all came from the 2026-11-26 consistency check.
-      const [chain, host, verdict, returned, empty, errors, control, caught, window] = row.silent;
-      snapshot.silent.push({ chain, host, url: '', window: window ?? 0, control, checks: [], returned, empty, errors, verdict, caught: caught ?? 'consistency check 2026-11-26' });
+      // Rows written before `caught` was recorded came from the 2026-11-26 consistency check (caughtBy); kept as written.
+      const [chain, host, verdict, returned, empty, errors, control, caught, window, requests] = row.silent;
+      snapshot.silent.push({ chain, host, url: '', window: window ?? 0, control, checks: [], returned, empty, errors, verdict, ...(caught ? { caught } : {}), ...(requests ? { requests } : {}) });
     } else if (row.reconcile !== undefined) {
       const [chain, status, reason, through, refresh, feed, onlyFeed, onlyRefresh, behind] = row.reconcile;
       (snapshot.reconcile ??= []).push({ chain, status, reason, through, refresh, feed, onlyFeed, onlyRefresh, behind });
@@ -453,9 +477,29 @@ export function parseSnapshot(text: string): RefreshSnapshot {
 
 /**
  * An older snapshot keeps the lines the counts, the feed check and the recheck tallies read (header, chains, silent
- * hosts, feed check); per-endpoint lines stay only in the newest. Applied by the refresh when it writes a newer one.
+ * hosts, feed check); per-endpoint lines stay only in each vantage's newest snapshot that has them, so the vantage
+ * comparison always has one whole snapshot per vantage.
  */
 export const trimSnapshot = (text: string) => `${text.trim().split('\n').filter(line => !line.startsWith('{"endpoint"')).join('\n')}\n`;
+const hasEndpoints = (text: string) => text.split('\n').some(line => line.startsWith('{"endpoint"'));
+/** Trims every snapshot in refresh/ except each vantage's newest with endpoint lines. Returns the files it rewrote. */
+export function trimOlderSnapshots(dir: string): string[] {
+  const folder = join(dir, REFRESH_DIR);
+  if (!existsSync(folder)) return [];
+  const files = readdirSync(folder).filter(f => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort().map(name => {
+    const text = readFileSync(join(folder, name), 'utf8');
+    return { name, text, vantage: JSON.parse(text.split('\n', 1)[0]!).vantage as string };
+  });
+  const keep = new Map<string, string>();
+  for (const f of files) if (hasEndpoints(f.text)) keep.set(f.vantage, f.name);
+  const rewritten: string[] = [];
+  for (const f of files) {
+    if (keep.get(f.vantage) === f.name || !hasEndpoints(f.text)) continue;
+    writeFileSync(join(folder, f.name), trimSnapshot(f.text));
+    rewritten.push(f.name);
+  }
+  return rewritten;
+}
 
 /** Dated snapshots, oldest first; `before` (YYYY-MM-DD) drops that date and later. */
 export function loadSnapshots(dir: string, before?: string): RefreshSnapshot[] {

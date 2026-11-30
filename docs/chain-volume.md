@@ -20,10 +20,10 @@ Yes on all seven chains, given a second provider set. 105 of 190 probed endpoint
 
 ## Findings
 
-1. A sequential 1,000-block Base backfill needs ~47,000 requests, over 3 h; the SDK's default walk from block 0, 5,300 (Ethereum) to 105,550 (Arbitrum) ([summary](../data/chain-volume/summary.md)).
+1. A sequential 1,000-block Base backfill needs ~47,000 requests, over 3 h; the SDK's default walk from block 0 needs 5,300 (Ethereum) to 105,550 (Arbitrum) ([summary](../data/chain-volume/summary.md)).
 
 <!-- generated:chain-volume-rechecks -->
-Base: the 2026-11-26 keyless backfill missed 7 of 686; blocks 58,943,524–60,416,103 came back empty without an error. A recheck by two disjoint endpoint sets on 2026-11-29 found them ([recheck](../data/chain-volume/canonical/recheck-base-58943524-60416103.json)). The backfill kept no per-window provider log. Re-asked on 2026-11-29, 5 hosts, windows of 100, 1,000, 10,000 blocks: one endpoint answered short or empty in 2 of 27 re-asks near the missed blocks (2 of 27 elsewhere); 3 other hosts, 108 answers, none short or empty; likely cause, not proven; one host not tested (36 of 36 requests rate-limited) ([re-ask](../data/chain-volume/reask/base-2026-11-29.json)).
+Base: the 2026-11-26 keyless backfill missed 7 of 686; blocks 58,943,524–60,416,103 came back empty without an error. A recheck by two disjoint endpoint sets on 2026-11-29 found them ([recheck](../data/chain-volume/canonical/recheck-base-58943524-60416103.json)). The backfill kept no per-window provider log. Re-asked on 2026-11-29, 5 hosts, windows of 100 and 1,000 blocks (10,000 for the one endpoint only): one endpoint answered short or empty in 2 of 27 re-asks near the missed blocks (2 of 27 elsewhere); 3 other hosts (2 operators), 108 answers, none short or empty; likely cause, not proven; one host not tested (36 of 36 requests rate-limited) ([re-ask](../data/chain-volume/reask/base-2026-11-29.json)).
 <!-- /generated:chain-volume-rechecks -->
 
 ## Weekly refresh
@@ -39,14 +39,14 @@ Base: the 2026-11-26 keyless backfill missed 7 of 686; blocks 58,943,524–60,41
 | Polygon PoS | 9 | 9 | 1.3 | agree | same rows through 98,185,834 |
 | Sepolia | 1,039 | 1,047 | 36.3 | agree | same rows through 12,226,700 (feed 13,270 blocks behind) |
 
-Still silent on 2026-11-30: Base `rpc.degenprotocol.io`, `base.daybreak-rpc.network`, `rpc.baseazul.dev`; OP Mainnet `public.1rpc.io`. One Base endpoint (caught by the re-ask 2026-11-29): 0 empty of 14 answers at 1,000 blocks. Feed check against the feed branch 435ff80. Detail per endpoint and vantage is in [2026-11-30.jsonl](../data/chain-volume/refresh/2026-11-30.jsonl).
+Still silent on 2026-11-30: Base `rpc.degenprotocol.io`, `base.daybreak-rpc.network`, `rpc.baseazul.dev`; OP Mainnet `public.1rpc.io`. One Base endpoint (caught by the re-ask 2026-11-29): 0 of 14 known announcements missing (6 requests at 1,000 blocks). Feed check against the feed branch 435ff80. Detail per endpoint and vantage is in [2026-11-30.jsonl](../data/chain-volume/refresh/2026-11-30.jsonl).
 <!-- /generated:chain-volume-refresh -->
 
 ## Wallet guidance
 
 1. Start at the deploy block; checkpoint only after a successful scan.
 2. On a range or size error, use the reported limit or halve the page.
-3. Try the user's RPC, then fallbacks by cap (Tenderly: all but Base; Gnosis: rpc.gnosischain.com).
+3. Try the user's RPC, then fallbacks by cap (Tenderly: whole history except Base; Gnosis: rpc.gnosischain.com).
 4. [Cross-check](rpc-recovery.md) empty pages with a second provider; reject one failing the [Transfer canary](omission-cause.md).
 
 ## Umbra

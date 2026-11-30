@@ -3,7 +3,7 @@
 // provider in common, and records the new announcements only if both sets agree exactly. Then rechecks
 // the hosts that silently omitted known announcements on 2026-11-26. Writes refresh/<date>.jsonl and a
 // Markdown report (the pull request body). Hardware timings are not touched.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,7 +17,7 @@ import { decodePage, FEED_CHAINS, manifestSchema, pagePath } from '../feed/forma
 import { reader } from '../feed/verify.ts';
 import { getLogsParams, quantity, rpc, rpcLogsSchema, toHex } from './rpc.ts';
 import {
-  REFRESH_DIR, trimSnapshot, answered, dayOfBlocks, reaskSuspects, refreshSets, chainState, formatSnapshot, reconcile, skipped, outcomeLabel, vantageComparison, disjointSets, loadBaseline, loadSnapshots, providerKey, silentVerdict, statePerMonth, stateSinceBaseline,
+  REFRESH_DIR, trimOlderSnapshots, caughtBy, silentLabel, countedText, targetWindows, answered, dayOfBlocks, reaskSuspects, refreshSets, chainState, formatSnapshot, reconcile, skipped, outcomeLabel, vantageComparison, disjointSets, loadBaseline, loadSnapshots, providerKey, silentVerdict, statePerMonth, stateSinceBaseline,
   type CallOutcome, type EndpointCheck, type RefreshChain, type RefreshSet, type RefreshSnapshot, type SilentCheck,
 } from './refresh-state.ts';
 
@@ -144,13 +144,8 @@ async function recheckSilent(transport: Transport, dir: string, chain: ChainConf
   return Promise.all(silent.map(async (endpoint: any): Promise<SilentCheck> => {
     const checks: SilentCheck['checks'] = [];
     const own = endpoint.targets ? (endpoint.targets as string[]).map(key => ({ key, blockNumber: Number(key.split(':')[0]) })) : targets;
-    const windows = new Map<number, string[]>();
-    for (const t of own) {
-      const from = Math.max(probe.deployBlock, t.blockNumber - Math.floor(endpoint.window / 2));
-      // Targets in one block share a window: ask it once.
-      const shared = [...windows.keys()].find(f => t.blockNumber >= f && t.blockNumber < f + endpoint.window);
-      windows.set(shared ?? from, [...(windows.get(shared ?? from) ?? []), t.key]);
-    }
+    // Targets in one window share it: asked once per attempt.
+    const windows = targetWindows(own.map(t => t.key), endpoint.window, probe.deployBlock);
     for (let attempt = 1; attempt <= 2; attempt++) {
       for (const [from, keys] of windows) {
         const [mine, ctl] = await Promise.all([
@@ -166,7 +161,7 @@ async function recheckSilent(transport: Transport, dir: string, chain: ChainConf
     const result: SilentCheck = {
       chain: chain.key, host: endpoint.host, url: endpoint.url, window: endpoint.window, control: endpoint.targets ? 'agreed rows' : control?.host ?? null, checks,
       returned: outcomes.filter(o => o === 'returned').length, empty: outcomes.filter(o => o === 'empty').length,
-      errors: outcomes.filter(o => o.startsWith('error')).length, verdict: endpoint.targets ? 'counted' : silentVerdict(checks), caught: endpoint.caught,
+      errors: outcomes.filter(o => o.startsWith('error')).length, verdict: endpoint.targets ? 'counted' : silentVerdict(checks), caught: endpoint.caught, requests: windows.size * 2,
     };
     log(`[${chain.key}] ${endpoint.host}: ${result.verdict} (${result.returned} returned, ${result.empty} empty, ${result.errors} errors; control ${result.control})`);
     return result;
@@ -232,9 +227,9 @@ function report(dir: string, snapshot: RefreshSnapshot): string {
   }
   lines.push('', '| Chain | Silent host | Caught by | Now | Returned / empty / errors | Control |', '| --- | --- | --- | --- | --- | --- |');
   for (const check of snapshot.silent) {
-    const now = check.verdict === 'counted' ? `${check.empty} empty of ${check.returned + check.empty} at ${n(check.window)} blocks` : check.verdict;
+    const now = check.verdict === 'counted' ? countedText(check) : check.verdict;
     // A re-ask suspect is unnamed in the report (the snapshot keeps the host): the attribution is likely, not proven.
-    lines.push(`| ${chainByKey(check.chain).name} | ${check.verdict === 'counted' ? `one ${chainByKey(check.chain).name} endpoint` : check.host} | ${check.caught ?? '-'} | ${now} | ${check.returned} / ${check.empty} / ${check.errors} | ${check.control ?? 'none'} |`);
+    lines.push(`| ${chainByKey(check.chain).name} | ${silentLabel(check)} | ${caughtBy(check)} | ${now} | ${check.returned} / ${check.empty} / ${check.errors} | ${check.control ?? 'none'} |`);
     if (check.verdict === 'inconclusive' || check.verdict === 'errors') problems.push(`- ${check.host} (${check.chain}): ${check.verdict}; the control did not return the targets or the host errored.`);
     if (check.verdict === 'returns all') problems.push(`- ${check.host} (${check.chain}) now returns every known announcement. Review the chain-volume findings before merging.`);
   }
@@ -317,11 +312,8 @@ async function main(): Promise<void> {
   }
   await mkdir(join(dir, REFRESH_DIR), { recursive: true });
   await writeFile(join(dir, REFRESH_DIR, `${date}.jsonl`), formatSnapshot(snapshot));
-  // Only the newest snapshot keeps per-endpoint lines; the weekly job commits the trimmed older files with the new one.
-  for (const name of readdirSync(join(dir, REFRESH_DIR)).filter(f => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f) && f < `${date}.jsonl`)) {
-    const path = join(dir, REFRESH_DIR, name), text = readFileSync(path, 'utf8'), trimmed = trimSnapshot(text);
-    if (trimmed !== text) await writeFile(path, trimmed);
-  }
+  // Only each vantage's newest snapshot with endpoint lines keeps them; the weekly job commits the trimmed files.
+  for (const name of trimOlderSnapshots(dir)) log(`trimmed ${name}`);
   log(`wrote ${join(dir, REFRESH_DIR, `${date}.jsonl`)}`);
   const text = report(dir, snapshot);
   if (values.report) await writeFile(values.report, text);

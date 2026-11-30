@@ -1,6 +1,7 @@
 // `bun run chain-volume:reask --chain base --hosts h1,h2 --targets BLOCK,... [--controls BLOCK,...]`: asks each host,
-// read-only and keyless, for windows around known announcements, several rounds, and records every answer:
-// complete, short (fewer logs than known, no error), empty ([] with logs known) or error. Writes reask/<chain>-<date>.json.
+// read-only and keyless, for windows around known announcements, several rounds. Each answer is complete, short (fewer
+// logs than known, no error), empty ([] with logs known) or error; reask/<chain>-<date>.json keeps every answer of a host
+// that answered short or empty, and counts per host, kind and window for the rest (compactReask).
 // For attributing a silent miss after the fact. Targets are cross-checked identities (baseline or agreed recheck).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';

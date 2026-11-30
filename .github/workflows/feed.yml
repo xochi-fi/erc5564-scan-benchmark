@@ -69,8 +69,13 @@ jobs:
           set +e
           bun run feed:verify out/a out/b > out/verify.json
           code=$?
-          cat out/verify.json
           if [ "$code" = 2 ]; then echo "::warning::Feeds disagree; see verify.json"; elif [ "$code" != 0 ]; then exit "$code"; fi
+          # Date each chain's agreed block against the last published verify.json; warn on a chain that stopped advancing.
+          # The previous file is written only if it exists, so a missing one is no record rather than an empty file.
+          if git fetch --depth=1 origin feed 2>/dev/null && git show FETCH_HEAD:verify.json > "$RUNNER_TEMP/previous-verify.json" 2>/dev/null; then mv "$RUNNER_TEMP/previous-verify.json" out/previous-verify.json; fi
+          bun run src/feed/age.ts out/verify.json out/previous-verify.json out/build-a.json out/build-b.json \
+            || { echo '::error::age.ts failed; verify.json goes out without age fields'; echo 'age.ts failed' > out/verify.json.errors; }
+          cat out/verify.json
       - name: Push to the feed branch
         run: |
           git config user.name 'github-actions[bot]'
@@ -92,3 +97,7 @@ jobs:
           if git diff --cached --quiet; then echo 'No change'; exit 0; fi
           git commit -qm "Feed rebuild $(date -u +%FT%TZ) from ${GITHUB_SHA::7}"
           git push origin HEAD:feed
+      - name: Fail on a stalled chain
+        # After publishing, so healthy chains still go out; a red run is what notifies.
+        run: |
+          if [ -s out/verify.json.errors ]; then cat out/verify.json.errors; exit 1; fi

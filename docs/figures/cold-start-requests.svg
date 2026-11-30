@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="440" viewBox="0 0 760 440" role="img" aria-label="Requests to fetch each chain's full history by strategy">
-<title>Requests to fetch each chain's full history by strategy</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="440" viewBox="0 0 760 440" role="img" aria-label="Requests each strategy spent on each chain's history; an incomplete run is labelled with what it found">
+<title>Requests each strategy spent on each chain's history; an incomplete run is labelled with what it found</title>
 <style>
   .bg { fill: #ffffff; }
   .ink { fill: #1f2328; }
@@ -31,7 +31,7 @@
   .small { font-size: 13px; }
 </style>
 <rect class="bg" x="0" y="0" width="760" height="440" rx="6"/>
-<text x="20" y="30" class="title ink" text-anchor="start">Requests to fetch each chain's history</text>
+<text x="20" y="30" class="title ink" text-anchor="start">Requests each strategy spent per chain</text>
 <rect x="20" y="47" width="12" height="12" class="s2" rx="2"></rect>
 <text x="38" y="58" class="label ink" text-anchor="start">Chainlist order</text>
 <rect x="168" y="47" width="12" height="12" class="s1" rx="2"></rect>
@@ -58,7 +58,8 @@
 <text x="110" y="149.5" class="label ink" text-anchor="end">Base</text>
 <rect x="121" y="125" width="433.5" height="9" class="s2" rx="2" fill-opacity="0.12" stroke-width="2"><title>Base, Chainlist order: 8,000 requests, 2,051.2 s paced, stopped after 457 logs</title></rect>
 <rect x="121" y="138" width="433.5" height="9" class="s1" rx="2" fill-opacity="0.12" stroke-width="2"><title>Base, Probe-informed: 8,000 requests, 2,334.1 s paced, stopped after 462 logs</title></rect>
-<rect x="120" y="150" width="481.8" height="11" class="s3" rx="2"><title>Base, Parallel backfill: 16,296 requests, 1,659.4 s paced, 679 logs</title></rect>
+<rect x="120" y="150" width="481.8" height="11" class="s3" rx="2"><title>Base, Parallel backfill: 16,296 requests, 1,659.4 s paced, 679 logs of 686, 7 missed without an error</title></rect>
+<text x="607.8" y="161" class="small ink" text-anchor="start">679 of 686</text>
 <text x="110" y="187" class="label ink" text-anchor="end">Arbitrum One</text>
 <rect x="120" y="168" width="124.9" height="11" class="s2" rx="2"><title>Arbitrum One, Chainlist order: 68 requests, 16.9 s paced, 19 logs</title></rect>
 <rect x="120" y="181" width="107.4" height="11" class="s1" rx="2"><title>Arbitrum One, Probe-informed: 52 requests, 14.2 s paced, 19 logs</title></rect>

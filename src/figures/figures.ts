@@ -7,7 +7,7 @@ import {
   CHAIN_LABELS, ROOT, STRATEGIES, chainVolume, consistency, feedBytesLog, feedEvidence, feedControls, feedSummary, num,
   pagedBatched, recoveryReference, recoveryRun, recoveryTimeline, scanCost, engineHeadlines, perAnnouncement, scanEngines, type Strategy,
 } from './data.ts';
-import { benchLines, chainCount, compareRounds, COMPARE_FILES, feedAgreed, feedVsRpc, modes, readJson, SHORT_RUN_MS, type BenchLine, type ChainCount } from './data.ts';
+import { benchLines, chainBaseline, chainCount, compareRounds, COMPARE_FILES, feedAgreed, feedVsRpc, modes, readJson, SHORT_RUN_MS, type BenchLine, type ChainCount } from './data.ts';
 import { HOSTS, hostByLabel, hostName, hostOf } from '../device-bench/recorded.ts';
 import { stealthLinkage, RECOVERY_PACING_MS } from './data.ts';
 import { FAULTS } from './tables.ts';
@@ -285,7 +285,9 @@ function scanVsVolume(bench?: BenchLine[]): string {
   tickRow(out, x, W, top + 26, `ERC-5564 Announcer, agreed by two provider sets as of ${latestDate(counts)}`,
     counts.map(c => [CHAIN_LABELS[c.chain]!, c.count, fmt(c.count), `${CHAIN_LABELS[c.chain]}: ${fmt(c.count)} (${c.source}); refresh ${fmt(c.refresh)}, feed ${c.feed === null ? 'none' : fmt(c.feed)}`]));
   const umbra = chains.filter(c => c.umbra !== null);
-  tickRow(out, x, W, top + 124, `Umbra contract, as of ${asOf(umbra.map(c => c.umbraAt!))}`,
+  const single = umbra.filter(c => !c.umbraChecked).length;
+  const umbraCheck = single === umbra.length ? 'one keyless pass each, not cross-checked (lower bounds)' : single ? `${single} of ${umbra.length} one keyless pass, not cross-checked (lower bounds)` : 'cross-checked';
+  tickRow(out, x, W, top + 124, `Umbra contract, ${umbraCheck}, as of ${asOf(umbra.map(c => c.umbraAt!))}`,
     umbra.map(c => [CHAIN_LABELS[c.chain]!, c.umbra!, fmt(c.umbra!)]), LARGEST);
   return svg(W, top + 204, 'Scan time against announcement count, log-log, per machine and runtime, with each real chain\'s full history', out);
 }
@@ -304,7 +306,7 @@ function coldStart(): string {
   const B = T + chains.length * rowH;
   const x = logScale(10, 1e5, L, R);
   const out: string[] = [
-    text(20, 30, 'Requests to fetch each chain\'s history', 'title ink'),
+    text(20, 30, 'Requests each strategy spent per chain', 'title ink'),
     ...legend(20, 58, STRATEGIES.map(s => STRATEGY_STYLE[s])),
   ];
   // A failed run is drawn hollow, so failure is not shown by color alone.
@@ -323,13 +325,17 @@ function coldStart(): string {
       const [cls, label] = STRATEGY_STYLE[run.strategy];
       const by = top + j * (barH + 2);
       const w = x.scale(run.requests) - L;
-      const tip = `${CHAIN_LABELS[chain.chain]}, ${label}: ${fmt(run.requests)} requests, ${fmt(run.seconds, 1)} s paced, ${run.success ? `${fmt(run.count)} logs` : `stopped after ${fmt(run.count)} logs`}`;
+      // A run that reached head can still be short: the baseline's agreed rechecks say by how much.
+      const all = chainBaseline(chain.chain).count;
+      const tip = `${CHAIN_LABELS[chain.chain]}, ${label}: ${fmt(run.requests)} requests, ${fmt(run.seconds, 1)} s paced, ${run.success ? `${fmt(run.count)} logs${run.count < all ? ` of ${fmt(all)}, ${fmt(all - run.count)} missed without an error` : ''}` : `stopped after ${fmt(run.count)} logs`}`;
       out.push(run.success
         ? rect(L, by, w, barH, cls, tip, ' rx="2"')
         : rect(L + 1, by + 1, w - 2, barH - 2, cls, tip, HOLLOW_BAR));
+      // A complete-looking run that was short says so at its bar's end, not only in its tooltip.
+      if (run.success && run.count < all) out.push(text(L + w + 6, by + barH, `${fmt(run.count)} of ${fmt(all)}`, 'small ink'));
     });
   });
-  return svg(W, B + 56, "Requests to fetch each chain's full history by strategy", out);
+  return svg(W, B + 56, "Requests each strategy spent on each chain's history; an incomplete run is labelled with what it found", out);
 }
 
 // ---- 3. paged discovery cost breakdown ----------------------------------------

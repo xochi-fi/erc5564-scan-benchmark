@@ -68,7 +68,12 @@ Submitted devices and host rates: [README hardware table](README.md#hardware).
 | Range | Last agreed block + 1 to the lower of two heads minus 15 min of blocks |
 | Accept | Two endpoint sets with no provider in common return the same block, log index and tx hash. Otherwise the count holds. |
 | Vantage | `--vantage`, or runner kind and Azure region; never an address |
-| Figure ticks | Per chain, the larger of the refresh count and the [feed](docs/feed-format.md)'s agreed count. Both count only what two provider sets agreed on, so each is a lower bound. Dated by the later source. |
+| Feed check | Each count against the `feed` branch's agreed rows up to the lower checked block, one row per chain every run: same rows, differs, or skipped with the reason; the feed copy read is recorded. A difference, a skip or a feed more than a day of blocks behind goes to the pull request for review |
+| Suspect hosts | A host a re-ask caught answering a log-bearing window short or empty leaves the chain-volume refresh's and recheck's endpoint sets (the ERC-6538 step ranks its own) and is rechecked weekly at that window, counted as n empty of m. The feeds keep such a host where it is one of two sources: each publishes only pages both return identically |
+| Base sets | Fixed: two 1,000-block providers, one per set; with the re-ask suspect left out, the automatic split leaves only rate-limited or narrow endpoints in one set, too few blocks a request for a week of Base |
+| Old snapshots | A dated `.json` in `refresh/` is an error: a run of the code before 2026-11-30 overlaps the newer `.jsonl`; close its pull request and rerun |
+| Reconcile again | `bun run chain-volume:reconcile --date D`: the feed check for a snapshot taken without one, marked as checked after the run |
+| Figure ticks | Per chain, the larger of the refresh count and the [feed](docs/feed-format.md)'s agreed count. Both count only what two provider sets agreed on, so each is a lower bound. Dated by the later source; a feed count by when its agreed block last increased (`advancedAt`). |
 
 ## Browser runs
 
@@ -204,6 +209,9 @@ bun x playwright install chromium   # once
 | Probe-informed | Largest measured span first; pages adapt from 10,000 blocks, up to eight endpoints |
 | List-order | Chainlist order, same paging |
 | Parallel (Base only) | Four workers over Pocket, two Tenderly hostnames, thirdweb and Sentio; 64 resumable chunks |
+| Provenance | Backfills, rechecks and weekly refreshes record which host answered each run of windows (`served`); refresh snapshots before 2026-11-30 predate it |
+| Recheck | `bun run chain-volume:recheck`: one range again from two disjoint endpoint sets, named hosts left out; agreed rows join the baseline. A failed run never replaces an agreed one |
+| Re-ask | `bun run chain-volume:reask`: each named host, ≤1 request/s, windows of 100, 1,000 and 10,000 blocks (up to its probed cap) around known rows, several rounds; every answer kept: complete, short, empty or error |
 | Candidates | chainlist.org [`rpcs.json`](https://chainlist.org/rpcs.json) of 2026-11-26T14:02Z (`bd7786b2…0996a`) without keyed, templated, websocket and MEV endpoints |
 | Consistency | Each full-history endpoint twice around three known announcements per chain; the error classifier is tested on 139 [recorded messages](test/fixtures/chain-volume/rpc-errors.json) |
 
@@ -286,6 +294,7 @@ bun x playwright install chromium   # once
 | Encoding | The [byte-optimized](data/shared-feed/autoresearch/feed-bytes.params.json) format search result, zero runs in whole bytes |
 | Finality | Up to the lower `finalized` block of the producer's two sources, which must agree on its hash |
 | Publishing | Only pages both sources return identically, after one refetch; otherwise the previous manifest stays |
+| Freshness | `verify.json` per chain from the next build: `advancedAt` (when the agreed block last increased), `unchangedRuns`, `stoppedRuns` per builder. One run without an increase, or with a builder stop, is a warning; two in a row fail the job after publishing |
 | Agreement | Same `from`, `to`, `sha256`: agreed. Same `from`, lower `to` on one feed: agreed up to it if rows match. Otherwise stop, hold the checkpoint and retry later or cross-check RPC ([RPC recovery](docs/rpc-recovery.md)) |
 | Two sources | Nodes drop logs silently too ([Erigon #16364, Nethermind #9178](https://docs.envio.dev/blog/nodes-silently-miss-events)) |
 | Left out | Signed page commitments, until log indexes have proofs (drafts [EIP-7745](https://eips.ethereum.org/EIPS/eip-7745), [EIP-8304](https://eips.ethereum.org/EIPS/eip-8304), EIP-7792); Umbra |

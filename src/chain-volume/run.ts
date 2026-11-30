@@ -290,7 +290,7 @@ let maxMinutes = 90;
 export const MAX_WORKERS = 4;
 
 function retrieveStub(fromBlock: number, toBlock: number): RetrieveResult {
-  return { success: false, failure: null, fromBlock, toBlock, checkpoint: fromBlock, logs: [], requests: 0, okRequests: 0, responseBytes: 0, requestBytes: 0, totalMs: 0, fetchMs: 0, endpointSwitches: 0, spanHistogram: {}, endpoints: [] };
+  return { success: false, failure: null, fromBlock, toBlock, checkpoint: fromBlock, logs: [], requests: 0, okRequests: 0, responseBytes: 0, requestBytes: 0, totalMs: 0, fetchMs: 0, endpointSwitches: 0, spanHistogram: {}, endpoints: [], served: [] };
 }
 
 /** Sums per-endpoint usage across chunks. */
@@ -318,7 +318,7 @@ async function loadState(out: string, tag: string, chain: string, strategy: stri
   const state = await readJson<Json>(path);
   if (state.fromBlock !== fromBlock) { log(`  ${path}: different fromBlock, ignoring`); return null; }
   log(`  resuming ${chain} ${strategy} segment ${segment} at block ${state.checkpoint} (${state.logs.length} logs, ${state.requests} requests so far)`);
-  return { checkpoint: state.checkpoint, logs: state.logs, requests: state.requests, okRequests: state.okRequests, responseBytes: state.responseBytes, requestBytes: state.requestBytes, fetchMs: state.fetchMs, elapsedMs: state.elapsedMs };
+  return { checkpoint: state.checkpoint, logs: state.logs, requests: state.requests, okRequests: state.okRequests, responseBytes: state.responseBytes, requestBytes: state.requestBytes, fetchMs: state.fetchMs, elapsedMs: state.elapsedMs, served: state.served ?? [] };
 }
 
 function saver(out: string, tag: string, chain: string, strategy: string, segment: number, fromBlock: number, inner: (next: number, count: number) => void) {
@@ -331,7 +331,7 @@ function saver(out: string, tag: string, chain: string, strategy: string, segmen
     const snapshot = {
       chain, tag, strategy, segment, fromBlock, toBlock: progress.toBlock, checkpoint: next, savedAt: new Date().toISOString(),
       requests: progress.requests, okRequests: progress.okRequests, responseBytes: progress.responseBytes, requestBytes: progress.requestBytes,
-      fetchMs: progress.fetchMs, elapsedMs: progress.totalMs, logs: progress.logs,
+      fetchMs: progress.fetchMs, elapsedMs: progress.totalMs, logs: progress.logs, served: progress.served,
     };
     writing = writing.then(async () => {
       const path = statePath(out, tag, chain, strategy, segment);
@@ -439,6 +439,7 @@ async function stageRetrieve(transport: Transport, chain: ChainConfig, out: stri
       logs: merged, requests: sum(p => p.requests), okRequests: sum(p => p.okRequests), responseBytes: sum(p => p.responseBytes), requestBytes: sum(p => p.requestBytes),
       totalMs: performance.now() - started, fetchMs: sum(p => p.fetchMs), endpointSwitches: sum(p => p.endpointSwitches), spanHistogram: histogram,
       endpoints: mergeUses(parts.filter(Boolean)),
+      served: parts.filter(Boolean).flatMap(part => part.served).sort((a, b) => a[0] - b[0]),
     };
   }
   const refPath = join(out, tag, `reference-${chain.key}.json`);

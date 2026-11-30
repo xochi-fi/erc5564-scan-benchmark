@@ -164,3 +164,13 @@ describe('verifier', () => {
     }
   });
 });
+
+describe('feed sources', () => {
+  test('feeds A and B share no provider on any chain except one on Base', async () => {
+    const { providerKey } = await import('../src/chain-volume/refresh-state.ts');
+    for (const [chain, a] of Object.entries(SOURCES.a)) {
+      const shared = a.map(s => providerKey(new URL(s.url).host)).filter(k => SOURCES.b[chain as keyof typeof SOURCES.b].some(s => providerKey(new URL(s.url).host) === k));
+      expect([chain, shared]).toEqual([chain, chain === 'base' ? ['pocket.network'] : []]);
+    }
+  });
+});

@@ -27,7 +27,7 @@ describe('figures and tables', () => {
 
   test('scan-vs-volume dates its tick rows', () => {
     const svg = FIGURES['scan-vs-volume.svg']!();
-    for (const label of ['Real chains, total announcements', 'ERC-5564 Announcer, agreed by two provider sets as of 20', 'Umbra contract, as of 2026-11-26', 'Umbra on Polygon PoS']) {
+    for (const label of ['Real chains, total announcements', 'ERC-5564 Announcer, agreed by two provider sets as of 20', 'Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26', 'Umbra on Polygon PoS']) {
       expect(svg).toContain(label);
     }
     // The refresh state follows the newest snapshot, not an older one.
@@ -45,8 +45,10 @@ describe('figures and tables', () => {
     }
     // Either source can be the larger one.
     const base = chainLatest('base').count;
-    expect(chainCount('base', { at: '2099-01-01T00:00:00Z', counts: new Map([['base', base + 5]]) })).toMatchObject({ count: base + 5, source: 'feed' });
-    expect(chainCount('base', { at: '2099-01-01T00:00:00Z', counts: new Map([['base', base - 5]]) })).toMatchObject({ count: base, source: 'refresh' });
+    expect(chainCount('base', { at: '2099-01-01T00:00:00Z', counts: new Map([['base', base + 5]]), since: new Map() })).toMatchObject({ count: base + 5, source: 'feed' });
+    expect(chainCount('base', { at: '2099-01-01T00:00:00Z', counts: new Map([['base', base - 5]]), since: new Map() })).toMatchObject({ count: base, source: 'refresh' });
+    // A feed count is dated by when its agreed block last increased, when verify.json says so.
+    expect(chainCount('base', { at: '2099-01-01T00:00:00Z', counts: new Map([['base', base + 5]]), since: new Map([['base', '2026-11-20T00:00:00Z']]) }).at).toBe('2026-11-20T00:00:00Z');
     const budget = FIGURES['scan-budget.svg']!();
     for (const label of ['Real chains, average announcements per day', 'ERC-5564 Announcer, first announcement to 20']) expect(budget).toContain(label);
   });

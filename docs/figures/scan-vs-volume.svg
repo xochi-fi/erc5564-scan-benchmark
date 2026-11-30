@@ -139,15 +139,15 @@
 <text x="410" y="590" class="small ink" text-anchor="start">i7-13700K Firefox: 2.1 min / 12 s</text>
 <text x="20" y="634" class="label ink" text-anchor="start">Real chains, total announcements</text>
 <text x="20" y="660" class="small muted" text-anchor="start">ERC-5564 Announcer, agreed by two provider sets as of 2026-11-29</text>
-<rect x="118.9" y="691" width="315.1" height="14" class="band" rx="3"></rect>
+<rect x="118.9" y="691" width="315.4" height="14" class="band" rx="3"></rect>
 <line x1="118.9" y1="689" x2="105.8" y2="681" class="axis" stroke-width="1"/>
 <text x="105.8" y="676" class="small ink" text-anchor="middle">OP Mainnet 2</text>
 <line x1="194.7" y1="689" x2="207.8" y2="681" class="axis" stroke-width="1"/>
 <text x="207.8" y="676" class="small ink" text-anchor="middle">Polygon PoS 9</text>
-<line x1="371.8" y1="689" x2="351.9" y2="681" class="axis" stroke-width="1"/>
-<text x="351.9" y="676" class="small ink" text-anchor="middle">Ethereum 303</text>
-<line x1="434" y1="689" x2="453.9" y2="681" class="axis" stroke-width="1"/>
-<text x="453.9" y="676" class="small ink" text-anchor="middle">Sepolia 1,040</text>
+<line x1="371.8" y1="689" x2="352.1" y2="681" class="axis" stroke-width="1"/>
+<text x="352.1" y="676" class="small ink" text-anchor="middle">Ethereum 303</text>
+<line x1="434.3" y1="689" x2="454.1" y2="681" class="axis" stroke-width="1"/>
+<text x="454.1" y="676" class="small ink" text-anchor="middle">Sepolia 1,047</text>
 <line x1="139.3" y1="707" x2="138.4" y2="716" class="axis" stroke-width="1"/>
 <text x="138.4" y="730" class="small ink" text-anchor="middle">Gnosis 3</text>
 <line x1="232.3" y1="707" x2="233.2" y2="716" class="axis" stroke-width="1"/>
@@ -158,10 +158,10 @@
 <rect x="137.8" y="690" width="3" height="16" class="muted"><title>Gnosis: 3 (refresh); refresh 3, feed 3</title></rect>
 <rect x="193.2" y="690" width="3" height="16" class="muted"><title>Polygon PoS: 9 (refresh); refresh 9, feed 9</title></rect>
 <rect x="230.8" y="690" width="3" height="16" class="muted"><title>Arbitrum One: 19 (refresh); refresh 19, feed 19</title></rect>
-<rect x="370.3" y="690" width="3" height="16" class="muted"><title>Ethereum: 303 (feed); refresh 302, feed 303</title></rect>
-<rect x="412" y="690" width="3" height="16" class="muted"><title>Base: 693 (feed); refresh 685, feed 693</title></rect>
-<rect x="432.5" y="690" width="3" height="16" class="muted"><title>Sepolia: 1,040 (refresh); refresh 1,040, feed 1,040</title></rect>
-<text x="20" y="758" class="small muted" text-anchor="start">Umbra contract, as of 2026-11-26</text>
+<rect x="370.3" y="690" width="3" height="16" class="muted"><title>Ethereum: 303 (refresh); refresh 303, feed 303</title></rect>
+<rect x="412" y="690" width="3" height="16" class="muted"><title>Base: 693 (refresh); refresh 693, feed 693</title></rect>
+<rect x="432.8" y="690" width="3" height="16" class="muted"><title>Sepolia: 1,047 (refresh); refresh 1,047, feed 1,040</title></rect>
+<text x="20" y="758" class="small muted" text-anchor="start">Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26</text>
 <rect x="351.4" y="789" width="313.8" height="14" class="band" rx="3"></rect>
 <line x1="351.4" y1="787" x2="351.4" y2="779" class="axis" stroke-width="1"/>
 <text x="351.4" y="774" class="small ink" text-anchor="middle">Gnosis 202</text>
@@ -177,11 +177,11 @@
 <text x="570" y="828" class="small ink" text-anchor="middle">Ethereum 25,558</text>
 <line x1="664.1" y1="805" x2="708" y2="814" class="axis" stroke-width="1"/>
 <text x="708" y="828" class="small ink" text-anchor="middle">Arbitrum One 100,196</text>
-<rect x="349.9" y="788" width="3" height="16" class="muted"><title>Umbra contract, as of 2026-11-26, Gnosis: 202</title></rect>
-<rect x="535" y="788" width="3" height="16" class="muted"><title>Umbra contract, as of 2026-11-26, Base: 7,955</title></rect>
-<rect x="544.9" y="788" width="3" height="16" class="muted"><title>Umbra contract, as of 2026-11-26, Sepolia: 9,690</title></rect>
-<rect x="593.8" y="788" width="3" height="16" class="muted"><title>Umbra contract, as of 2026-11-26, Ethereum: 25,558</title></rect>
-<rect x="646.1" y="788" width="3" height="16" class="muted"><title>Umbra contract, as of 2026-11-26, OP Mainnet: 72,277</title></rect>
-<rect x="662.6" y="788" width="3" height="16" class="muted"><title>Umbra contract, as of 2026-11-26, Arbitrum One: 100,196</title></rect>
-<rect x="663.8" y="788" width="3" height="16" class="ink"><title>Umbra contract, as of 2026-11-26, Polygon PoS: 102,552</title></rect>
+<rect x="349.9" y="788" width="3" height="16" class="muted"><title>Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26, Gnosis: 202</title></rect>
+<rect x="535" y="788" width="3" height="16" class="muted"><title>Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26, Base: 7,955</title></rect>
+<rect x="544.9" y="788" width="3" height="16" class="muted"><title>Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26, Sepolia: 9,690</title></rect>
+<rect x="593.8" y="788" width="3" height="16" class="muted"><title>Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26, Ethereum: 25,558</title></rect>
+<rect x="646.1" y="788" width="3" height="16" class="muted"><title>Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26, OP Mainnet: 72,277</title></rect>
+<rect x="662.6" y="788" width="3" height="16" class="muted"><title>Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26, Arbitrum One: 100,196</title></rect>
+<rect x="663.8" y="788" width="3" height="16" class="ink"><title>Umbra contract, one keyless pass each, not cross-checked (lower bounds), as of 2026-11-26, Polygon PoS: 102,552</title></rect>
 </svg>

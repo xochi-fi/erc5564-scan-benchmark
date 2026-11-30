@@ -85,7 +85,7 @@ export const pagedControls = (dir: string) => readFileSync(path(`data/paged-disc
 export const STRATEGIES = ['list-order', 'probe-informed', 'parallel'] as const;
 export type Strategy = typeof STRATEGIES[number];
 export interface ChainRun { strategy: Strategy; success: boolean; requests: number; seconds: number; count: number }
-export interface Chain { chain: string; canonical: number; umbra: number | null; umbraAt: string | null; runs: ChainRun[] }
+export interface Chain { chain: string; canonical: number; umbra: number | null; umbraAt: string | null; umbraChecked: boolean; runs: ChainRun[] }
 
 export const CHAIN_LABELS: Record<string, string> = {
   ethereum: 'Ethereum', base: 'Base', arbitrum: 'Arbitrum One', optimism: 'OP Mainnet',
@@ -106,14 +106,14 @@ export function chainVolume(): Chain[] {
     if (complete.length === 0) throw new Error(`chain-volume: no complete run for ${row.chain}`);
     const counts = new Set(complete.map(run => run.count));
     if (counts.size !== 1) throw new Error(`chain-volume: complete runs disagree for ${row.chain}`);
-    let umbra: number | null = null, umbraAt: string | null = null;
+    let umbra: number | null = null, umbraAt: string | null = null, umbraChecked = false;
     for (const strategy of ['probe-informed', 'parallel']) {
       try {
         const file = readJson(`data/chain-volume/umbra/retrieve-${row.chain}-${strategy}.json`);
-        if (file.result.success) { umbra = file.result.count; umbraAt = file.measuredAt; }
+        if (file.result.success) { umbra = file.result.count; umbraAt = file.measuredAt; umbraChecked = file.comparison?.exact === true; }
       } catch { /* not run for this strategy */ }
     }
-    return { chain: row.chain!, canonical: [...counts][0]!, umbra, umbraAt, runs };
+    return { chain: row.chain!, canonical: [...counts][0]!, umbra, umbraAt, umbraChecked, runs };
   });
 }
 
@@ -142,13 +142,17 @@ export function backfillCost(chain: string) {
 
 /** Weekly refresh: the 2026-11-26 baseline plus every agreed increment in data/chain-volume/refresh/. */
 export const refreshSnapshots = (): RefreshSnapshot[] => loadSnapshots(path('data/chain-volume'));
+/** The 2026-11-26 baseline: the recorded backfill plus any agreed recheck of a range it missed. */
+export const chainBaseline = (chain: string) => loadBaseline(path('data/chain-volume'), chain);
 export const chainLatest = (chain: string): ChainState => chainState(loadBaseline(path('data/chain-volume'), chain), refreshSnapshots());
 
 /** The published feed's agreed counts (data/feed/verify.json, re-seeded from the `feed` branch) and when its last build finished. */
-export function feedAgreed(): { at: string; counts: Map<string, number> } {
-  const verify = readJson<{ chain: string; agreedAnnouncements: number | null; pending: boolean }[]>('data/feed/verify.json');
+export function feedAgreed(): { at: string; counts: Map<string, number>; since: Map<string, string> } {
+  const verify = readJson<{ chain: string; agreedAnnouncements: number | null; pending: boolean; advancedAt?: string | null }[]>('data/feed/verify.json');
   const at = ['a', 'b'].map(f => readJson(`data/feed/published-build-${f}.json`).finishedAt as string).sort().at(-1)!;
-  return { at, counts: new Map(verify.filter(r => !r.pending && r.agreedAnnouncements !== null).map(r => [r.chain, r.agreedAnnouncements!])) };
+  const agreed = verify.filter(r => !r.pending && r.agreedAnnouncements !== null);
+  // A chain whose agreed block stopped moving (src/feed/age.ts) is dated when it last moved, not by the latest build.
+  return { at, counts: new Map(agreed.map(r => [r.chain, r.agreedAnnouncements!])), since: new Map(agreed.filter(r => r.advancedAt).map(r => [r.chain, r.advancedAt!])) };
 }
 export interface ChainCount { chain: string; count: number; at: string; firstTime: string; source: 'refresh' | 'feed'; refresh: number; feed: number | null }
 /**
@@ -159,7 +163,7 @@ export function chainCount(chain: string, feed = feedAgreed()): ChainCount {
   const state = chainLatest(chain);
   const refresh = { count: state.count, at: state.throughTime ?? state.lastTime };
   const agreed = feed.counts.get(chain) ?? null;
-  const pick = agreed !== null && agreed > refresh.count ? { count: agreed, at: feed.at, source: 'feed' as const } : { ...refresh, source: 'refresh' as const };
+  const pick = agreed !== null && agreed > refresh.count ? { count: agreed, at: feed.since.get(chain) ?? feed.at, source: 'feed' as const } : { ...refresh, source: 'refresh' as const };
   return { chain, ...pick, firstTime: state.firstTime, refresh: refresh.count, feed: agreed };
 }
 

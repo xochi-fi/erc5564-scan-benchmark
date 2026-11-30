@@ -20,11 +20,17 @@ export interface RetrieveOptions {
   sleep?: (ms: number) => Promise<void>;
   onCheckpoint?: (nextBlock: number, logs: number, progress: RetrieveResult) => void;
   /** Resume from a saved checkpoint: logs already fetched below `checkpoint` and the counters so far. */
-  resume?: { checkpoint: number; logs: RpcLog[]; requests: number; okRequests: number; responseBytes: number; requestBytes: number; fetchMs: number; elapsedMs: number };
+  resume?: { checkpoint: number; logs: RpcLog[]; requests: number; okRequests: number; responseBytes: number; requestBytes: number; fetchMs: number; elapsedMs: number; served?: ServedRun[] };
   log?: (line: string) => void;
 }
 
 export interface EndpointUse { url: string; requests: number; ok: number; errors: Partial<Record<ErrorKind, number>>; errorSamples: Partial<Record<ErrorKind, string>>; learnedMaxSpan: number | null; abandonedAt: number | null; abandonReason: string | null; deprioritizedAt: number | null }
+
+/**
+ * Which endpoint answered which blocks: consecutive successful windows from one host merged into one run,
+ * [fromBlock, toBlock, host, windows, logs]. Enough to name the provider behind any block after the fact.
+ */
+export type ServedRun = [from: number, to: number, host: string, windows: number, logs: number];
 
 export interface RetrieveResult {
   success: boolean;
@@ -42,6 +48,7 @@ export interface RetrieveResult {
   endpointSwitches: number;
   spanHistogram: Record<string, number>;
   endpoints: EndpointUse[];
+  served: ServedRun[];
 }
 
 const SHRINK: ErrorKind[] = ['range-limit', 'result-limit', 'timeout'];
@@ -62,7 +69,7 @@ export async function retrieveHistory(transport: Transport, options: RetrieveOpt
   const result: RetrieveResult = {
     success: false, failure: null, fromBlock: options.fromBlock, toBlock: options.toBlock, checkpoint: options.fromBlock,
     logs: [], requests: 0, okRequests: 0, responseBytes: 0, requestBytes: 0, totalMs: 0, fetchMs: 0, endpointSwitches: 0,
-    spanHistogram: {}, endpoints: uses,
+    spanHistogram: {}, endpoints: uses, served: [],
   };
   const seen = new Set<string>();
   let endpointIndex = 0;
@@ -75,6 +82,7 @@ export async function retrieveHistory(transport: Transport, options: RetrieveOpt
     result.checkpoint = cursor;
     for (const log of r.logs) { const id = logKey(log); if (!seen.has(id)) { seen.add(id); result.logs.push(log); } }
     Object.assign(result, { requests: r.requests, okRequests: r.okRequests, responseBytes: r.responseBytes, requestBytes: r.requestBytes, fetchMs: r.fetchMs });
+    result.served = (r.served ?? []).map(run => [...run] as ServedRun);
   }
 
   const nextEndpoint = (reason: string, abandon = true): boolean => {
@@ -120,6 +128,9 @@ export async function retrieveHistory(transport: Transport, options: RetrieveOpt
       }
       result.okRequests++;
       use.ok++;
+      const host = new URL(use.url).host, run = result.served.at(-1);
+      if (run !== undefined && run[2] === host && run[1] === cursor - 1) { run[1] = to; run[3]++; run[4] += call.result.length; }
+      else result.served.push([cursor, to, host, 1, call.result.length]);
       const bucket = String(2 ** Math.floor(Math.log2(to - cursor + 1)));
       result.spanHistogram[bucket] = (result.spanHistogram[bucket] ?? 0) + 1;
       cursor = to + 1;

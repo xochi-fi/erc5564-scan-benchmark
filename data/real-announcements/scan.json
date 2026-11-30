@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-11-28T02:51:51.250Z",
-  "host": "turing-node-3",
+  "measuredAt": "2026-11-29T21:34:50.736Z",
+  "host": "bazzite",
   "chains": [
     {
       "chain": "ethereum",
@@ -26,15 +26,15 @@
     },
     {
       "chain": "base",
-      "announcements": 679,
-      "parsed": 679,
-      "clean": 373,
+      "announcements": 686,
+      "parsed": 686,
+      "clean": 380,
       "defects": {
         "other-scheme": 304,
         "no-view-tag": 2
       },
       "scheme1KeyBytes": {
-        "33": 209,
+        "33": 216,
         "65": 166
       },
       "crypto": {

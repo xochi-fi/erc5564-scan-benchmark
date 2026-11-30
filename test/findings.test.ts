@@ -21,7 +21,9 @@ const jsonl = (path: string) => readFileSync(path, 'utf8').trim().split('\n').ma
 describe('README findings', () => {
   // Words of the claim, not counting the trailing page link.
   const words = (f: string) => f.replace(/\s*\(\[[^\]]+\]\([^)]+\)\)\.?$/, '').split(/\s+/).length;
-  const page = (f: string) => renderTables().get(/\]\((docs\/[^)#]+)/.exec(f)![1]!) ?? readFileSync(/\]\((docs\/[^)#]+)/.exec(f)![1]!, 'utf8');
+  // Rendered once: each render reads every recorded file (~0.5 s), nine of them came close to the 5 s test timeout.
+  const rendered = renderTables();
+  const page = (f: string) => rendered.get(/\]\((docs\/[^)#]+)/.exec(f)![1]!) ?? readFileSync(/\]\((docs\/[^)#]+)/.exec(f)![1]!, 'utf8');
 
   test('nine short findings, each linking to a page that carries a date', () => {
     for (let i = 1; i <= 9; i++) {
@@ -57,6 +59,8 @@ describe('README findings', () => {
   test('2 Base backfill: requests and request time from the retrieval file', () => {
     const r = raw('data/chain-volume/canonical/retrieve-base-parallel.json').result;
     expect(finding(2)).toStartWith(`${n0(r.requests)} requests and ${Math.round(r.fetchMs / 60_000)} min of request time`);
+    // Cost only: the rows the run missed are on the chain-volume page, not in the finding.
+    expect(finding(2)).toBe('16,296 requests and 48 min of request time to backfill Base over keyless RPC ([chain volume](docs/chain-volume.md)).');
   });
 
   test('3 Daybreak: count and recovery; the page carries runs and date', () => {

@@ -177,9 +177,14 @@ export async function buildFeedB(options: OptionsB) {
       const heads: number[] = [];
       for (const source of pair) {
         const id = await rpc.call(source.url, 'eth_chainId', []);
-        if (qty(id.result) !== chain.chainId) throw new Error(`${source.name}: chain id ${String(id.result ?? id.error)}`);
+        // Name the source on any failure: a stop has to say which provider gave no usable answer.
+        if (id.error !== undefined) throw new Error(`${source.name}: eth_chainId: ${id.error}`);
+        if (qty(id.result) !== chain.chainId) throw new Error(`${source.name}: chain id ${String(id.result)}`);
         const block = await rpc.call(source.url, 'eth_getBlockByNumber', ['finalized', false]);
-        heads.push(qty((block.result as { number?: unknown } | null)?.number));
+        if (block.error !== undefined) throw new Error(`${source.name}: finalized block: ${block.error}`);
+        const number = (block.result as { number?: unknown } | null)?.number;
+        if (number === undefined) throw new Error(`${source.name}: no finalized block`);
+        heads.push(qty(number));
       }
       const target = Math.min(...heads, chain.maxBlock ?? Infinity);
       const grid: { from: number; to: number }[] = [];

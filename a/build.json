@@ -1,7 +1,7 @@
 {
  "feed": "a",
- "startedAt": "2026-12-01T02:03:11.254Z",
- "finishedAt": "2026-12-01T02:07:20.728Z",
+ "startedAt": "2026-12-02T02:28:51.025Z",
+ "finishedAt": "2026-12-02T02:34:52.368Z",
  "chains": [
   {
    "chain": "ethereum",
@@ -10,9 +10,9 @@
     "https://gateway.tenderly.co/public/mainnet",
     "https://ethereum.public.blockpi.network/v1/rpc/public"
    ],
-   "target": 26532068,
-   "seedFinalized": 26526771,
-   "published": 26532068,
+   "target": 26539361,
+   "seedFinalized": 26532068,
+   "published": 26539361,
    "newPages": 1,
    "refetched": [],
    "stop": null,
@@ -20,28 +20,28 @@
     {
      "source": "https://gateway.tenderly.co/public/mainnet",
      "fromBlock": 26042207,
-     "toBlock": 26532068,
-     "checkpoint": 26532069,
+     "toBlock": 26539361,
+     "checkpoint": 26539362,
      "success": true,
      "failure": null,
      "requests": 5,
      "okRequests": 5,
-     "responseBytes": 89658,
-     "fetchMs": 1331.7200810000002,
-     "totalMs": 1819.9852929999997
+     "responseBytes": 90747,
+     "fetchMs": 999.4809120000002,
+     "totalMs": 1239.679752
     },
     {
      "source": "https://ethereum.public.blockpi.network/v1/rpc/public",
      "fromBlock": 26042207,
-     "toBlock": 26532068,
-     "checkpoint": 26532069,
+     "toBlock": 26539361,
+     "checkpoint": 26539362,
      "success": true,
      "failure": null,
-     "requests": 98,
-     "okRequests": 98,
-     "responseBytes": 93171,
-     "fetchMs": 17334.585357999986,
-     "totalMs": 24538.236644999997
+     "requests": 100,
+     "okRequests": 100,
+     "responseBytes": 94335,
+     "fetchMs": 20740.582596000007,
+     "totalMs": 25055.149681
     }
    ]
   },
@@ -52,38 +52,38 @@
     "https://base.gateway.tenderly.co",
     "https://base.api.pocket.network"
    ],
-   "target": 64493752,
-   "seedFinalized": 64175177,
-   "published": 64493752,
-   "newPages": 1,
+   "target": 64933382,
+   "seedFinalized": 64493752,
+   "published": 64933382,
+   "newPages": 2,
    "refetched": [],
    "stop": null,
    "retrievals": [
     {
      "source": "https://base.gateway.tenderly.co",
      "fromBlock": 63502414,
-     "toBlock": 64493752,
-     "checkpoint": 64493753,
+     "toBlock": 64933382,
+     "checkpoint": 64933383,
      "success": true,
      "failure": null,
-     "requests": 992,
-     "okRequests": 992,
-     "responseBytes": 38050,
-     "fetchMs": 94405.86574000024,
-     "totalMs": 248024.045294
+     "requests": 1432,
+     "okRequests": 1431,
+     "responseBytes": 60928,
+     "fetchMs": 213595.10566899972,
+     "totalMs": 359652.935266
     },
     {
      "source": "https://base.api.pocket.network",
      "fromBlock": 63502414,
-     "toBlock": 64493752,
-     "checkpoint": 64493753,
+     "toBlock": 64933382,
+     "checkpoint": 64933383,
      "success": true,
      "failure": null,
-     "requests": 100,
-     "okRequests": 100,
-     "responseBytes": 3811,
-     "fetchMs": 15537.040110000005,
-     "totalMs": 25118.448805
+     "requests": 144,
+     "okRequests": 144,
+     "responseBytes": 11316,
+     "fetchMs": 29550.636339999986,
+     "totalMs": 37149.909149
     }
    ]
   },
@@ -94,9 +94,9 @@
     "https://arbitrum.gateway.tenderly.co",
     "https://arb1.arbitrum.io/rpc"
    ],
-   "target": 529011358,
-   "seedFinalized": 528789003,
-   "published": 529011358,
+   "target": 529321725,
+   "seedFinalized": 529011358,
+   "published": 529321725,
    "newPages": 1,
    "refetched": [],
    "stop": null,
@@ -104,28 +104,28 @@
     {
      "source": "https://arbitrum.gateway.tenderly.co",
      "fromBlock": 528468264,
-     "toBlock": 529011358,
-     "checkpoint": 529011359,
+     "toBlock": 529321725,
+     "checkpoint": 529321726,
      "success": true,
      "failure": null,
-     "requests": 5,
-     "okRequests": 5,
-     "responseBytes": 185,
-     "fetchMs": 618.327285,
-     "totalMs": 1312.309984
+     "requests": 7,
+     "okRequests": 7,
+     "responseBytes": 260,
+     "fetchMs": 1132.5862229999998,
+     "totalMs": 1866.1459180000002
     },
     {
      "source": "https://arb1.arbitrum.io/rpc",
      "fromBlock": 528468264,
-     "toBlock": 529011358,
-     "checkpoint": 529011359,
+     "toBlock": 529321725,
+     "checkpoint": 529321726,
      "success": true,
      "failure": null,
-     "requests": 5,
-     "okRequests": 5,
-     "responseBytes": 190,
-     "fetchMs": 170.40848900000026,
-     "totalMs": 1250.931479
+     "requests": 7,
+     "okRequests": 7,
+     "responseBytes": 266,
+     "fetchMs": 523.9390970000004,
+     "totalMs": 1742.125742
     }
    ]
   },
@@ -136,9 +136,9 @@
     "https://optimism.gateway.tenderly.co",
     "https://mainnet.optimism.io"
    ],
-   "target": 160245176,
-   "seedFinalized": 160213303,
-   "published": 160245176,
+   "target": 160289064,
+   "seedFinalized": 160245176,
+   "published": 160289064,
    "newPages": 1,
    "refetched": [],
    "stop": null,
@@ -146,28 +146,28 @@
     {
      "source": "https://optimism.gateway.tenderly.co",
      "fromBlock": 160097390,
-     "toBlock": 160245176,
-     "checkpoint": 160245177,
+     "toBlock": 160289064,
+     "checkpoint": 160289065,
      "success": true,
      "failure": null,
      "requests": 2,
      "okRequests": 2,
      "responseBytes": 74,
-     "fetchMs": 193.03212699999995,
-     "totalMs": 341.60603100000003
+     "fetchMs": 252.38808799999993,
+     "totalMs": 441.81372600000003
     },
     {
      "source": "https://mainnet.optimism.io",
      "fromBlock": 160097390,
-     "toBlock": 160245176,
-     "checkpoint": 160245177,
+     "toBlock": 160289064,
+     "checkpoint": 160289065,
      "success": true,
      "failure": null,
-     "requests": 15,
-     "okRequests": 15,
-     "responseBytes": 580,
-     "fetchMs": 4263.578258,
-     "totalMs": 4875.442333
+     "requests": 20,
+     "okRequests": 20,
+     "responseBytes": 775,
+     "fetchMs": 6975.250949999999,
+     "totalMs": 7341.973879
     }
    ]
   },
@@ -178,9 +178,9 @@
     "https://rpc.gnosischain.com",
     "https://gnosis-rpc.publicnode.com"
    ],
-   "target": 49556372,
-   "seedFinalized": 49543840,
-   "published": 49556372,
+   "target": 49573676,
+   "seedFinalized": 49556372,
+   "published": 49573676,
    "newPages": 1,
    "refetched": [],
    "stop": null,
@@ -188,28 +188,28 @@
     {
      "source": "https://rpc.gnosischain.com",
      "fromBlock": 49349356,
-     "toBlock": 49556372,
-     "checkpoint": 49556373,
+     "toBlock": 49573676,
+     "checkpoint": 49573677,
      "success": true,
      "failure": null,
      "requests": 3,
      "okRequests": 3,
      "responseBytes": 111,
-     "fetchMs": 648.611721,
-     "totalMs": 789.522704
+     "fetchMs": 1142.3950790000004,
+     "totalMs": 1142.657181
     },
     {
      "source": "https://gnosis-rpc.publicnode.com",
      "fromBlock": 49349356,
-     "toBlock": 49556372,
-     "checkpoint": 49556373,
+     "toBlock": 49573676,
+     "checkpoint": 49573677,
      "success": true,
      "failure": null,
-     "requests": 21,
-     "okRequests": 21,
-     "responseBytes": 792,
-     "fetchMs": 3740.6140390000005,
-     "totalMs": 5903.459124999999
+     "requests": 23,
+     "okRequests": 23,
+     "responseBytes": 869,
+     "fetchMs": 4276.313832,
+     "totalMs": 5625.591643
     }
    ]
   },
@@ -220,9 +220,9 @@
     "https://polygon.gateway.tenderly.co",
     "https://rpc-mainnet.matic.quiknode.pro"
    ],
-   "target": 98256736,
-   "seedFinalized": 98214291,
-   "published": 98256736,
+   "target": 98315362,
+   "seedFinalized": 98256736,
+   "published": 98315362,
    "newPages": 1,
    "refetched": [],
    "stop": null,
@@ -230,28 +230,28 @@
     {
      "source": "https://polygon.gateway.tenderly.co",
      "fromBlock": 97888814,
-     "toBlock": 98256736,
-     "checkpoint": 98256737,
+     "toBlock": 98315362,
+     "checkpoint": 98315363,
      "success": true,
      "failure": null,
-     "requests": 4,
-     "okRequests": 4,
-     "responseBytes": 148,
-     "fetchMs": 891.2490160000001,
-     "totalMs": 1088.6332579999998
+     "requests": 5,
+     "okRequests": 5,
+     "responseBytes": 185,
+     "fetchMs": 1360.8871220000003,
+     "totalMs": 1627.5173469999997
     },
     {
      "source": "https://rpc-mainnet.matic.quiknode.pro",
      "fromBlock": 97888814,
-     "toBlock": 98256736,
-     "checkpoint": 98256737,
+     "toBlock": 98315362,
+     "checkpoint": 98315363,
      "success": true,
      "failure": null,
-     "requests": 37,
-     "okRequests": 37,
-     "responseBytes": 1437,
-     "fetchMs": 3795.797042000004,
-     "totalMs": 9251.046981000001
+     "requests": 43,
+     "okRequests": 43,
+     "responseBytes": 1670,
+     "fetchMs": 4062.4647739999973,
+     "totalMs": 10750.989503
     }
    ]
   },
@@ -262,9 +262,9 @@
     "https://sepolia.gateway.tenderly.co",
     "https://rpc.sepolia.ethpandaops.io"
    ],
-   "target": 12247202,
-   "seedFinalized": 12242299,
-   "published": 12247202,
+   "target": 12254016,
+   "seedFinalized": 12247202,
+   "published": 12254016,
    "newPages": 1,
    "refetched": [],
    "stop": null,
@@ -272,28 +272,28 @@
     {
      "source": "https://sepolia.gateway.tenderly.co",
      "fromBlock": 11486597,
-     "toBlock": 12247202,
-     "checkpoint": 12247203,
+     "toBlock": 12254016,
+     "checkpoint": 12254017,
      "success": true,
      "failure": null,
      "requests": 6,
      "okRequests": 6,
-     "responseBytes": 268831,
-     "fetchMs": 798.471038,
-     "totalMs": 1416.627154
+     "responseBytes": 272283,
+     "fetchMs": 1344.0663100000002,
+     "totalMs": 1768.9842600000002
     },
     {
      "source": "https://rpc.sepolia.ethpandaops.io",
      "fromBlock": 11486597,
-     "toBlock": 12247202,
-     "checkpoint": 12247203,
+     "toBlock": 12254016,
+     "checkpoint": 12254017,
      "success": true,
      "failure": null,
      "requests": 27,
      "okRequests": 26,
-     "responseBytes": 269575,
-     "fetchMs": 6130.448477999999,
-     "totalMs": 8939.273747
+     "responseBytes": 273029,
+     "fetchMs": 13597.058341,
+     "totalMs": 14911.775378
     }
    ]
   }

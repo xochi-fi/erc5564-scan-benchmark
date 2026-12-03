@@ -3,14 +3,14 @@
   "chain": "ethereum",
   "chainId": 1,
   "finalized": [
-   26539361,
-   26539361
+   26548006,
+   26548006
   ],
   "announcements": [
    304,
    304
   ],
-  "agreedTo": 26539361,
+  "agreedTo": 26548006,
   "agreedAnnouncements": 304,
   "disagreement": null,
   "pending": false
@@ -19,14 +19,14 @@
   "chain": "base",
   "chainId": 8453,
   "finalized": [
-   64933382,
-   64935430
+   65453771,
+   65453771
   ],
   "announcements": [
    698,
    698
   ],
-  "agreedTo": 64933382,
+  "agreedTo": 65453771,
   "agreedAnnouncements": 698,
   "disagreement": null,
   "pending": false
@@ -35,14 +35,14 @@
   "chain": "arbitrum",
   "chainId": 42161,
   "finalized": [
-   529321725,
-   529321725
+   529690774,
+   529690774
   ],
   "announcements": [
    19,
    19
   ],
-  "agreedTo": 529321725,
+  "agreedTo": 529690774,
   "agreedAnnouncements": 19,
   "disagreement": null,
   "pending": false
@@ -51,14 +51,14 @@
   "chain": "optimism",
   "chainId": 10,
   "finalized": [
-   160289064,
-   160289064
+   160341356,
+   160341192
   ],
   "announcements": [
    2,
    2
   ],
-  "agreedTo": 160289064,
+  "agreedTo": 160341192,
   "agreedAnnouncements": 2,
   "disagreement": null,
   "pending": false
@@ -67,14 +67,14 @@
   "chain": "gnosis",
   "chainId": 100,
   "finalized": [
-   49573676,
-   49573676
+   49594068,
+   49594068
   ],
   "announcements": [
    3,
    3
   ],
-  "agreedTo": 49573676,
+  "agreedTo": 49594068,
   "agreedAnnouncements": 3,
   "disagreement": null,
   "pending": false
@@ -83,14 +83,14 @@
   "chain": "polygon",
   "chainId": 137,
   "finalized": [
-   98315362,
-   98315361
+   98384602,
+   98384607
   ],
   "announcements": [
    9,
    9
   ],
-  "agreedTo": 98315361,
+  "agreedTo": 98384602,
   "agreedAnnouncements": 9,
   "disagreement": null,
   "pending": false
@@ -99,11 +99,11 @@
   "chain": "sepolia",
   "chainId": 11155111,
   "finalized": [
-   12254016,
+   12261634,
    12226700
   ],
   "announcements": [
-   1053,
+   1059,
    1040
   ],
   "agreedTo": 12226700,

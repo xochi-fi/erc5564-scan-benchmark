@@ -6,8 +6,8 @@
  "deployBlock": 34349356,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 49573676,
-  "hash": "0x5677f57e3ead17725294b320958d9967f1ed1950abb93e0581ea94d95d4c54de"
+  "number": 49594068,
+  "hash": "0x3e78a4ffb7bc9cbd2656c7dd2a46cc1f5695a3879c76b642d44dbdcca588fa39"
  },
  "pages": [
   {
@@ -102,7 +102,7 @@
   },
   {
    "from": 49349356,
-   "to": 49573676,
+   "to": 49594068,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -113,7 +113,7 @@
    "https://gnosis.oat.farm",
    "https://gnosis.api.pocket.network"
   ],
-  "builtAt": "2026-12-02T02:28:57.276Z",
+  "builtAt": "2026-12-03T07:20:11.868Z",
   "code": "src/feed/build-b.ts"
  }
 }

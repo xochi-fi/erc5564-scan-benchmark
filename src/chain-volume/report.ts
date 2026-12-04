@@ -7,6 +7,7 @@ import type { EndpointProbe } from './probe.ts';
 import { classifyError } from './rpc.ts';
 import { compareSets, parseKeyed } from './retrieve.ts';
 import { median } from '../shared/stats.ts';
+import { loadBaseline, loadRechecks } from './refresh-state.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -72,19 +73,23 @@ export async function buildReport(out: string): Promise<void> {
     const spanText = spans.length === 0 ? '-' : `${med === Number.MAX_SAFE_INTEGER ? 'whole history' : fmt(med)} [${fmt(Math.min(...spans))}-${unbounded ? 'whole history' : fmt(Math.max(...finite))}]${unbounded ? `; ${unbounded} took the whole history` : ''}`;
     const reference = ref?.reference ?? null;
     const informed = [retrievals['probe-informed'], retrievals['parallel']].map(r => r?.result).find(r => r?.success) ?? null;
-    const rateBase = reference ?? (informed?.success ? { count: informed.count, firstTime: informed.firstTime } : null);
+    // Agreed rechecks (canonical/recheck-*.json) add what a single keyless pass missed; the run's own count stays in its column.
+    const baseline = informed?.success ? loadBaseline(out, chain.key) : null;
+    const rechecks = loadRechecks(out, chain.key).filter(r => r.status === 'agreed');
+    const recheckNote = baseline?.rechecked ? `; INCOMPLETE: ${fmt(baseline.recorded)} of ${fmt(baseline.count)}, ${fmt(baseline.rechecked)} missing without an error, found by a two-set recheck on ${rechecks.map(r => r.measuredAt.slice(0, 10)).join(', ')}` : '';
+    const rateBase = reference ?? (informed?.success ? { count: baseline!.count, firstTime: informed.firstTime } : null);
     const months = monthsBetween(rateBase?.firstTime ?? null, (reference ? ref?.measuredAt : (retrievals['probe-informed']?.measuredAt ?? retrievals['parallel']?.measuredAt)) ?? null);
     const retrievalText = (r: Json) => {
       if (r === null) return 'not run';
       if (r.skipped) return `not run (${r.skipped.join('; ')})`;
       const res = r.result;
       const match = r.comparison ? (r.comparison.exact ? `exact match (${r.comparison.matched}/${r.comparison.reference})` : `MISMATCH: ${r.comparison.missing.length} missing, ${r.comparison.extra.length} extra, ${r.comparison.txMismatch.length} tx differ`) : 'no reference set';
-      return `${res.success ? 'OK' : 'FAILED'}: ${fmt(res.count)} logs, ${fmt(res.totalMs / 1000)} s, ${fmt(res.requests)} req, ${fmt(res.responseBytes / 1024)} KiB, ${res.endpointSwitches} switches; ${match}${res.failure ? `; ${res.failure}` : ''}`;
+      return `${res.success ? (res === informed && recheckNote ? 'REACHED HEAD' : 'OK') : 'FAILED'}: ${fmt(res.count)} logs, ${fmt(res.totalMs / 1000)} s, ${fmt(res.requests)} req, ${fmt(res.responseBytes / 1024)} KiB, ${res.endpointSwitches} switches; ${match}${res.failure ? `; ${res.failure}` : ''}${res === informed ? recheckNote : ''}`;
     };
     const indexers: Json[] = ref?.indexers ?? [];
     const indexerText = indexers.length === 0 ? '-' : indexers.map(i => `${i.source.replace('-etherscan-api', ' etherscan-api')}: ${i.ok ? `${i.count}` : i.blocked ? 'blocked (Cloudflare)' : `failed (${String(i.failure).slice(0, 40)})`}`).join('; ');
-    const count = reference?.count ?? informed?.count ?? null;
-    const refSource = reference ? reference.source.split(' ')[0] : informed ? 'keyless RPC only' : '-';
+    const count = reference?.count ?? baseline?.count ?? null;
+    const refSource = reference ? reference.source.split(' ')[0] : informed ? `keyless RPC only${baseline?.rechecked ? `, ${fmt(baseline.recorded)} + ${fmt(baseline.rechecked)} rechecked` : ''}` : '-';
     const first = reference?.firstBlock ?? informed?.firstBlock ?? null;
     const last = reference?.lastBlock ?? informed?.lastBlock ?? null;
     md.push(`| ${chain.name} | ${fmt(probe?.deployBlock ?? ref?.deploy?.block)} | ${fmt(count)} (${refSource}) | ${fmt(first)} - ${fmt(last)} | ${months && rateBase ? fmt(rateBase.count / months, 1) : '-'} | ${listed.length} / ${listed.filter((e: Json) => e.excluded === null).length} / ${usable.length} / ${fullArchive.length} | ${spanText} | ${retrievalText(retrievals['list-order'])} | ${retrievalText(retrievals['probe-informed'])} | ${retrievals['parallel'] ? retrievalText(retrievals['parallel']) : '-'} | ${indexerText} |`);
@@ -92,6 +97,7 @@ export async function buildReport(out: string): Promise<void> {
       chain: chain.key, chainId: chain.chainId, deployBlock: probe?.deployBlock ?? ref?.deploy?.block ?? null, deploySource: probe?.deploySource ?? ref?.deploy?.source ?? null,
       referenceSource: reference?.source ?? null, referenceCount: reference?.count ?? null, firstBlock: first, lastBlock: last,
       firstTime: reference?.firstTime ?? null, lastTime: reference?.lastTime ?? null, perMonth: months && rateBase ? (rateBase.count / months).toFixed(2) : null,
+      rechecked: baseline?.rechecked ?? 0,
       endpointsListed: listed.length, endpointsProbed: listed.filter((e: Json) => e.excluded === null).length, endpointsUsable: usable.length, endpointsFullArchive: fullArchive.length,
       endpointsSilentMiss: usable.filter(p => p.firstLogReturned === false && p.servesDeployBlock === true).length,
       spanMedianFullArchive: med === Number.MAX_SAFE_INTEGER ? 'whole history' : med, spanMinFullArchive: spans.length ? Math.min(...spans) : null, spanWholeHistory: unbounded,

@@ -165,6 +165,12 @@ describe('wallet retriever', () => {
     expect(result.success).toBe(true);
     expect(result.endpointSwitches).toBe(1);
     expect(result.logs.length).toBe(296);
+    // Provenance: contiguous runs naming the host behind every block, with the logs each returned.
+    expect(result.served.map(run => run[2])).toEqual(['archive']);
+    expect(result.served[0]![0]).toBe(999_000);
+    expect(result.served.at(-1)![1]).toBe(1_300_000);
+    for (let i = 1; i < result.served.length; i++) expect(result.served[i]![0]).toBe(result.served[i - 1]![1] + 1);
+    expect(result.served.reduce((n, run) => n + run[4], 0)).toBe(296);
   });
   test('retries transient 502s and 429s without skipping a window', async () => {
     const transport = new SimTransport({ 'https://flaky': { maxSpan: 5000, errorBody: rangeError, failEvery: 5, rateLimitFirst: 1 } }, LOGS);

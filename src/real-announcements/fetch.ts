@@ -1,9 +1,10 @@
 // `bun run real-announcements:fetch`: raw logs of every canonical ERC-5564 announcement recorded in
-// data/chain-volume (identities only there). Keyless, read-only. Writes work/real-announcements/<chain>.json
+// data/chain-volume (identities only there), agreed rechecks included. Keyless, read-only. Writes work/real-announcements/<chain>.json
 // and fails unless the fetched identities equal the recorded set.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PoliteHttp } from '../chain-volume/http.ts';
 import { ANNOUNCEMENT_TOPIC, ANNOUNCER } from '../shared/announcer.ts';
+import { loadBaseline } from '../chain-volume/refresh-state.ts';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const http = new PoliteHttp({ minIntervalMs: 275 });
@@ -19,15 +20,8 @@ export const SOURCES: Record<string, { url: string; span: number }> = {
   sepolia: { url: 'https://sepolia.gateway.tenderly.co', span: 1_000_000 },
 };
 
-export function recordedIdentities(chain: string): string[] {
-  for (const strategy of ['parallel', 'probe-informed', 'list-order']) {
-    try {
-      const d = JSON.parse(readFileSync(`${ROOT}data/chain-volume/canonical/retrieve-${chain}-${strategy}.json`, 'utf8'));
-      if (d.result.success) return d.identities;
-    } catch { /* not run */ }
-  }
-  throw new Error(`${chain}: no complete retrieval`);
-}
+/** The chain's 2026-11-26 baseline: the recorded backfill plus any agreed recheck (canonical/recheck-*.json). */
+export const recordedIdentities = (chain: string): string[] => loadBaseline(`${ROOT}data/chain-volume`, chain).identities;
 
 const hex = (n: number) => `0x${n.toString(16)}`;
 async function getLogs(url: string, from: number, to: number): Promise<any[]> {

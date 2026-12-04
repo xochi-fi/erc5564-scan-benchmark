@@ -1,7 +1,7 @@
 // `bun run chain-volume:refresh`: the weekly live refresh. Read-only and keyless.
 // Per chain, resumes from the last agreed block, fetches the new range from two endpoint sets with no
 // provider in common, and records the new announcements only if both sets agree exactly. Then rechecks
-// the hosts that silently omitted known announcements on 2026-11-26. Writes refresh/<date>.json and a
+// the hosts that silently omitted known announcements on 2026-11-26. Writes refresh/<date>.jsonl and a
 // Markdown report (the pull request body). Hardware timings are not touched.
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -13,11 +13,34 @@ import { CHAINS, chainByKey, type ChainConfig } from './chains.ts';
 import { PoliteHttp, USER_AGENT, type Transport } from './http.ts';
 import type { ProbeFile } from './run.ts';
 import { compareSets, formatKeyed, parseKeyed, retrieveHistory } from './retrieve.ts';
+import { decodePage, FEED_CHAINS, manifestSchema, pagePath } from '../feed/format.ts';
+import { reader } from '../feed/verify.ts';
 import { getLogsParams, quantity, rpc, rpcLogsSchema, toHex } from './rpc.ts';
 import {
-  REFRESH_DIR, chainState, vantageComparison, disjointSets, loadBaseline, loadSnapshots, providerKey, silentVerdict, statePerMonth, stateSinceBaseline,
+  REFRESH_DIR, RECHECK_ATTEMPTS, trimOlderSnapshots, caughtBy, silentLabel, countedText, targetWindows, answered, dayOfBlocks, reaskSuspects, refreshSets, chainState, formatSnapshot, reconcile, skipped, outcomeLabel, vantageComparison, disjointSets, loadBaseline, loadSnapshots, providerKey, silentVerdict, statePerMonth, stateSinceBaseline,
   type CallOutcome, type EndpointCheck, type RefreshChain, type RefreshSet, type RefreshSnapshot, type SilentCheck,
 } from './refresh-state.ts';
+
+/**
+ * The published feed's agreed rows for one chain, as block:logIndex up to its agreed block. `root` holds verify.json and
+ * feed A, as the `feed` branch (a/v1/<chainId>/...) or packed (a/<chainId>.jsonl, data/feed). Otherwise why it cannot be read.
+ */
+export async function feedRows(root: string, chainKey: string): Promise<{ through: number; keys: string[] } | { skip: string }> {
+  const verifyPath = join(root, 'verify.json');
+  if (!existsSync(verifyPath)) return { skip: `no verify.json in ${root}` };
+  const entry = (readJson(verifyPath) as { chain: string; agreedTo: number | null; pending?: boolean }[]).find(c => c.chain === chainKey);
+  const target = FEED_CHAINS.find(c => c.key === chainKey);
+  if (!target) return { skip: 'not a feed chain' };
+  if (!entry) return { skip: 'not in the feed\'s verify.json' };
+  if (entry.pending || entry.agreedTo === null) return { skip: 'the feeds have no agreed block yet' };
+  const fetch = reader(join(root, 'a'))(target.chainId);
+  const manifest = manifestSchema.parse(JSON.parse(await fetch('manifest.json')));
+  const keys: string[] = [];
+  for (const page of manifest.pages.filter(p => p.count > 0 && p.from <= entry.agreedTo!)) {
+    for (const row of decodePage(await fetch(pagePath(page)), page.from, page.to)) if (row.block <= entry.agreedTo) keys.push(`${row.block}:${row.logIndex}`);
+  }
+  return { through: entry.agreedTo, keys };
+}
 
 const log = (line: string) => process.stderr.write(`${new Date().toISOString().slice(11, 19)} ${line}\n`);
 const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
@@ -40,24 +63,12 @@ async function blockTime(transport: Transport, urls: string[], block: number): P
   return null;
 }
 
-/** Hosts the 2026-11-26 consistency check caught returning [] for a known announcement. */
-const silentHosts = (dir: string, chain: string): Set<string> => {
-  const path = join(dir, 'consistency', `${chain}.json`);
-  return new Set(existsSync(path) ? readJson(path).endpoints.filter((e: any) => e.empty > 0).map((e: any) => e.host as string) : []);
-};
-
 async function refreshChain(transport: Transport, dir: string, chain: ChainConfig, date: string, budget: { requests: number; minutes: number; perSet: number }): Promise<RefreshChain> {
   const baseline = loadBaseline(dir, chain.key);
   const state = chainState(baseline, loadSnapshots(dir, date));
   const fromBlock = state.throughBlock + 1;
-  const probe = readJson(join(dir, 'probe', `${chain.key}.json`)) as ProbeFile;
-  const silent = silentHosts(dir, chain.key);
-  // Same preference as the probe-informed run: endpoints that served the deploy block, widest span first, silent hosts left out.
-  const span = (e: ProbeFile['endpoints'][number]) => (e.range?.unbounded ? Number.MAX_SAFE_INTEGER : e.range?.maxOk ?? 0);
-  const ranked = probe.endpoints
-    .filter(e => e.status === 'usable' && e.servesDeployBlock === true && e.firstLogReturned !== false && !silent.has(e.host))
-    .sort((a, b) => span(b) - span(a) || (a.latency.medianMs ?? 1e9) - (b.latency.medianMs ?? 1e9));
-  const [setA, setB] = disjointSets(ranked.map(e => ({ url: e.url, host: e.host })), budget.perSet);
+  // Same preference as the probe-informed run, silent and suspect hosts left out; fixed sets where the split fails (FIXED_SETS).
+  const [setA, setB] = refreshSets(dir, chain.key, budget.perSet).sets;
   const entry: RefreshChain = {
     status: 'failed', reason: null, fromBlock, toBlock: null, throughTime: null, baselineThroughTime: null,
     sets: [setA, setB].map((urls): RefreshSet => ({ endpoints: urls.map(url => new URL(url).host), head: null, success: false, failure: null, requests: 0, count: null })),
@@ -73,12 +84,13 @@ async function refreshChain(transport: Transport, dir: string, chain: ChainConfi
   const [t1, t0] = await Promise.all([blockTime(transport, urls, low), blockTime(transport, urls, low - 1000)]);
   const blockSeconds = t1 !== null && t0 !== null && t1 > t0 ? (Date.parse(t1) - Date.parse(t0)) / 1000 / 1000 : chain.blockSeconds;
   const toBlock = low - Math.ceil(MARGIN_S / blockSeconds);
+  entry.blockSeconds = blockSeconds;
   if (toBlock < fromBlock) { entry.reason = `no new blocks past ${fromBlock - 1}`; return entry; }
   log(`[${chain.key}] ${fromBlock}..${toBlock} (${toBlock - fromBlock + 1} blocks, ${blockSeconds.toFixed(2)} s/block); A ${entry.sets[0]!.endpoints.join(', ')}; B ${entry.sets[1]!.endpoints.join(', ')}`);
   const results = await Promise.all([setA, setB].map(endpoints => retrieveHistory(transport, {
     endpoints, fromBlock, toBlock, initialSpan: 10_000, maxRequests: budget.requests, maxMs: budget.minutes * 60_000,
   })));
-  results.forEach((r, i) => Object.assign(entry.sets[i]!, { success: r.success, failure: r.failure, requests: r.requests, count: r.logs.length }));
+  results.forEach((r, i) => Object.assign(entry.sets[i]!, { success: r.success, failure: r.failure, requests: r.requests, count: r.logs.length, served: r.served }));
   // Both sets cover [fromBlock, common]. A set that stopped early (budget, errors) still lets the agreed prefix advance.
   const common = Math.min(...results.map(r => r.checkpoint)) - 1;
   const stopped = results.map((r, i) => (r.success ? null : `set ${'AB'[i]} stopped at block ${r.checkpoint}: ${r.failure}`)).filter(Boolean).join('; ');
@@ -106,12 +118,16 @@ async function refreshChain(transport: Transport, dir: string, chain: ChainConfi
 }
 
 /** Re-asks each silent host for the recorded known announcements, in the recorded windows, beside a control endpoint. */
-async function recheckSilent(transport: Transport, dir: string, chain: ChainConfig): Promise<SilentCheck[]> {
+export async function recheckSilent(transport: Transport, dir: string, chain: ChainConfig): Promise<SilentCheck[]> {
   const path = join(dir, 'consistency', `${chain.key}.json`);
   if (!existsSync(path)) return [];
   const recorded = readJson(path);
   const probe = readJson(join(dir, 'probe', `${chain.key}.json`)) as ProbeFile;
-  const silent = recorded.endpoints.filter((e: any) => e.empty > 0);
+  const caught = `consistency check ${String(recorded.measuredAt).slice(0, 10)}`;
+  // Re-ask suspects: rechecked at the window they failed on, for the rows they missed, and counted rather than given a verdict.
+  const suspects = reaskSuspects(dir, chain.key).filter(s => !recorded.endpoints.some((e: any) => e.host === s.host && e.empty > 0))
+    .map(s => ({ host: s.host, url: probe.endpoints.find(e => e.host === s.host)!.url, window: s.window, targets: s.targets, caught: `re-ask ${s.date}` }));
+  const silent = [...recorded.endpoints.filter((e: any) => e.empty > 0).map((e: any) => ({ ...e, caught })), ...suspects];
   if (silent.length === 0) return [];
   const silentProviders = new Set(silent.map((e: any) => providerKey(e.host)));
   // Control: an endpoint that returned every target on 2026-11-26, widest window first.
@@ -119,28 +135,33 @@ async function recheckSilent(transport: Transport, dir: string, chain: ChainConf
     .filter((e: any) => e.returned === e.checks.length && !silentProviders.has(providerKey(e.host)))
     .sort((x: any, y: any) => y.window - x.window)[0];
   const targets = (recorded.targets as string[]).map(key => ({ key, blockNumber: Number(key.split(':')[0]) }));
-  const ask = async (url: string, from: number, window: number, key: string) => {
+  /** One request per window; each target in it is returned or empty. */
+  const ask = async (url: string, from: number, window: number, keys: string[]) => {
     const call = await rpc(transport, url, 'eth_getLogs', getLogsParams(from, from + window - 1), rpcLogsSchema);
-    const outcome = call.error ? `error: ${call.error.kind}` : call.result!.some(l => `${l.blockNumber}:${l.logIndex}` === key) ? 'returned' : 'empty';
-    return { outcome, message: call.error?.message.slice(0, 120) ?? null };
+    const got = new Set((call.result ?? []).map(l => `${l.blockNumber}:${l.logIndex}`));
+    return keys.map(key => ({ key, outcome: call.error ? `error: ${call.error.kind}` : got.has(key) ? 'returned' : 'empty', message: call.error?.message.slice(0, 120) ?? null }));
   };
   return Promise.all(silent.map(async (endpoint: any): Promise<SilentCheck> => {
     const checks: SilentCheck['checks'] = [];
-    for (const target of targets) {
-      const from = Math.max(probe.deployBlock, target.blockNumber - Math.floor(endpoint.window / 2));
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        const [own, ctl] = await Promise.all([
-          ask(endpoint.url, from, endpoint.window, target.key),
-          control ? ask(control.url, from, endpoint.window, target.key) : Promise.resolve({ outcome: 'none', message: null }),
+    const own = endpoint.targets ? (endpoint.targets as string[]).map(key => ({ key, blockNumber: Number(key.split(':')[0]) })) : targets;
+    // Targets in one window share it: asked once per attempt.
+    const windows = targetWindows(own.map(t => t.key), endpoint.window, probe.deployBlock);
+    for (let attempt = 1; attempt <= RECHECK_ATTEMPTS; attempt++) {
+      for (const [from, keys] of windows) {
+        const [mine, ctl] = await Promise.all([
+          ask(endpoint.url, from, endpoint.window, keys),
+          // A re-ask suspect's targets are rows two disjoint sets agreed on, and no other keyless host serves its window: no control call.
+          endpoint.targets ? Promise.resolve(keys.map(key => ({ key, outcome: 'returned', message: null })))
+            : control ? ask(control.url, from, endpoint.window, keys) : Promise.resolve(keys.map(key => ({ key, outcome: 'none', message: null }))),
         ]);
-        checks.push({ target: target.key, attempt, outcome: own.outcome, control: ctl.outcome, message: own.message });
+        mine.forEach((m, i) => checks.push({ target: m.key, attempt, outcome: m.outcome, control: ctl[i]!.outcome, message: m.message }));
       }
     }
     const outcomes = checks.map(c => c.outcome);
     const result: SilentCheck = {
-      chain: chain.key, host: endpoint.host, url: endpoint.url, window: endpoint.window, control: control?.host ?? null, checks,
+      chain: chain.key, host: endpoint.host, url: endpoint.url, window: endpoint.window, control: endpoint.targets ? 'agreed rows' : control?.host ?? null, checks,
       returned: outcomes.filter(o => o === 'returned').length, empty: outcomes.filter(o => o === 'empty').length,
-      errors: outcomes.filter(o => o.startsWith('error')).length, verdict: silentVerdict(checks),
+      errors: outcomes.filter(o => o.startsWith('error')).length, verdict: endpoint.targets ? 'counted' : silentVerdict(checks), caught: endpoint.caught, requests: windows.size * RECHECK_ATTEMPTS,
     };
     log(`[${chain.key}] ${endpoint.host}: ${result.verdict} (${result.returned} returned, ${result.empty} empty, ${result.errors} errors; control ${result.control})`);
     return result;
@@ -170,7 +191,7 @@ async function checkEndpoints(transport: Transport, dir: string, chain: ChainCon
   }));
   const order = new Map(probe.endpoints.map((e, i) => [e.host, i]));
   checks.sort((a, b) => order.get(a.host)! - order.get(b.host)!);
-  log(`[${chain.key}] endpoints: ${checks.filter(c => c.recent.ok).length} of ${checks.length} answer getLogs; recorded span holds on ${checks.filter(c => c.span?.outcome.ok).length} of ${checks.filter(c => c.span).length}`);
+  log(`[${chain.key}] endpoints: ${checks.filter(c => (c.recent as CallOutcome).ok).length} of ${checks.length} answer getLogs; recorded span holds on ${checks.filter(c => (c.span?.outcome as CallOutcome | undefined)?.ok).length} of ${checks.filter(c => c.span).length}`);
   return checks;
 }
 
@@ -190,7 +211,7 @@ async function detectVantage(flag: string | undefined): Promise<string> {
 
 const n = (value: number) => value.toLocaleString('en-US');
 
-function report(dir: string, snapshot: RefreshSnapshot): string {
+export function report(dir: string, snapshot: RefreshSnapshot): string {
   const lines = [
     `Chain-volume refresh, ${snapshot.date}, from ${snapshot.vantage}.`,
     '', '| Chain | Status | Announcements | New this run | Checked through | Requests A + B | Note |', '| --- | --- | ---: | ---: | --- | ---: | --- |',
@@ -202,15 +223,29 @@ function report(dir: string, snapshot: RefreshSnapshot): string {
     const through = `${n(state.throughBlock)}${state.throughTime ? ` (${state.throughTime.slice(0, 16)}Z)` : ''}`;
     lines.push(`| ${chainByKey(key).name} | ${entry.status} | ${n(state.count)} | ${entry.status === 'agreed' ? n(entry.identities.length) : '-'} | ${through} | ${requests} | ${entry.reason ?? ''} |`);
     if (entry.status !== 'agreed') problems.push(`- ${chainByKey(key).name}: ${entry.status}, ${entry.reason}. Count left at the last agreed block; next run retries from ${n(entry.fromBlock)}.`);
+    if (entry.status === 'agreed' && entry.reason?.startsWith('partial')) problems.push(`- ${chainByKey(key).name}: ${entry.reason}. Only that prefix is counted; the next run continues from there.`);
   }
-  lines.push('', '| Chain | Silent host on 2026-11-26 | Now | Returned / empty / errors | Control |', '| --- | --- | --- | --- | --- |');
+  lines.push('', '| Chain | Silent host | Caught by | Now | Returned / empty / errors | Control |', '| --- | --- | --- | --- | --- | --- |');
   for (const check of snapshot.silent) {
-    lines.push(`| ${chainByKey(check.chain).name} | ${check.host} | ${check.verdict} | ${check.returned} / ${check.empty} / ${check.errors} | ${check.control ?? 'none'} |`);
+    const now = check.verdict === 'counted' ? countedText(check) : check.verdict;
+    // A re-ask suspect is unnamed in the report (the snapshot keeps the host): the attribution is likely, not proven.
+    lines.push(`| ${chainByKey(check.chain).name} | ${silentLabel(check)} | ${caughtBy(check)} | ${now} | ${check.returned} / ${check.empty} / ${check.errors} | ${check.control ?? 'none'} |`);
     if (check.verdict === 'inconclusive' || check.verdict === 'errors') problems.push(`- ${check.host} (${check.chain}): ${check.verdict}; the control did not return the targets or the host errored.`);
     if (check.verdict === 'returns all') problems.push(`- ${check.host} (${check.chain}) now returns every known announcement. Review the chain-volume findings before merging.`);
   }
-  const answered = (chain: string) => snapshot.endpoints.filter(e => e.chain === chain && e.recent.ok).length;
-  lines.push('', `Endpoints answering getLogs from this vantage: ${Object.keys(snapshot.chains).map(c => `${chainByKey(c).name} ${answered(c)}/${snapshot.endpoints.filter(e => e.chain === c).length}`).join(', ')}.`);
+  // Feed check: one row per chain, every run, so a skipped or stale check never reads as a clean one.
+  lines.push('', `Feed check against ${snapshot.feed ?? 'no feed'}:`, '', '| Chain | Status | Through block | Refresh | Feed | Only in feed | Only in refresh |', '| --- | --- | ---: | ---: | ---: | --- | --- |');
+  const keys = (k: string[]) => (k.length ? `${k.length}: ${k.slice(0, 5).join(', ')}${k.length > 5 ? ', …' : ''}` : '0');
+  const num = (v: number | null) => (v === null ? '-' : n(v));
+  for (const r of snapshot.reconcile ?? []) {
+    const name = chainByKey(r.chain).name;
+    lines.push(`| ${name} | ${r.status}${r.reason ? `: ${r.reason}` : ''}${r.behind ? `; ${r.behind > 0 ? 'feed' : 'refresh'} ${n(Math.abs(r.behind))} blocks behind` : ''} | ${num(r.through)} | ${num(r.refresh)} | ${num(r.feed)} | ${keys(r.onlyFeed)} | ${keys(r.onlyRefresh)} |`);
+    if (r.status === 'differs') problems.push(`- ${name}: the refresh and the feed's agreed rows differ through block ${num(r.through)} (${keys(r.onlyFeed)} only in the feed, ${keys(r.onlyRefresh)} only in the refresh). Recheck the range (bun run chain-volume:recheck).`);
+    if (r.status === 'skipped') problems.push(`- ${name}: not checked against the feed (${r.reason}).`);
+    if (r.behind) problems.push(`- ${name}: the ${r.behind > 0 ? 'feed' : 'refresh'} is ${n(Math.abs(r.behind))} blocks behind the ${r.behind > 0 ? 'refresh' : 'feed'}, more than a day; rows past block ${num(r.through)} are unchecked.`);
+  }
+  const answering = (chain: string) => snapshot.endpoints.filter(e => e.chain === chain && answered(e.recent)).length;
+  lines.push('', `Endpoints answering getLogs from this vantage: ${Object.keys(snapshot.chains).map(c => `${chainByKey(c).name} ${answering(c)}/${snapshot.endpoints.filter(e => e.chain === c).length}`).join(', ')}.`);
   const { columns, rows } = vantageComparison([...loadSnapshots(dir, snapshot.date), snapshot]);
   if (rows.length > 0) {
     lines.push('', `${rows.length} checks differ between vantages:`, '',
@@ -234,6 +269,10 @@ async function main(): Promise<void> {
       report: { type: 'string' },
       runner: { type: 'string', default: process.env.GITHUB_ACTIONS === 'true' ? 'github-actions' : hostname().split('.')[0]! },
       vantage: { type: 'string' },
+      // The published feed to reconcile against: the `feed` branch checked out, or the packed copy in data/feed.
+      feed: { type: 'string', default: 'data/feed' },
+      // Which copy that is, for the record: e.g. "feed branch 435ff80"; default names the committed seed.
+      'feed-label': { type: 'string' },
     },
   });
   const dir = resolve(values.output);
@@ -262,9 +301,20 @@ async function main(): Promise<void> {
     const head = heads.length > 0 ? Math.min(...heads) : null;
     if (head !== null) snapshot.endpoints.push(...await checkEndpoints(transport, dir, chain, head));
   }
+  // Reconcile with the feed: both count only what two disjoint provider sets agreed on, so any difference is a miss on one side.
+  snapshot.feed = values['feed-label'] ?? `${values.feed} (committed seed)`;
+  snapshot.reconcile = [];
+  for (const key of Object.keys(snapshot.chains)) {
+    const rows = await feedRows(resolve(values.feed), key).catch((error: unknown) => ({ skip: `feed read failed: ${String(error).slice(0, 160)}` }));
+    const day = dayOfBlocks([...loadSnapshots(dir, date), snapshot], key, chainByKey(key).blockSeconds);
+    snapshot.reconcile.push('skip' in rows ? skipped(key, rows.skip)
+      : reconcile(chainState(loadBaseline(dir, key), [...loadSnapshots(dir, date), snapshot]), rows.keys, rows.through, day));
+  }
   await mkdir(join(dir, REFRESH_DIR), { recursive: true });
-  await writeFile(join(dir, REFRESH_DIR, `${date}.json`), `${JSON.stringify(snapshot, null, 1)}\n`);
-  log(`wrote ${join(dir, REFRESH_DIR, `${date}.json`)}`);
+  await writeFile(join(dir, REFRESH_DIR, `${date}.jsonl`), formatSnapshot(snapshot));
+  // Only each vantage's newest snapshot with endpoint lines keeps them; the weekly job commits the trimmed files.
+  for (const name of trimOlderSnapshots(dir)) log(`trimmed ${name}`);
+  log(`wrote ${join(dir, REFRESH_DIR, `${date}.jsonl`)}`);
   const text = report(dir, snapshot);
   if (values.report) await writeFile(values.report, text);
   process.stdout.write(text);

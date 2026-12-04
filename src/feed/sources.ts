@@ -37,6 +37,7 @@ export const SOURCES: Record<'a' | 'b', Record<Key, [Source, Source]>> = {
     polygon: [{ name: 'pocket', url: 'https://poly.api.pocket.network', span: 10_000 },
       { name: 'sentio', url: 'https://matic.rpc.sentio.xyz', span: 1_000 }],
     sepolia: [{ name: 'onfinality', url: 'https://eth-sepolia.api.onfinality.io/public', span: 1_000_000 },
-      { name: '0xrpc', url: 'https://0xrpc.io/sep', span: 10_000 }],
+      // 0xrpc.io stopped answering (no HTTP response) after the 2026-11-26 check, freezing B's Sepolia at its seed.
+      { name: 'sentio', url: 'https://sepolia.rpc.sentio.xyz', span: 1_000 }],
   },
 };

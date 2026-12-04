@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, num, pagedRepeat, pagedSingle, readCsv, readJson,
-  bestRetrieval, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, type FeedKey, type Row,
+  bestRetrieval, chainBaseline, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, spreadOf, type FeedKey, type Row,
   spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER, nameLookup,
   seedDerive, seedRecovery, seedBase, seedWallets,
@@ -18,7 +18,7 @@ import type { Request } from '../shared-feed/remote-format.ts';
 
 import { median } from '../shared/stats.ts';
 import { latestEntries } from '../sender-lookup/registry.ts';
-import { statePerMonth, vantageComparison } from '../chain-volume/refresh-state.ts';
+import { caughtBy, countedText, loadReasks, loadRechecks, providerKey, reaskCounts, statePerMonth, vantageComparison, type Reask } from '../chain-volume/refresh-state.ts';
 import { HOSTS, byMachine, entries, hostByLabel, hostName, hostOf, machineName, norm, runsOf, type Entry } from '../device-bench/recorded.ts';
 
 // ---- formatting ---------------------------------------------------------------
@@ -133,7 +133,7 @@ function pagedCatchupTable() {
 const CHAIN_NOTES: Record<string, { sources: string; perMonth?: string; endpoints?: string; span?: string; indexers: string }> = {
   ethereum: { sources: 'Blockscout v2 = Routescan = RPC (2 endpoint sets)', perMonth: '30-36 in each of the last 3 months',
     indexers: 'Blockscout v2 OK (50/page); Routescan OK (100/page, ~441 blocks behind head); Blockscout etherscan-API timed out (90 s) or 429' },
-  base: { sources: 'RPC only (matches both partial runs on their silent-free prefixes)', endpoints: '3 of the 11 return silent empty results',
+  base: { sources: 'RPC only (matches both partial runs on their silent-free prefixes)', endpoints: 'on 2026-11-26, 3 of the 11 returned silent empty results',
     indexers: 'Blockscout: Cloudflare challenge (blocked); Basescan/Etherscan: key required' },
   arbitrum: { sources: 'RPC (2 endpoint sets agree)', indexers: 'Blockscout: Cloudflare challenge (blocked)' },
   optimism: { sources: 'Blockscout v2 = Blockscout etherscan-API = RPC', indexers: 'Blockscout (explorer.optimism.io) OK' },
@@ -169,7 +169,12 @@ function chainVolumeTable() {
       + (whole ? `; ${whole} took the whole history` : ' (none took the whole history)')
       + (excluded ? ` (one ${excluded.span}-block value excluded: a head-lag artifact, see caveats)` : '');
     const ok = (r: any) => `OK${parallel?.result.success && r === best ? ', parallel' : r.comparison?.exact ? ', exact' : ''}`;
-    const bestCell = `${ok(best)}: ${n(best.result.requests)} requests, ${duration(best.result.fetchMs)} of request time (${duration(best.result.totalMs)} paced), ${n(best.result.responseBytes / 1024)} KiB`;
+    // A run that reached head but missed rows a later recheck found is incomplete, whatever its success flag says.
+    const baselineRows = chainBaseline(chain);
+    const rechecks = loadRechecks(`${ROOT}data/chain-volume`, chain).filter(r => r.status === 'agreed');
+    const bestCell = baselineRows.rechecked
+      ? `INCOMPLETE${parallel?.result.success ? ', parallel' : ''}: ${n(baselineRows.recorded)} of ${n(baselineRows.count)}, ${n(baselineRows.rechecked)} missing without an error; ${n(best.result.requests)} requests, ${duration(best.result.fetchMs)} of request time (${duration(best.result.totalMs)} paced), ${n(best.result.responseBytes / 1024)} KiB; recheck ${rechecks.map(r => r.measuredAt.slice(0, 10)).join(', ')}: ${n(rechecks.flatMap(r => r.sets).reduce((a, s) => a + s.requests, 0))} requests`
+      : `${ok(best)}: ${n(best.result.requests)} requests, ${duration(best.result.fetchMs)} of request time (${duration(best.result.totalMs)} paced), ${n(best.result.responseBytes / 1024)} KiB`;
     const naiveCell = naive.result.success
       ? `${ok(naive)}: ${n(naive.result.requests)} requests, ${duration(naive.result.totalMs)} paced`
       : (() => {
@@ -177,9 +182,12 @@ function chainVolumeTable() {
         const share = (stopped - naive.result.fromBlock) / (naive.result.toBlock - naive.result.fromBlock);
         return `FAILED: ${n(naive.result.requests)}-request budget spent at ${Math.round(share * 100)}% of history (${duration(naive.result.totalMs)} paced, ${n(naive.result.count)} announcements so far)`;
       })();
-    return [CHAIN_LABELS[chain]!, n(Number(row.deployBlock)), `**${n(best.result.count)}**: ${notes.sources}`,
+    // A recheck adds what the backfill missed (canonical/recheck-*.json); the run's own count stays in its cell.
+    const baseline = baselineRows;
+    const rechecked = baseline.rechecked ? `; ${n(baseline.recorded)} from the backfill + ${n(baseline.rechecked)} (recheck ${rechecks.map(r => r.measuredAt.slice(0, 10)).join(', ')})` : '';
+    return [CHAIN_LABELS[chain]!, n(Number(row.deployBlock)), `**${n(baseline.count)}**: ${notes.sources}${rechecked}`,
       `${n(best.result.firstBlock)}${date(best.result.firstTime)} - ${n(best.result.lastBlock)}${date(best.result.lastTime)}`,
-      `${perMonth(best).toFixed(1)}${notes.perMonth ? ` (${notes.perMonth})` : ''}`,
+      `${(perMonth(best) * baseline.count / baseline.recorded).toFixed(1)}${notes.perMonth ? ` (${notes.perMonth})` : ''}`,
       `${row.endpointsListed} / ${row.endpointsProbed} / ${row.endpointsUsable} / ${row.endpointsFullArchive}${notes.endpoints ? ` (${notes.endpoints})` : ''}`,
       span, bestCell, naiveCell, notes.indexers];
   }));
@@ -192,29 +200,89 @@ function chainRefreshTable() {
   const latest = refreshSnapshots().at(-1);
   if (latest === undefined) return 'No refresh recorded yet.';
   const n = (value: number) => fixed(value, 0);
-  const rows = table(['Chain', `Recorded ${BASELINE_DATE}`, `Latest ${latest.date}`, 'Per month', 'Status'], ['l', 'r', 'r', 'r', 'l'],
+  const rows = table(['Chain', `Through the ${BASELINE_DATE} baseline block`, `Latest ${latest.date}`, 'Per month', 'Status', 'Feed check'], ['l', 'r', 'r', 'r', 'l', 'l'],
     Object.keys(CHAIN_LABELS).map(chain => {
       const state = chainLatest(chain);
       const rate = statePerMonth(state);
       const entry = state.latest;
       const status = entry === null || entry.date !== latest.date ? 'not run'
         : entry.status === 'agreed' ? (entry.reason ? `agree (${entry.reason})` : 'agree') : `held: ${entry.reason}`;
-      return [CHAIN_LABELS[chain]!, n(bestRetrieval(chain).result.count), n(state.count), rate === null ? '-' : rate.toFixed(1), status];
+      // Against the feed's agreed rows, up to the lower checked block (refresh.ts reconcile); every run records one per chain.
+      const check = latest.reconcile?.find(r => r.chain === chain);
+      const feed = !check ? 'not run' : check.status === 'skipped' ? `skipped: ${check.reason}`
+        : `${check.status === 'reconciled' ? 'same rows' : `DIFFERS: ${check.onlyFeed.length} only in the feed, ${check.onlyRefresh.length} only here`} through ${n(check.through!)}${check.behind ? ` (${check.behind > 0 ? 'feed' : 'refresh'} ${n(Math.abs(check.behind))} blocks behind)` : ''}`;
+      return [CHAIN_LABELS[chain]!, n(chainBaseline(chain).count), n(state.count), rate === null ? '-' : rate.toFixed(1), status, feed];
     }));
   // Silent hosts of 2026-11-26, grouped by today's verdict and chain.
-  const hosts = (verdict: string) => {
+  // A host silent now that returned everything in the previous snapshot is silent again, not still silent.
+  const before = refreshSnapshots().at(-2);
+  const again = (c: { chain: string; host: string }) => before?.silent.some(p => p.chain === c.chain && p.host === c.host && p.verdict === 'returns all') ?? false;
+  const hosts = (verdict: string, pick: (c: { chain: string; host: string }) => boolean = () => true) => {
     const byChain = new Map<string, string[]>();
-    for (const c of latest.silent.filter(c => c.verdict === verdict)) byChain.set(c.chain, [...(byChain.get(c.chain) ?? []), `\`${c.host}\``]);
+    for (const c of latest.silent.filter(c => c.verdict === verdict && pick(c))) byChain.set(c.chain, [...(byChain.get(c.chain) ?? []), `\`${c.host}\``]);
     return [...byChain].map(([chain, names]) => `${CHAIN_LABELS[chain]} ${names.join(', ')}`).join('; ');
   };
   const lines: string[] = [];
-  if (hosts('still silent')) lines.push(`Still silent on ${latest.date}: ${hosts('still silent')}.`);
-  if (hosts('returns all')) lines.push(`${hosts('returns all')} returned every known announcement this time, after empty answers on ${BASELINE_DATE}.`);
+  if (hosts('still silent', c => !again(c))) lines.push(`Still silent on ${latest.date}: ${hosts('still silent', c => !again(c))}.`);
+  if (hosts('still silent', again)) lines.push(`Silent again on ${latest.date} after returning everything on ${before!.date}: ${hosts('still silent', again)}.`);
+  // Dated by what caught each host (the consistency check or a re-ask), never by a fixed date.
+  for (const c of latest.silent.filter(c => c.verdict === 'returns all')) lines.push(`${CHAIN_LABELS[c.chain]} \`${c.host}\` returned every known announcement this time, after empty answers in the ${caughtBy(c)}.`);
+  // Intermittent hosts from a re-ask: counts, which a single verdict would flip week to week.
+  for (const c of latest.silent.filter(c => c.verdict === 'counted')) {
+    lines.push(`One ${CHAIN_LABELS[c.chain]} endpoint (caught by the ${caughtBy(c)}): ${countedText(c)}.`);
+  }
   for (const verdict of ['errors', 'inconclusive']) if (hosts(verdict)) lines.push(`${hosts(verdict)}: ${verdict}.`);
   const { columns, rows: differing } = vantageComparison(refreshSnapshots());
-  if (columns.length >= 2) lines.push(`${differing.length} endpoint checks differ between ${list(columns.map(c => `${c.vantage} (${c.date})`))}.`);
-  lines.push(`Detail per endpoint and vantage is in [${latest.date}.json](../data/chain-volume/refresh/${latest.date}.json).`);
+  if (columns.length >= 2) lines.push(`${differing.length} endpoint ${differing.length === 1 ? 'check differs' : 'checks differ'} between ${list(columns.map(c => `${c.vantage} (${c.date})`))}.`);
+  if (latest.feed) lines.push(`Feed check against the ${latest.feed}.`);
+  // Per-endpoint lines live in each runner kind's newest snapshot that has them (older ones are trimmed).
+  const whole = columns.length ? columns.map(c => c.date) : refreshSnapshots().filter(s => s.endpoints.length).slice(-1).map(s => s.date);
+  if (whole.length) lines.push(`Detail per endpoint and vantage is in ${list(whole.map(d => `[${d}.jsonl](../data/chain-volume/refresh/${d}.jsonl)`))}.`);
   return `${rows}\n\n${lines.join(' ')}`;
+}
+
+/**
+ * The re-ask in one line, no host named (the attribution is likely, not proven). Errors are not answers; a host with
+ * none is untested. Windows only one host was asked are named as such.
+ */
+export function reaskLine(r: Reask): string {
+  const tally = reaskCounts(r);
+  const one = tally.missers.length === 1 ? tally.hosts.find(h => h.host === tally.missers[0])! : null;
+  const others = tally.hosts.filter(h => h !== one && h.answered > 0);
+  const untested = tally.hosts.filter(h => h.answered === 0);
+  const fmtList = (ws: number[]) => ws.map(w => fixed(w, 0)).join(' and ');
+  const elsewhere = new Set(tally.hosts.filter(h => h !== one).flatMap(h => h.windows));
+  const oneOnly = one ? one.windows.filter(w => !elsewhere.has(w)) : [];
+  const shared = [...new Set(tally.hosts.flatMap(h => h.windows))].filter(w => !oneOnly.includes(w)).sort((a, b) => a - b);
+  const windows = `windows of ${fmtList(shared)} blocks${oneOnly.length ? ` (${fmtList(oneOnly)} for the one endpoint only)` : ''}`;
+  const othersMissed = others.reduce((n, h) => n + h.nearMissed + h.elseMissed, 0);
+  const operators = new Set(others.map(h => providerKey(h.host))).size;
+  const cause = one
+    ? `one endpoint answered short or empty in ${one.nearMissed} of ${one.nearAnswered} re-asks near the missed blocks (${one.elseMissed} of ${one.elseAnswered} elsewhere); ${others.length} other hosts (${operators} operators), ${others.reduce((n, h) => n + h.answered, 0)} answers, ${othersMissed ? `${othersMissed} short or empty` : 'none short or empty'}; likely cause, not proven`
+    : tally.missers.length ? 'more than one host answered short or empty; cause not attributable' : 'no host answered short or empty; cause not attributable';
+  const skipped = untested.map(h => `one host not tested (${h.errors} of ${h.errors} requests ${h.kinds})`).join(', ');
+  return `${tally.hosts.length} hosts, ${windows}: ${cause}${skipped ? `; ${skipped}` : ''}`;
+}
+
+/**
+ * Per chain with an agreed recheck: what the single keyless pass missed, how the recheck found it, and what a recorded
+ * re-ask of the providers showed (reask/). The cause is named only as likely, and only when one host alone missed.
+ */
+function recheckFindings() {
+  const dir = `${ROOT}data/chain-volume`;
+  const lines = Object.keys(CHAIN_LABELS).flatMap(chain => {
+    const rechecks = loadRechecks(dir, chain).filter(r => r.status === 'agreed');
+    const b = chainBaseline(chain);
+    if (!b.rechecked) return [];
+    const ranges = rechecks.map(r => `${fixed(r.fromBlock, 0)}–${fixed(r.toBlock, 0)}`).join(', ');
+    const head = `${CHAIN_LABELS[chain]}: the ${b.measuredAt.slice(0, 10)} keyless backfill missed ${fixed(b.rechecked, 0)} of ${fixed(b.count, 0)}; blocks ${ranges} came back empty without an error. `
+      + `A recheck by two disjoint endpoint sets on ${rechecks.map(r => r.measuredAt.slice(0, 10)).join(', ')} found them (${rechecks.map(r => `[recheck](../data/chain-volume/canonical/recheck-${chain}-${r.fromBlock}-${r.toBlock}.json)`).join(', ')}). The backfill kept no per-window provider log.`;
+    const reasks = loadReasks(dir, chain);
+    if (!reasks.length) return [`${head} Cause not attributable.`];
+    const r = reasks.at(-1)!;
+    return [`${head} Re-asked on ${r.measuredAt.slice(0, 10)}, ${reaskLine(r)} ([re-ask](../data/chain-volume/reask/${chain}-${r.measuredAt.slice(0, 10)}.json)).`];
+  });
+  return lines.join('\n\n') || 'No recheck has changed a count.';
 }
 
 // ---- browser discovery --------------------------------------------------------
@@ -647,13 +715,18 @@ function realScanTable() {
 }
 
 function realTimingTable() {
-  const t = realTiming('turing-node-3').timing;
+  const file = realTiming('turing-node-3') as ReturnType<typeof realTiming> & { measuredAt: string; chains: { chain: string; announcements: number }[] };
+  const t = file.timing;
+  // The timing's input set, against today's scan: a chain whose count moved since is named under the table.
+  const now = realScan().chains;
+  const moved = file.chains.filter(c => now.find(x => x.chain === c.chain)!.announcements !== c.announcements)
+    .map(c => `${CHAIN_LABELS[c.chain]} ${fixed(c.announcements, 0)} of ${fixed(now.find(x => x.chain === c.chain)!.announcements, 0)}`);
   const each = (ms: number[], n: number) => { const s = spreadOf(ms.map(v => v / n)); return `${fixed(s.median, 3)} [${fixed(s.min, 3)}-${fixed(s.max, 3)}]`; };
   return table(['Host', 'Input', 'Announcements', 'ms each, median [min-max]'], ['l', 'l', 'r', 'r'], [
     [hostName('turing-node-3'), 'Real, scheme 1 without defects', fixed(t.clean, 0), each(t.cleanMs, t.clean)],
     [hostName('turing-node-3'), 'Synthetic, same count', fixed(t.clean, 0), each(t.syntheticMs, t.clean)],
     [hostName('turing-node-3'), 'Real, all (defects throw early)', fixed(t.all, 0), each(t.allMs, t.all)],
-  ]);
+  ]) + (moved.length ? `\n\nTimed ${file.measuredAt.slice(0, 10)} on the announcements recorded then: ${moved.join(', ')}.` : '');
 }
 
 // ---- batched verification ---------------------------------------------------------
@@ -708,14 +781,18 @@ function hardwareTable() {
 // ---- umbra -----------------------------------------------------------------------
 
 function umbraTable() {
-  return table(['Chain', 'Umbra deploy block', 'Umbra announcements', 'First - last'], ['l', 'r', 'r', 'l'],
+  return table(['Chain', 'Umbra deploy block', 'Umbra announcements', 'First - last', 'Check'], ['l', 'r', 'r', 'l', 'l'],
     Object.keys(CHAIN_LABELS).flatMap(chain => {
       for (const strategy of ['probe-informed', 'parallel']) {
         const file = `data/chain-volume/umbra/retrieve-${chain}-${strategy}.json`;
         if (!existsSync(`${ROOT}${file}`)) continue;
         const run = readJson(file);
         if (!run.result.success) continue;
-        return [[CHAIN_LABELS[chain]!, fixed(run.deployBlock, 0), fixed(run.result.count, 0), `${run.result.firstTime.slice(0, 10)} - ${run.result.lastTime.slice(0, 10)}`]];
+        // Not cross-checked by identity (no second set, no identities stored): a lower bound, as the Base ERC-5564 miss showed.
+        const ref = readJson(`data/chain-volume/umbra/reference-${chain}.json`).reference;
+        const check = run.comparison?.exact ? 'matches the reference set'
+          : `one keyless pass, not cross-checked: a lower bound${ref ? `; ${ref.source.split(' ')[0]} counts ${fixed(ref.count, 0)}` : ''}`;
+        return [[CHAIN_LABELS[chain]!, fixed(run.deployBlock, 0), fixed(run.result.count, 0), `${run.result.firstTime.slice(0, 10)} - ${run.result.lastTime.slice(0, 10)}`, check]];
       }
       return [];
     }));
@@ -961,6 +1038,7 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'chain-volume': ['docs/chain-volume.md', chainVolumeTable],
   'chain-volume-refresh': ['docs/chain-volume.md', chainRefreshTable],
   umbra: ['docs/chain-volume.md', umbraTable],
+  'chain-volume-rechecks': ['docs/chain-volume.md', recheckFindings],
   'browser-discovery': ['docs/browser-discovery.md', browserTable],
   'recovery-live': ['docs/rpc-recovery.md', recoveryLiveTable],
   'recovery-faults': ['docs/rpc-recovery.md', recoveryFaultTable],

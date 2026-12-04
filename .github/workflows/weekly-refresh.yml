@@ -36,8 +36,12 @@ jobs:
 
       - name: Refresh chain volume and recheck silent omissions
         # Read-only, keyless, ≤4 requests/s per provider, up to 6,000 requests per endpoint set per chain.
-        # Writes data/chain-volume/refresh/<date>.json; disagreements and failures go to the report, not the counts.
-        run: bun run chain-volume:refresh --report "$RUNNER_TEMP/refresh-report.md"
+        # Writes data/chain-volume/refresh/<date>.jsonl; disagreements and failures go to the report, not the counts.
+        # Then reconciles each count with the published feed's agreed rows (the `feed` branch; data/feed if it is missing).
+        run: |
+          feed=data/feed; label="data/feed (committed seed; the feed branch could not be fetched)"
+          if git fetch --depth=1 origin feed; then mkdir -p "$RUNNER_TEMP/feed" && git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/feed" && feed="$RUNNER_TEMP/feed" && label="feed branch $(git rev-parse --short FETCH_HEAD)"; fi
+          bun run chain-volume:refresh --feed "$feed" --feed-label "$label" --report "$RUNNER_TEMP/refresh-report.md"
 
       - name: Refresh ERC-6538 registrations
         # Same pacing and endpoint sets; appends only when both sets agree.

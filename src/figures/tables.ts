@@ -56,31 +56,35 @@ function scanEnginesTable() {
   const rows = scanEngines(), runtimes = runtimeEngines();
   const hosts = ['bazzite', 'turing-node-1'];
   const sdk = hosts.map(host => perAnnouncement(rows, host, 'sdk', 1)!);
+  // Rows from the runtime sessions divide by that session's Bun SDK run where one exists (the Cortex-A76's 10k), else the Bun headline.
+  const session = hosts.map(host => runtimes.filter(r => r.host === host && r.runtime === 'Bun' && r.engine === 'sdk' && r.viewTag));
+  const sessionBase = hosts.map((host, i) => session[i]!.length ? runtimeRate(runtimes, host, 'Bun', '1.4.4', 'sdk')! : sdk[i]!);
   const sizes = (host: string, runtime: string, version: string, engine: string) =>
     [...new Set(runtimes.filter(r => r.host === host && r.runtime === runtime && r.version === version && r.engine === engine && r.viewTag).map(r => r.count))];
   const out: string[][] = [];
-  const push = (engine: string, runtime: string, threads: number, each: (number | null)[], fixtures: string[]) => {
+  const push = (engine: string, runtime: string, threads: number, each: (number | null)[], fixtures: string[], inSession: boolean[]) => {
     if (each.every(value => value === null)) return;
     out.push([ENGINE_LABELS[engine]!, runtime, String(threads), fixtures.join(' / '),
-      ...each.flatMap((value, i) => value === null ? ['-', '-'] : [fixed(value * 1e6, 1), `${fixed(sdk[i]! / value, 2)}×`])]);
+      ...each.flatMap((value, i) => value === null ? ['-', '-'] : [fixed(value * 1e6, 1), `${fixed((inSession[i] ? sessionBase : sdk)[i]! / value, 2)}×`])]);
   };
   for (const engine of ['sdk', 'noble', 'curves', 'wasm', 'native']) {
     for (const threads of [1, 2, 4]) {
       const recorded = hosts.map(host => perAnnouncement(rows, host, engine, threads));
       const bun = recorded.map((value, i) => value ?? (threads === 1 ? runtimeRate(runtimes, hosts[i]!, 'Bun', '1.4.4', engine, true, sizes(hosts[i]!, 'Bun', '1.4.4', engine)[0]) : null));
-      push(engine, 'Bun 1.4.4', threads, bun, hosts.map((host, i) => recorded[i] !== null ? '100k, 1M' : sizes(host, 'Bun', '1.4.4', engine).map(k).join(', ') || '-'));
+      push(engine, 'Bun 1.4.4', threads, bun, hosts.map((host, i) => recorded[i] !== null ? '100k, 1M' : sizes(host, 'Bun', '1.4.4', engine).map(k).join(', ') || '-'), recorded.map(value => value === null));
     }
     // One row per fixture size, smallest first: the Cortex-A76 ran 10k and a 100k anchor.
     for (const version of NODE_VERSIONS) {
       const each = hosts.map(host => sizes(host, 'Node', version, engine).sort((x, y) => x - y));
       for (let j = 0; j < Math.max(...each.map(list => list.length)); j++) {
         push(engine, `Node ${version}`, 1, hosts.map((host, i) => each[i]![j] === undefined ? null : runtimeRate(runtimes, host, 'Node', version, engine, true, each[i]![j])),
-          each.map(list => list[j] === undefined ? '-' : k(list[j]!)));
+          each.map(list => list[j] === undefined ? '-' : k(list[j]!)), hosts.map(() => true));
       }
     }
   }
-  return table(['Library', 'Runtime', 'Threads', 'Fixtures', `${hostName(hosts[0]!, 'short')}, µs`, 'Speed-up', `${hostName(hosts[1]!, 'short')}, µs`, 'Speed-up'],
-    ['l', 'l', 'r', 'l', 'r', 'r', 'r', 'r'], out);
+  const notes = hosts.flatMap((host, i) => session[i]!.length === 0 ? [] : [`${hostName(host, 'short')}: Node rows and Bun rows without 1M divide by the Bun SDK run of their session, ${fixed(sessionBase[i]! * 1e6, 1)} µs at ${[...new Set(session[i]!.map(r => kilo(r.count)))].join(', ')}.`]);
+  return [table(['Library', 'Runtime', 'Threads', 'Fixtures', `${hostName(hosts[0]!, 'short')}, µs`, 'Speed-up', `${hostName(hosts[1]!, 'short')}, µs`, 'Speed-up'],
+    ['l', 'l', 'r', 'l', 'r', 'r', 'r', 'r'], out), ...notes].join('\n\n');
 }
 
 /** Outside rates split into what the JS engine, the library and the rest (CPU, VM, harness) contribute, from same-machine runs. */
@@ -114,12 +118,20 @@ function jsEnginesFacts() {
   };
   const hermes = benchProxies().filter(p => String(p.runtime).startsWith('hermes')), jscOff = benchProxies().filter(p => p.jit !== 'on' && p.jit !== 'none');
   const h = median(hermes.map(p => p.msPerAnnouncement))!, off = median(jscOff.map(p => p.msPerAnnouncement))!;
+  const only = <T,>(xs: T[], what: string) => {
+    const set = [...new Set(xs)];
+    if (set.length !== 1) throw new Error(`js-engines: ${what} differs: ${set.join(', ')}`);
+    return set[0]!;
+  };
+  const offRuns = only(rt.filter(r => (r.runtime === 'Bun' || r.version === NODE_LTS) && ['noble', 'curves', 'wasm', 'native'].includes(r.engine)).map(r => r.samples), 'runs per no-view-tag fixture');
+  const hermesRuns = only(hermes.map(p => p.samples.length as number), 'Hermes runs'), hermesCount = only(hermes.map(p => p.count as number), 'Hermes fixture');
   const a76 = (runtime: string, version: string) => runtimeRate(rt, 'turing-node-1', runtime, version, 'sdk', true, 10000)! * 1e3;
+  const bunA76 = runtimeHeadlines().find(x => x.host === 'turing-node-1' && x.runtime === 'Bun')!.sdk * 1e3;
   const perDay = (ms: number) => `~${kilo(Math.round(budget / (ms / 1000) / 100) * 100)}`;
   return [
-    `- Without view tags every address must be derived, as Umbra's contract requires: the JS curves then take ${span('bazzite', 100000, ['noble', 'curves'])} and libsecp256k1 ${span('bazzite', 100000, ['wasm', 'native'])} the view-tag time on the i7-13700K (${span('turing-node-1', 10000, ['noble', 'curves'])} and ${span('turing-node-1', 10000, ['wasm', 'native'])} on the Cortex-A76), in Bun and Node ${NODE_LTS}, 3 runs per fixture; ERC-5564 says view tags save about 6×.`,
-    `- [Hermes](https://github.com/facebook/hermes/blob/68272abc6b3079246c1972be443f595be07dde08/doc/Features.md) 1.0.0, React Native's engine, has BigInt, has no WebAssembly global, and its default build has no JIT: ${fixed(h, 1)} ms per announcement on the Cortex-A76 (${hermes.length} engines × 3 runs of 1,000), ${fixed(h / off, 1)}× JavaScriptCore with its JIT off ([device bench](device-bench.md)).`,
-    `- Derived from those rates: the 3-minute Cortex-A76 [budget](../METHODS.md#decision-budgets) covers ${perDay(a76('Bun', '1.4.4'))} SDK scans a day in Bun, ${perDay(a76('Node', NODE_LTS))} in Node ${NODE_LTS} and ${perDay(h)} in Hermes.`,
+    `- Without view tags every address must be derived, as Umbra's contract requires: the JS curves then take ${span('bazzite', 100000, ['noble', 'curves'])} and libsecp256k1 ${span('bazzite', 100000, ['wasm', 'native'])} the view-tag time on the i7-13700K (${span('turing-node-1', 10000, ['noble', 'curves'])} and ${span('turing-node-1', 10000, ['wasm', 'native'])} on the Cortex-A76), in Bun and Node ${NODE_LTS}, ${offRuns} runs per fixture; ERC-5564 says view tags save about 6×.`,
+    `- [Hermes](https://github.com/facebook/hermes/blob/68272abc6b3079246c1972be443f595be07dde08/doc/Features.md) 1.0.0, React Native's engine, has BigInt, has no WebAssembly global, and its default build has no JIT: ${fixed(h, 1)} ms per announcement on the Cortex-A76 (${hermes.length} engines × ${hermesRuns} runs of ${n0(hermesCount)}), ${fixed(h / off, 1)}× JavaScriptCore with its JIT off ([device bench](device-bench.md)).`,
+    `- Derived from those rates: the 3-minute Cortex-A76 [budget](../METHODS.md#decision-budgets) covers ${perDay(bunA76)} SDK scans a day in Bun, ${perDay(a76('Node', NODE_LTS))} in Node ${NODE_LTS} and ${perDay(h)} in Hermes. Node takes ${fixed(a76('Node', NODE_LTS) / a76('Bun', '1.4.4'), 2)}× Bun's time, both at 10k in one session.`,
   ].join('\n');
 }
 
@@ -564,18 +576,14 @@ export function phoneRun() {
   return { name: label.short, browser, os: String(e.os ?? ''), sdk: e.ms.sdk!, wasm: e.ms.wasm!, sdkRuns: behind.length, sdkCount: size,
     day: days(...behind.map(r => String(r.startedAt))) };
 }
-/** Finding 1: SDK rates per machine in the runtime each machine shares an engine with, and how much longer V8 takes on the same hosts. */
+/** Finding 1: every SDK rate with its machine in the runtime each shares an engine with; runtime, dates and runs are on the scan-cost page. */
 export function scanFinding() {
-  const phone = phoneRun(), heads = runtimeHeadlines();
-  const base = heads.filter(h => h.runtime === 'Bun');
-  const rows = [...base.map(h => ({ machine: hostByLabel(h.host)!.short, engine: jsEngine(h.runtime), sdk: h.sdk * 1e3 })),
+  const phone = phoneRun();
+  const rows = [...runtimeHeadlines().filter(h => h.runtime === 'Bun').map(h => ({ machine: hostByLabel(h.host)!.short, engine: jsEngine(h.runtime), sdk: h.sdk * 1e3 })),
     { machine: phone.name, engine: jsEngine(phone.browser, phone.os), sdk: phone.sdk }];
-  const engines = [...new Set(rows.map(r => r.engine))];
-  const rates = rows.map(r => `${fixed(r.sdk, 2)} ms (${r.machine}${engines.length > 1 ? `, ${r.engine}` : ''})`);
-  const ratios = heads.filter(h => h.runtime !== 'Bun').map(h => h.sdk / base.find(b => b.host === h.host)!.sdk);
-  const [lo, hi] = [Math.min(...ratios), Math.max(...ratios)].map(x => fixed(x, 1));
-  const v8 = ratios.length === 0 ? '' : `; ${lo === hi ? lo : `${lo}–${hi}`}× slower in Node`;
-  return `ScopeLift SDK per announcement: ${rates.join(', ')}${engines.length === 1 ? ` in ${engines[0]}` : ''}${v8} ([scan cost](docs/scan-cost.md)).`;
+  const one = new Set(rows.map(r => r.engine)).size === 1;
+  const rates = rows.map(r => `${fixed(r.sdk, 2)} ms (${r.machine}${one ? '' : `, ${r.engine}`})`);
+  return `ScopeLift SDK scan per announcement: ${rates.join(', ')}${one ? `, all ${rows[0]!.engine}` : ''} ([scan cost](docs/scan-cost.md)).`;
 }
 /** Finding 4: the interleaved session; arms, n, providers and dates are on the shared-feed page. */
 function replayFinding(windows: number) {

@@ -35,5 +35,40 @@
     "warmupCount": 0,
     "seed": "erc5564-scan-v1",
     "output": "~/orca/workspaces/erc5564-scan-benchmark/v8-scheme3/results/runtime-engines/bazzite-node24-a-20261129T230118Z/engines"
+  },
+  "mode": "full",
+  "seed": "erc5564-scan-v1",
+  "batchSize": 0,
+  "warmupCount": 0,
+  "environment": {
+    "runtime": "node 24.22.3 (V8 13.6.233.17-node.63)",
+    "bun": null,
+    "node": "24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "7.3.4-ogc6.1.fc45.x86_64",
+    "cpuModel": "13th Gen Intel(R) Core(TM) i7-13700K",
+    "logicalCpus": 24,
+    "totalMemoryBytes": 33383636992,
+    "lockfileSha256": "e7f54d1844e750583c3054fe95e4bc579bde623d671bcf74f52a0efcf11f5b7f",
+    "dependencies": {
+      "@scopelift/stealth-address-sdk": "1.0.0-beta.5",
+      "@noble/secp256k1": "2.3.0",
+      "@noble/hashes": "1.8.0",
+      "tiny-secp256k1": "2.2.5",
+      "secp256k1": "5.0.2",
+      "viem": "2.58.0",
+      "graphql-request": "7.4.0"
+    }
+  },
+  "fixtures": {
+    "100000/0": {
+      "sha256": "09812b7ff7f99293ec6def31daebfc2d100f414e4c0a77f9ab854c01a5802b42",
+      "bytes": 112174976
+    },
+    "100000/1000": {
+      "sha256": "2a044dc056ebe274b19f90c5f83ca4833d25a8444e77e30149828e19d53ab29d",
+      "bytes": 112174976
+    }
   }
 }

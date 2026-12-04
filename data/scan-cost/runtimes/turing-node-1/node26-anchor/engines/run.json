@@ -32,5 +32,36 @@
     "warmupCount": 0,
     "seed": "erc5564-scan-v1",
     "output": "~/erc5564-v8/repo/results/runtime-engines/turing-node-1-node26-anchor-20261129T223747Z/engines"
+  },
+  "mode": "full",
+  "seed": "erc5564-scan-v1",
+  "batchSize": 0,
+  "warmupCount": 0,
+  "environment": {
+    "runtime": "node 26.13.1 (V8 14.6.202.34-node.40)",
+    "bun": null,
+    "node": "26.13.1",
+    "platform": "linux",
+    "arch": "arm64",
+    "osRelease": "5.10.160-rockchip",
+    "cpuModel": "Cortex-A55",
+    "logicalCpus": 8,
+    "totalMemoryBytes": 8058859520,
+    "lockfileSha256": "e7f54d1844e750583c3054fe95e4bc579bde623d671bcf74f52a0efcf11f5b7f",
+    "dependencies": {
+      "@scopelift/stealth-address-sdk": "1.0.0-beta.5",
+      "@noble/secp256k1": "2.3.0",
+      "@noble/hashes": "1.8.0",
+      "tiny-secp256k1": "2.2.5",
+      "secp256k1": "5.0.2",
+      "viem": "2.58.0",
+      "graphql-request": "7.4.0"
+    }
+  },
+  "fixtures": {
+    "100000/0": {
+      "sha256": "09812b7ff7f99293ec6def31daebfc2d100f414e4c0a77f9ab854c01a5802b42",
+      "bytes": 112174976
+    }
   }
 }

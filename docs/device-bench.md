@@ -2,7 +2,7 @@
 
 How fast does a phone, tablet or computer browser scan announcements?
 
-An iPhone 17 Pro in a browser scans about as fast as the i7-13700K desktop in Bun ([scan cost](scan-cost.md)): the SDK within 12%, libsecp256k1 WASM faster ([hardware](../README.md#hardware)). No phone has run without the JIT yet; the table runs the page's code on a Cortex-A76 node in Bun with JavaScriptCore's JIT on and off, and in Hermes, React Native's engine, whose default build has no JIT and no WebAssembly ([JavaScript engines](js-engines.md)).
+An iPhone 17 Pro in a browser scans about as fast as the i7-13700K desktop in Bun ([scan cost](scan-cost.md)): the SDK within 12%, libsecp256k1 WASM faster ([hardware](../README.md#hardware)). No phone has run without the JIT yet; the table runs the page's code on a Cortex-A76 node in Bun with JavaScriptCore's JIT on and off, and in Hermes, React Native's engine ([JavaScript engines](js-engines.md)).
 
 <!-- generated:device-bench -->
 | Host | Runtime | JIT | Engine | Announcements | ms per announcement |

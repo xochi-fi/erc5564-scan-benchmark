@@ -1,8 +1,8 @@
 # JavaScript engines
 
-Why do others publish 2 to 3.3 ms per announcement for the scan this repo times at 0.48 ms?
+Why do others publish several times the per-announcement scan time this repo measures?
 
-Mostly the runtime. On the same i7-13700K the SDK takes 2.8× (Node 26) to 3.4× (Node 22) as long in Node as in Bun, and 1.5× in Chrome 149, which also runs V8; @noble/curves 1.9 in place of the SDK's @noble/secp256k1 changes it by about 5%. The rest, 1.35× and 2.1×, is their CPU, VM and harness, which we cannot run, and for erc8441-ts its newer @noble/curves 2.4.
+Mostly the runtime. The table splits each outside rate into Node against Bun on the same i7-13700K, @noble/curves against the SDK's @noble/secp256k1, and what is left: their CPU, VM and harness, which we cannot run, and for erc8441-ts its newer @noble/curves 2.4. Chrome, also V8, is on the [hardware](../README.md#hardware) table.
 
 <!-- generated:js-engines -->
 | Outside rate | Their setup | Bun SDK, i7-13700K, ms | × Node | × library | Same runtime and library, i7-13700K, ms | Left to CPU and rest | Same, Cortex-A76, ms |
@@ -14,7 +14,7 @@ Mostly the runtime. On the same i7-13700K the SDK takes 2.8× (Node 26) to 3.4×
 <!-- generated:js-engines-facts -->
 - Without view tags every address must be derived, as Umbra's contract requires: the JS curves then take 1.2× and libsecp256k1 1.8–1.9× the view-tag time on the i7-13700K (1.1–1.2× and 1.8–1.9× on the Cortex-A76), in Bun and Node 26.13.1, 3 runs per fixture; ERC-5564 says view tags save about 6×.
 - [Hermes](https://github.com/facebook/hermes/blob/68272abc6b3079246c1972be443f595be07dde08/doc/Features.md) 1.0.0, React Native's engine, has BigInt, has no WebAssembly global, and its default build has no JIT: 93.0 ms per announcement on the Cortex-A76 (2 engines × 3 runs of 1,000), 8.5× JavaScriptCore with its JIT off ([device bench](device-bench.md)).
-- Derived from those rates: the 3-minute Cortex-A76 [budget](../METHODS.md#decision-budgets) covers ~96,900 SDK scans a day in Bun, ~36,400 in Node 26.13.1 and ~1,900 in Hermes.
+- Derived from those rates: the 3-minute Cortex-A76 [budget](../METHODS.md#decision-budgets) covers ~102,900 SDK scans a day in Bun, ~36,400 in Node 26.13.1 and ~1,900 in Hermes. Node takes 2.66× Bun's time, both at 10k in one session.
 <!-- /generated:js-engines-facts -->
 
 Per-runtime rates, Node 22 and 24, and fixture sizes: [scan cost](scan-cost.md); Chrome: [hardware](../README.md#hardware). [Method](../METHODS.md#runtimes)

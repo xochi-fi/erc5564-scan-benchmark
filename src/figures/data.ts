@@ -310,21 +310,22 @@ export const NODE_LTS = '26.13.1';
 /** Pinned runs under a chosen runtime (scripts/runtime-engines.sh), one row per runtime, engine, view tag and fixture. */
 export function runtimeEngines(): RuntimeRow[] {
   const base = 'data/scan-cost/runtimes';
-  return readdirSync(path(base)).flatMap(host => readdirSync(path(`${base}/${host}`)).flatMap(run => {
+  return readdirSync(path(base)).sort().flatMap(host => readdirSync(path(`${base}/${host}`)).sort().flatMap(run => {
     // Samples carry their own swap count; the first runs only the whole run's.
     const runSwap = Number(/: (\d+)/.exec(readFileSync(path(`${base}/${host}/${run}/SWAP.txt`), 'utf8'))![1]);
-    const startedAt = readJson(`${base}/${host}/${run}/engines/run.json`).startedAt as string;
+    const { startedAt, environment } = readJson(`${base}/${host}/${run}/engines/run.json`) as { startedAt: string; environment: Record<string, unknown> };
+    const runtime = sampleRuntime({ environment }) as RuntimeRow['runtime'], version = String(environment.runtime).split(' ')[1]!;
     const groups = new Map<string, any[]>();
     for (const l of readFileSync(path(`${base}/${host}/${run}/engines/samples.jsonl`), 'utf8').trim().split('\n')) {
       const s = JSON.parse(l);
       if (s.verified !== true) throw new Error(`runtime-engines: unverified sample in ${host}/${run}`);
-      const key = JSON.stringify([s.environment.runtime, s.engine, s.viewTag, s.count, s.matchEvery]);
+      const key = JSON.stringify([s.engine, s.viewTag, s.count, s.matchEvery]);
       groups.set(key, [...(groups.get(key) ?? []), s]);
     }
     return [...groups.values()].map(group => {
-      const first = group[0]!, version = String(first.environment.runtime).split(' ')[1]!;
+      const first = group[0]!;
       const times = spreadOf(group.map(s => s.scanMs as number));
-      return { host, run, runtime: sampleRuntime(first) as RuntimeRow['runtime'], version, engine: first.engine, viewTag: first.viewTag, count: first.count,
+      return { host, run, runtime, version, engine: first.engine, viewTag: first.viewTag, count: first.count,
         case: first.matchEvery === 0 ? 'zero' : 'sparse', samples: group.length, medianMs: times.median, minMs: times.min, maxMs: times.max, startedAt,
         cpuMsMedian: median(group.map(s => (s.cpuUserMs as number) + (s.cpuSystemMs as number)))!,
         swapPages: group.some(s => s.swapPagesDuringSample === undefined) ? runSwap : group.reduce((n, s) => n + s.swapPagesDuringSample, 0) } as RuntimeRow;

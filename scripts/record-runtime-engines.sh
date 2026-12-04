@@ -10,5 +10,6 @@ for src in "$@"; do
   cp "$src"/SWAP.txt "$dest/"
   for part in control-before engines control-after; do mkdir -p "$dest/$part"; cp "$src/$part"/samples.jsonl "$dest/$part/"; done
   cp "$src/engines/run.json" "$dest/engines/"
+  bun "$root/scripts/compact-runtime-samples.ts" "$dest"
 done
 grep -rlE '/(var/)?home/[^/"]+' "$root/data/scan-cost/runtimes/$host" | xargs -r sed -i -E 's#/(var/)?home/[^/" ]+#~#g'

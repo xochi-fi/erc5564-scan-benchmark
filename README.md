@@ -13,7 +13,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ## Findings
 
 <!-- generated:findings -->
-1. ScopeLift SDK per announcement: 0.48 ms (i7-13700K), 1.75 ms (Cortex-A76), 0.54 ms (iPhone 17 Pro) in JavaScriptCore; 2.8× slower in Node ([scan cost](docs/scan-cost.md)).
+1. ScopeLift SDK scan per announcement: 0.48 ms (i7-13700K), 1.75 ms (Cortex-A76), 0.54 ms (iPhone 17 Pro), all JavaScriptCore ([scan cost](docs/scan-cost.md)).
 2. 16,296 requests and 48 min of request time to backfill Base over keyless RPC ([chain volume](docs/chain-volume.md)).
 3. Daybreak returned 0 of 48 known Base announcements without an error; a cross-check found all 48 ([RPC recovery](docs/rpc-recovery.md)).
 4. 68 Base windows, sequential: feed 0.3–3.6 s, RPC 7.8 s request time; both feeds at once: 0.49 s wall ([shared feed](docs/shared-feed.md#feed-against-live-rpc)).

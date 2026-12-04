@@ -40,12 +40,12 @@ describe('README findings', () => {
   test('1 scan cost: every rate with its engine; runtime, date and runs on the scan-cost page, against the raw samples', () => {
     const f = finding(1), phone = phoneRun(), scan = renderTables().get('docs/scan-cost.md')!;
     for (const h of runtimeHeadlines()) {
-      const bun = runtimeHeadlines().find(x => x.host === h.host && x.runtime === 'Bun')!;
       if (h.runtime === 'Bun') expect(f).toContain(`${(h.sdk * 1e3).toFixed(2)} ms (${hostByLabel(h.host)!.short}`);
-      else expect(f).toMatch(new RegExp(`${(h.sdk / bun.sdk).toFixed(1)}×|–${(h.sdk / bun.sdk).toFixed(1)}×|${(h.sdk / bun.sdk).toFixed(1)}–`));
-      const files = h.runtime === 'Bun' ? [`data/scan-cost/engines/${h.host}/sdk-crypto-noble/samples.jsonl`]
-        : readdirSync(`data/scan-cost/runtimes/${h.host}`).map(run => `data/scan-cost/runtimes/${h.host}/${run}/engines/samples.jsonl`);
-      const samples = files.flatMap(jsonl).filter(x => x.engine === 'sdk' && (h.runtime === 'Bun' || (x.environment.runtime.startsWith('node 26.13.1') && x.viewTag)));
+      else expect(f).not.toContain(`${(h.sdk * 1e3).toFixed(2)} ms`);
+      const dirs = h.runtime === 'Bun' ? [`data/scan-cost/engines/${h.host}/sdk-crypto-noble`]
+        : readdirSync(`data/scan-cost/runtimes/${h.host}`).map(run => `data/scan-cost/runtimes/${h.host}/${run}/engines`)
+          .filter(d => raw(`${d}/run.json`).environment.runtime.startsWith('node 26.13.1'));
+      const samples = dirs.flatMap(d => jsonl(`${d}/samples.jsonl`)).filter(x => x.engine === 'sdk' && (h.runtime === 'Bun' || x.viewTag));
       const byCell = Map.groupBy(samples, x => `${x.count}/${x.matchEvery}`);
       const rates = [...byCell.values()].map(g => g.map(x => x.scanMs / x.count).sort((a, b) => a - b)[Math.floor(g.length / 2)]!);
       expect(h.sdkRuns).toBe(samples.length);
@@ -54,7 +54,7 @@ describe('README findings', () => {
       expect(scan).toContain(h.days[0]!);
     }
     expect(f).toContain(`${phone.sdk.toFixed(2)} ms (${phone.name})`);
-    expect(f).toContain(`in ${jsEngine(phone.browser, phone.os)}`);
+    expect(f).toContain(`all ${jsEngine(phone.browser, phone.os)}`);
     expect(scan).toContain(`n=${phone.sdkRuns} at ${kilo(phone.sdkCount)}, ${phone.day}`);
     const longest = readdirSync('data/device-bench').filter(x => x.includes('iphone-17-pro') && x.includes('-sdk-')).map(x => raw(`data/device-bench/${x}`))
       .flatMap(r => r.runs ?? [r]).filter((r: any) => r.engine === 'sdk').sort((a: any, b: any) => b.count - a.count)[0];

@@ -161,9 +161,9 @@ bun x playwright install chromium   # once
 | Node | Official 22.23.5, 24.22.3 and 26.13.1 (LTS) Linux tarballs, SHASUMS256-checked; `--expose-gc`; [`node-resolve.mjs`](src/shared/node-resolve.mjs) adds the `.js` the SDK's ESM build omits |
 | Fixtures | i7-13700K: 100k zero and sparse. Cortex-A76 node 1: 10k zero and sparse, and 100k zero for the SDK under Node 26 |
 | Gate | Waits for 8 GiB available (4 GiB on node 1), at most 100 swap pages/s over 10 s and memory PSI avg60 at most 1.0, never overridden |
-| Accepted | A run counts when both controls sit within 5% of 480 µs (i7-13700K) or 1.76 ms (Cortex-A76 node 1). Four i7 runs that missed it were rerun; the Node 24 SDK cell, whose sparse samples swapped up to 87k pages and ran 11% slow, was rerun alone. Each sample keeps its swap count |
+| Accepted | A run counts when both controls sit within 5% of 480 µs (i7-13700K) or 1.76 ms (Cortex-A76 node 1). Four i7 runs that missed it were rerun; the Node 24 SDK cell, whose sparse samples swapped up to 87k pages and ran 11% slow, was rerun alone. The Node 24 and 26 curves cells (`node24-b`, `node26-e`) swapped 92k and 95k pages and were kept: one sample ran 7% slow, the medians hold. Each sample keeps its swap count |
 | Chromium | Playwright 1.61.1's headless Chromium 149.0.7827.55 in `mcr.microsoft.com/playwright:v1.61.1-noble`, [`browser-run.mjs`](src/device-bench/browser-run.mjs) on the page from `device-bench:serve`, `taskset -c 0,2,4,6`, 3 full runs |
-| Hermes | [facebook/hermes](https://github.com/facebook/hermes/tree/68272abc6b3079246c1972be443f595be07dde08) `260318099.0.0-stable` (React Native 0.88.1 ships `hermes-compiler` 260318099.0.5), Release, no JIT (`HERMESVM_ALLOW_JIT=0`, the default); the page's scan and fixture bundled by [`hermes.ts`](src/device-bench/hermes.ts), `hermesc -O -Xasync-generators`; Cortex-A76 node 3, `taskset -c 4-7` |
+| Hermes | [facebook/hermes](https://github.com/facebook/hermes/tree/68272abc6b3079246c1972be443f595be07dde08) `260318099.0.0-stable` (React Native 0.88.1 ships `hermes-compiler` 260318099.0.5), Release, `HERMESVM_ALLOW_JIT=0` (the default); the page's scan and fixture bundled by [`hermes.ts`](src/device-bench/hermes.ts), `hermesc -O -Xasync-generators`; Cortex-A76 node 3, `taskset -c 4-7` |
 
 ### Profiling
 

@@ -840,8 +840,10 @@ function hardwareTable() {
   const version = (h: { host: string; runtime: string }) => h.runtime === 'Node' ? NODE_LTS : '1.4.4';
   const hosts: Entry[] = runtimeHeadlines().map(h => {
     const curves = runtimeRate(runtimes, h.host, h.runtime, version(h), 'curves');
+    // Node's SDK ran at more than one size on some hosts: print the smallest, the size its other engines ran, as scan-cost does.
+    const sdk = h.runtime === 'Node' ? runtimeRate(runtimes, h.host, 'Node', NODE_LTS, 'sdk', true, Math.min(...h.sdkCounts))! : h.sdk;
     return { device: hostByLabel(h.host)!.name, os: '', browser: `${h.runtime} ${version(h)} (pinned)`, jit: 'on',
-      ms: { sdk: h.sdk * 1e3, ...(curves === null ? {} : { curves: curves * 1e3 }), ...(h.wasm === null ? {} : { wasm: h.wasm * 1e3 }), ...(h.native === null ? {} : { native: h.native * 1e3 }) } };
+      ms: { sdk: sdk * 1e3, ...(curves === null ? {} : { curves: curves * 1e3 }), ...(h.wasm === null ? {} : { wasm: h.wasm * 1e3 }), ...(h.native === null ? {} : { native: h.native * 1e3 }) } };
   });
   const all = byMachine([...hosts, ...entries(benchResults())]);
   const shown = all.slice(0, HARDWARE_ROWS);

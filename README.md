@@ -46,7 +46,7 @@ Milliseconds per announcement on one thread. [Add your device](https://xochi-fi.
 |  | Node 26.13.1 (pinned) | 1.33 | 1.24 | 0.13 | 0.032 | 41.6× |
 | iPhone 17 Pro | DuckDuckGo 27.2 | 0.54 | - | 0.087 | - | 6.2× |
 | Cortex-A76 (Turing RK1) | Bun 1.4.4 (pinned) | 1.75 | 2.03 | 0.43 | 0.17 | 10.5× |
-|  | Node 26.13.1 (pinned) | 4.95 | 4.65 | 0.51 | 0.17 | 29.3× |
+|  | Node 26.13.1 (pinned) | 4.94 | 4.65 | 0.51 | 0.17 | 29.2× |
 <!-- /generated:hardware -->
 
 ## Quickstart

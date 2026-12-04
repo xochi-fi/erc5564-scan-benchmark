@@ -1,0 +1,87 @@
+{
+  "kind": "device-bench",
+  "pageVersion": "11",
+  "startedAt": "2026-11-30T03:24:51.952Z",
+  "device": "i7-13700K (Bazzite)",
+  "deviceClass": "laptop/desktop",
+  "os": "Linux",
+  "browser": "Chrome 149.0.7827.55",
+  "jit": "on",
+  "notes": "Playwright 1.61.1 headless Chromium shell in its container image, taskset 0,2,4,6",
+  "detected": {
+    "os": "Linux",
+    "osVersion": null,
+    "browser": "Chrome",
+    "browserVersion": "149.0.7827.55",
+    "device": "Linux PC",
+    "app": null,
+    "deviceClass": "laptop/desktop",
+    "arch": "x86-64",
+    "hints": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "threads": 24,
+      "memoryGiB": 32,
+      "arch": "x86-64",
+      "bitness": "64",
+      "model": null,
+      "platformVersion": null,
+      "screen": "1280x720@1"
+    },
+    "suggestion": null,
+    "deviceCandidates": [],
+    "jitGuess": "on",
+    "jitReason": "WebAssembly is available; JIT assumed on",
+    "uaChModel": null,
+    "uaChPlatform": "Linux",
+    "uaChPlatformVersion": null
+  },
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.7827.55 Safari/537.36",
+  "screen": {
+    "width": 1280,
+    "height": 720,
+    "devicePixelRatio": 1
+  },
+  "hardwareConcurrency": 24,
+  "webAssembly": true,
+  "secureContext": true,
+  "seed": "phone-bench:v1",
+  "fixtureSha256": "63ea0c665c7c8a98fe1643ccddc979c2407fc7748aad87e3addd091c8ff50444",
+  "packedSha256": "59eed706f08063ec731f66f6868376f1bef809c5fcb98151850a11badd00720d",
+  "deviceUnknown": false,
+  "runs": [
+    {
+      "engine": "sdk",
+      "chunk": 250,
+      "worker": true,
+      "scanMs": 4390.3,
+      "msPerAnnouncement": 0.7317,
+      "matches": 6,
+      "expectedMatches": 6,
+      "verified": true,
+      "count": 6000
+    },
+    {
+      "engine": "crypto",
+      "chunk": 250,
+      "worker": true,
+      "scanMs": 4289.7,
+      "msPerAnnouncement": 0.715,
+      "matches": 6,
+      "expectedMatches": 6,
+      "verified": true,
+      "count": 6000
+    },
+    {
+      "engine": "wasm",
+      "chunk": 250,
+      "worker": true,
+      "scanMs": 4034.6,
+      "msPerAnnouncement": 0.1301,
+      "matches": 31,
+      "expectedMatches": 31,
+      "verified": true,
+      "count": 31000
+    }
+  ],
+  "source": null
+}

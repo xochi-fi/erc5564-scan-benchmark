@@ -31,19 +31,22 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ![Scan time against announcements](docs/figures/scan-vs-volume.svg)
 <sub>Marks: measured runs, Bun on the hosts and the count each browser ran; lines extend them.</sub>
 
-[Scan cost](docs/scan-cost.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Stealth gas](docs/stealth-gas.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Seed recovery](docs/seed-recovery.md) · [Sender lookup](docs/sender-lookup.md) · [Name lookup](docs/name-lookup.md) · [Methods](METHODS.md) · [Data](data/README.md)
+[Scan cost](docs/scan-cost.md) · [JavaScript engines](docs/js-engines.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Stealth gas](docs/stealth-gas.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Seed recovery](docs/seed-recovery.md) · [Sender lookup](docs/sender-lookup.md) · [Name lookup](docs/name-lookup.md) · [Methods](METHODS.md) · [Data](data/README.md)
 
 ## Hardware
 
 Milliseconds per announcement on one thread. [Add your device](https://xochi-fi.github.io/erc5564-scan-benchmark/).
 
 <!-- generated:hardware -->
-| Machine | Runtime | SDK, ms | WASM, ms | native, ms | Speed-up |
-| --- | --- | ---: | ---: | ---: | ---: |
-| i7-13700K (Bazzite) | Bun (pinned) | 0.48 | 0.12 | 0.031 | 15.4× |
-|  | Firefox 161.0 | 1.20 | 0.11 | - | 10.5× |
-| iPhone 17 Pro | DuckDuckGo 27.2 | 0.54 | 0.087 | - | 6.2× |
-| Cortex-A76 (Turing RK1) | Bun (pinned) | 1.75 | 0.43 | 0.17 | 10.5× |
+| Machine | Runtime | SDK, ms | @noble/curves, ms | WASM, ms | native, ms | Speed-up |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| i7-13700K (Bazzite) | Bun 1.4.4 (pinned) | 0.48 | 0.50 | 0.12 | 0.031 | 15.4× |
+|  | Chrome 149.0.7827.55 | 0.70 | - | 0.13 | - | 5.4× |
+|  | Firefox 161.0 | 1.20 | - | 0.11 | - | 10.5× |
+|  | Node 26.13.1 (pinned) | 1.33 | 1.24 | 0.13 | 0.032 | 41.6× |
+| iPhone 17 Pro | DuckDuckGo 27.2 | 0.54 | - | 0.087 | - | 6.2× |
+| Cortex-A76 (Turing RK1) | Bun 1.4.4 (pinned) | 1.75 | 2.03 | 0.43 | 0.17 | 10.5× |
+|  | Node 26.13.1 (pinned) | 4.94 | 4.65 | 0.51 | 0.17 | 29.2× |
 <!-- /generated:hardware -->
 
 ## Quickstart

@@ -29,10 +29,18 @@ const workerOptionsSchema = z.object({
   warmupCount: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   repetition: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
   threads: z.number().int().min(1).max(64).default(1),
+  viewTag: z.boolean().default(true),
 }).strict().refine(
   options => options.threads === 1 || (isFastEngine(options.engine) && options.batchSize === 0 && options.warmupCount === 0),
   'threads > 1 needs a fast engine, batch size 0 and no warmup',
-);
+).refine(options => options.viewTag || (isFastEngine(options.engine) && options.threads === 1), 'viewTag false needs a fast engine on one thread');
+
+/** Bun.gc or Node's --expose-gc. */
+function gc(): void {
+  if (typeof Bun !== 'undefined') Bun.gc(true);
+  else if (typeof globalThis.gc === 'function') globalThis.gc();
+  else throw new Error('Run Node with --expose-gc');
+}
 
 export function isFastEngine(engine: Engine): engine is FastEngine {
   return (FAST_ENGINES as readonly string[]).includes(engine);
@@ -92,6 +100,7 @@ export async function scanAnnouncements(
   recipient: Recipient,
   engine: Engine,
   batchSize: number,
+  viewTag = true,
 ): Promise<AnnouncementLog[]> {
   if (!Number.isSafeInteger(batchSize) || batchSize < 0) {
     throw new Error('batchSize must be a nonnegative safe integer');
@@ -107,7 +116,7 @@ export async function scanAnnouncements(
     const curve = curveFor(engine);
     const indices: number[] = [];
     for (let start = 0; start < announcements.length; start += step) {
-      scanRange(curve, announcements, recipient, start, Math.min(start + step, announcements.length), indices);
+      scanRange(curve, announcements, recipient, start, Math.min(start + step, announcements.length), indices, viewTag);
     }
     return indices.map(index => announcements[index]!);
   }
@@ -159,7 +168,8 @@ async function environmentProvenance(): Promise<BenchmarkSample['environment']> 
   const processor = processors[0];
   if (processor === undefined) throw new Error('CPU model is unavailable from the operating system');
   return {
-    bun: Bun.version,
+    runtime: typeof Bun !== 'undefined' ? `bun ${Bun.version}` : `node ${process.versions.node} (V8 ${process.versions.v8})`,
+    bun: typeof Bun !== 'undefined' ? Bun.version : null,
     node: process.versions.node,
     platform: process.platform,
     arch: process.arch,
@@ -175,13 +185,13 @@ async function environmentProvenance(): Promise<BenchmarkSample['environment']> 
 export async function runWorker(options: WorkerOptions): Promise<BenchmarkSample> {
   const validated = workerOptionsSchema.safeParse(options);
   if (!validated.success) throw new Error('Invalid worker options', { cause: validated.error });
-  const { threads } = validated.data;
+  const { threads, viewTag } = validated.data;
   const environment = await environmentProvenance();
 
-  Bun.gc(true);
+  gc();
   const memoryBeforeLoad = memorySnapshot();
   const { announcements, manifest, fixtureBytes } = await loadFixture(options.fixtureDir);
-  Bun.gc(true);
+  gc();
   const memoryAfterLoad = memorySnapshot();
 
   const expectedIdentities = manifest.expectedIndices.map((index) => {
@@ -202,12 +212,12 @@ export async function runWorker(options: WorkerOptions): Promise<BenchmarkSample
     : null;
   const threadSetupMs = pool === null ? 0 : performance.now() - setupStart;
 
-  Bun.gc(true);
+  gc();
   const memoryBeforeScan = memorySnapshot();
   const cpuStart = process.cpuUsage();
   const scanStart = performance.now();
   const actual = pool === null
-    ? await scanAnnouncements(announcements, manifest.recipient, options.engine, options.batchSize)
+    ? await scanAnnouncements(announcements, manifest.recipient, options.engine, options.batchSize, viewTag)
     : (await pool.scan()).map(index => announcements[index]!);
   const scanMs = performance.now() - scanStart;
   const cpu = process.cpuUsage(cpuStart);
@@ -233,6 +243,7 @@ export async function runWorker(options: WorkerOptions): Promise<BenchmarkSample
     mode: options.batchSize === 0 ? 'full' : 'incremental',
     batchSize: options.batchSize,
     threads,
+    viewTag,
     threadSetupMs,
     warmupCount,
     repetition: options.repetition,
@@ -252,8 +263,8 @@ export async function runWorker(options: WorkerOptions): Promise<BenchmarkSample
 
 if (import.meta.main) {
   try {
-    if (Bun.argv.length !== 3) throw new Error('Expected exactly one JSON worker-options argument');
-    const argument = Bun.argv[2];
+    if (process.argv.length !== 3) throw new Error('Expected exactly one JSON worker-options argument');
+    const argument = process.argv[2];
     if (argument === undefined) throw new Error('Missing worker-options argument');
     const validated = workerOptionsSchema.safeParse(JSON.parse(argument));
     if (!validated.success) throw new Error('Invalid worker options', { cause: validated.error });

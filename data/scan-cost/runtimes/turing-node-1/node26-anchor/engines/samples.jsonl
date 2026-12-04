@@ -1,0 +1,3 @@
+{"engine":"sdk","threads":1,"viewTag":true,"count":100000,"matchEvery":0,"matches":0,"repetition":1,"verified":true,"viewTagHits":395,"scanMs":496435.812752,"cpuUserMs":496863.386,"cpuSystemMs":250.663,"swapPagesDuringSample":0}
+{"engine":"sdk","threads":1,"viewTag":true,"count":100000,"matchEvery":0,"matches":0,"repetition":2,"verified":true,"viewTagHits":395,"scanMs":491343.334674,"cpuUserMs":491708.998,"cpuSystemMs":167.619,"swapPagesDuringSample":0}
+{"engine":"sdk","threads":1,"viewTag":true,"count":100000,"matchEvery":0,"matches":0,"repetition":3,"verified":true,"viewTagHits":395,"scanMs":497021.102468,"cpuUserMs":497569.16,"cpuSystemMs":224.225,"swapPagesDuringSample":0}

@@ -1,0 +1,6 @@
+{"engine":"curves","threads":1,"viewTag":true,"count":100000,"matchEvery":0,"matches":0,"repetition":1,"verified":true,"viewTagHits":395,"scanMs":124101.523462,"cpuUserMs":123630.896,"cpuSystemMs":94.28}
+{"engine":"curves","threads":1,"viewTag":true,"count":100000,"matchEvery":0,"matches":0,"repetition":2,"verified":true,"viewTagHits":395,"scanMs":125791.21451199999,"cpuUserMs":125515.133,"cpuSystemMs":89.336}
+{"engine":"curves","threads":1,"viewTag":true,"count":100000,"matchEvery":0,"matches":0,"repetition":3,"verified":true,"viewTagHits":395,"scanMs":124874.929507,"cpuUserMs":125041.521,"cpuSystemMs":71.536}
+{"engine":"curves","threads":1,"viewTag":true,"count":100000,"matchEvery":1000,"matches":100,"repetition":1,"verified":true,"viewTagHits":493,"scanMs":123448.70915399998,"cpuUserMs":123394.155,"cpuSystemMs":80.333}
+{"engine":"curves","threads":1,"viewTag":true,"count":100000,"matchEvery":1000,"matches":100,"repetition":2,"verified":true,"viewTagHits":493,"scanMs":123969.02357500001,"cpuUserMs":123904.87,"cpuSystemMs":84.263}
+{"engine":"curves","threads":1,"viewTag":true,"count":100000,"matchEvery":1000,"matches":100,"repetition":3,"verified":true,"viewTagHits":493,"scanMs":123255.14574800001,"cpuUserMs":123436.99,"cpuSystemMs":73.387}

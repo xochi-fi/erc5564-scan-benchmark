@@ -1,0 +1,10 @@
+{
+  "read": "2026-11-29",
+  "rates": [
+    { "name": "erc8441-ts", "ms": 2.05, "node": "24.22.3", "library": "@noble/curves 2.4.0", "cpu": "one thread of an 8 vCPU Xeon VM", "n": "median of 7",
+      "source": "https://ethereum-magicians.org/t/erc-8441-hybrid-post-quantum-stealth-address-scheme/29923/16", "sourceDate": "2026-11-27",
+      "lockfile": "https://github.com/siriusthemaster/erc8441-ts/blob/4f512a5ff38edd1e09e18d7791f2fcb8dcc35239/package-lock.json", "nodeNote": "Node 24; minor version not stated" },
+    { "name": "ephemeral.money", "ms": 3.33, "node": "22.23.5", "library": "@noble/curves 1.9", "cpu": "one core of a 2.1 GHz cloud server", "n": "not stated; about 300 per second",
+      "source": "https://ephemeral.money/docs/protocol/view-tags-and-scanning/", "sourceDate": "read 2026-11-29", "nodeNote": "Node 22; minor version not stated" }
+  ]
+}

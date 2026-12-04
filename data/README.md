@@ -20,6 +20,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [seed-recovery/](seed-recovery/) | [Seed recovery](../docs/seed-recovery.md): key derivations, wallet runs, per-chain counts, the Base rescan and its timed request sample |
 | [feed/](feed/) | [Feed format](../docs/feed-format.md): packed feeds, the workflow seed, the `feed` branch's latest build reports |
 | [shared-feed/](shared-feed/) | [Shared feed](../docs/shared-feed.md): benchmark feeds, the loopback run (its `evidence.json` also keeps three 2026-11-27 live RPC rounds no page reads), the `compare/` sessions and literature tables |
+| [scheme3/](scheme3/) | [Scheme 3](../docs/scheme3.md): the draft vectors the tests read, per-host samples and run times |
 
 ## Not included
 
@@ -28,3 +29,4 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | Fixtures (`announcements.jsonl`) | ~100 MB per 100k, 1 GB per 1M | `bun run bench` ([seed and digests](../METHODS.md#synthetic-fixtures)) |
 | Per-page timings, scan caches, run logs | up to 7 MB per run | The sweep; per-sample totals are in `samples.jsonl` |
 | Profiler dumps | up to 16 MB each | [`bun run profile`](../METHODS.md#profiling) |
+| Scheme-3 fixtures (`rows.bin`) | 11 MB per 10k | `bun run src/scheme3/bench.ts` ([digests](../METHODS.md#erc-8441-scheme-3)) |

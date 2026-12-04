@@ -63,9 +63,11 @@
     "seed-recovery:base-latency": "bun run src/seed-recovery/base-latency.ts"
   },
   "dependencies": {
-    "@noble/hashes": "1.8.0",
     "@noble/curves": "1.9.1",
+    "@noble/hashes": "1.8.0",
+    "@noble/post-quantum": "0.7.1",
     "@noble/secp256k1": "2.3.0",
+    "@oqs/liboqs-js": "0.15.1",
     "@scopelift/stealth-address-sdk": "1.0.0-beta.5",
     "@scure/bip39": "1.6.0",
     "secp256k1": "5.0.2",

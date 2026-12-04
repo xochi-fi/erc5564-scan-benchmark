@@ -31,7 +31,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 ![Scan time against announcements](docs/figures/scan-vs-volume.svg)
 <sub>Marks: measured runs, Bun on the hosts and the count each browser ran; lines extend them.</sub>
 
-[Scan cost](docs/scan-cost.md) · [JavaScript engines](docs/js-engines.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Stealth gas](docs/stealth-gas.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Seed recovery](docs/seed-recovery.md) · [Sender lookup](docs/sender-lookup.md) · [Name lookup](docs/name-lookup.md) · [Methods](METHODS.md) · [Data](data/README.md)
+[Scan cost](docs/scan-cost.md) · [JavaScript engines](docs/js-engines.md) · [Scheme 3](docs/scheme3.md) · [Paged discovery](docs/paged-discovery.md) · [Chain volume](docs/chain-volume.md) · [Browser discovery](docs/browser-discovery.md) · [RPC recovery](docs/rpc-recovery.md) · [Shared feed](docs/shared-feed.md) · [Feed format](docs/feed-format.md) · [Spam cost](docs/spam-cost.md) · [Stealth gas](docs/stealth-gas.md) · [Device bench](docs/device-bench.md) · [Omission cause](docs/omission-cause.md) · [Freshness](docs/freshness.md) · [Real announcements](docs/real-announcements.md) · [Seed recovery](docs/seed-recovery.md) · [Sender lookup](docs/sender-lookup.md) · [Name lookup](docs/name-lookup.md) · [Methods](METHODS.md) · [Data](data/README.md)
 
 ## Hardware
 

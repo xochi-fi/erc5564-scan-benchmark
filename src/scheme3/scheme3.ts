@@ -7,6 +7,8 @@ import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import * as tiny from 'tiny-secp256k1';
 
 export const DRAFT = 'ethereum/ERCs@b7d20ab3bded22f22b838d1720e8f373a2ce690e';
+/** Meta-address: spending_pk, viewing_pk, ML-KEM-768 ek. Announcement: epk || ct, and a 1-byte view tag. */
+export const META_BYTES = 33 + 33 + 1184, EPK_BYTES = 33 + 1088;
 const text = (s: string) => new TextEncoder().encode(s);
 const DS_HYBRID = text('pq-stealth/hybrid-payment/v1');
 const DS_OFFSET = text('pq-stealth/offset/v1');
@@ -24,7 +26,8 @@ export const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 export const bytes = (h: string) => new Uint8Array(Buffer.from(h.replace(/^0x/, ''), 'hex'));
 const big = (b: Uint8Array) => BigInt(`0x${hex(b) || '0'}`);
 
-const validScalar = (b: Uint8Array) => b.length === 32 && big(b) > 0n && big(b) < N;
+/** The range check: 0 < b < n, never reduced. */
+export const validScalar = (b: Uint8Array) => b.length === 32 && big(b) > 0n && big(b) < N;
 
 /** H(ss): SHA256(DS_offset || ss) as a scalar, or null when out of range (never reduced). */
 export function offset(ss: Uint8Array): Uint8Array | null {
@@ -53,7 +56,7 @@ export interface Announcement { ephemeralPubKey: Uint8Array; metadata: Uint8Arra
 
 /** Section 2.4 with fixed randomness (esk, m), as the test vectors do; null when H(ss) fails. */
 export function announce(meta: Uint8Array, esk: Uint8Array, m: Uint8Array): Announcement | null {
-  if (meta.length !== 1250) throw new Error('meta-address must be 1250 bytes');
+  if (meta.length !== META_BYTES) throw new Error(`meta-address must be ${META_BYTES} bytes`);
   const spendingPk = meta.subarray(0, 33), viewingPk = meta.subarray(33, 66), ek = meta.subarray(66);
   const epk = secp256k1.getPublicKey(esk, true);
   const ssEc = secp256k1.getSharedSecret(esk, viewingPk, true).subarray(1);
@@ -104,7 +107,7 @@ export async function backend(engine: Engine, keys: Keys): Promise<Backend> {
 
 /** Section 2.5. Returns ss on a match; null on a skip, malformed input included. */
 export function scan(b: Backend, keys: Keys, a: Announcement): Uint8Array | null {
-  if (a.ephemeralPubKey.length !== 1121 || a.metadata.length === 0) return null;
+  if (a.ephemeralPubKey.length !== EPK_BYTES || a.metadata.length === 0) return null;
   const epk = a.ephemeralPubKey.subarray(0, 33), ct = a.ephemeralPubKey.subarray(33);
   if (epk[0] !== 2 && epk[0] !== 3) return null;
   const shared = b.ecdh(epk, keys.viewing);

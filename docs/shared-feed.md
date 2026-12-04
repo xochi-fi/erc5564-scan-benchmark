@@ -6,7 +6,7 @@ A shared feed. In the replay below a feed takes fewer requests than RPC, and its
 
 ## Decision
 
-Clients fetch every finalized [feed](feed-format.md) page, scan locally, and retry a window when the two feeds disagree; an RPC tail shows newer announcements as pending. The feed ran hours behind head, and the hybrid client is not yet run live ([freshness](freshness.md)). Revisit past the [budgets](../METHODS.md#decision-budgets); post-quantum [scheme 3](scheme3.md) announcements fill the bytes budget about 8× sooner.
+Clients fetch every finalized [feed](feed-format.md) page, scan locally, and retry a window when the two feeds disagree; an RPC tail shows newer announcements as pending. The feed ran hours behind head, and the hybrid client is not yet run live ([freshness](freshness.md)). Revisit past the [budgets](../METHODS.md#decision-budgets); post-quantum [scheme 3](scheme3.md) announcements fill the bytes budget sooner.
 
 <!-- generated:omr-schemes -->
 | Scheme | Detector ms/msg, 1 / 2 threads | Recipient ms | Clue bytes | DoS-resistant |

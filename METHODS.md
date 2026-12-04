@@ -305,8 +305,8 @@ bun x playwright install chromium   # once
 | Fixture | Seed `erc8441-scheme3-v1`: 10k announcements in the draft's layout (`epk ‖ ct` in `ephemeralPubKey`, view tag in metadata) to 8 decoy recipients; sparse sends every 1,000th to the recipient; digests pinned in [`fixture.ts`](src/scheme3/fixture.ts) |
 | Oracle | Every engine and the Rust reference find exactly the fixture's matches |
 | Engines | `js`: `@noble/curves` 1.9.1, `@noble/post-quantum` 0.7.1; `wasm`: `tiny-secp256k1` 2.2.5, `@oqs/liboqs-js` 0.15.1; `native`: `secp256k1` 5.0.2 and `node:crypto` ML-KEM (OpenSSL 3.5.9, Node 24.7 or later); `rust`: [namnc/pq-stealth-scheme3-public `9e05321`](https://github.com/namnc/pq-stealth-scheme3-public/tree/9e053212d275b217c1a59b24ae7c21f05d7b39aa) with [`scan_bench.rs`](scripts/scheme3-rust/scan_bench.rs), `rust:1.91-slim` |
-| Scheme 1 | The same backend's ECDH, keccak256 and view tag on the pinned 10k [scan-cost fixtures](#synthetic-fixtures) |
-| Runs | [`scheme3-bench.sh`](scripts/scheme3-bench.sh): a fresh process per sample, 3 per engine and fixture; the i7-13700K on 0,2,4,6, the Cortex-A76 node 1 on 4–7 |
+| Scheme 1 | The same backend's ECDH, keccak256 and view tag on the pinned 10k [scan-cost fixtures](#synthetic-fixtures), in this harness and session. The [`curves` rows](docs/scan-cost.md) make the same calls in another harness and session; on the Cortex-A76 they differ by about as much as the Bun SDK rate does between sessions, so compare scheme 3 with the scheme 1 column beside it |
+| Runs | [`scheme3-bench.sh`](scripts/scheme3-bench.sh): a fresh process per sample, 3 per engine and fixture, a full GC before each scan (Node only in the recorded runs); the i7-13700K on 0,2,4,6, the Cortex-A76 node 1 on 4–7. Run times and swap counts in each host's `runs.json`; the i7-13700K's were not kept. No Bun control runs |
 | Bytes | The `erc5564-feed/1` page encoder over 64 seeded rows, and over the 5 real Sepolia rows of 1,122 B in feed A |
 
 ## Feed format

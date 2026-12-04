@@ -20,7 +20,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [seed-recovery/](seed-recovery/) | [Seed recovery](../docs/seed-recovery.md): key derivations, wallet runs, per-chain counts, the Base rescan and its timed request sample |
 | [feed/](feed/) | [Feed format](../docs/feed-format.md): packed feeds, the workflow seed, the `feed` branch's latest build reports |
 | [shared-feed/](shared-feed/) | [Shared feed](../docs/shared-feed.md): benchmark feeds, the loopback run (its `evidence.json` also keeps three 2026-11-27 live RPC rounds no page reads), the `compare/` sessions and literature tables |
-| [scheme3/](scheme3/) | [Scheme 3](../docs/scheme3.md): the draft vectors the tests read and per-host samples |
+| [scheme3/](scheme3/) | [Scheme 3](../docs/scheme3.md): the draft vectors the tests read, per-host samples and run times |
 
 ## Not included
 

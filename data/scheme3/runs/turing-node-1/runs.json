@@ -1,0 +1,18 @@
+[
+ {
+  "run": "turing-node-1-bun-20261129T231235Z",
+  "startedAt": "2026-11-29T23:12:35Z",
+  "finishedAt": "2026-11-29T23:19:33.778Z",
+  "swapPages": 0,
+  "runtime": "~/erc5564-scan-engines/.runtime/bun-linux-aarch64/bun",
+  "engines": "js,wasm"
+ },
+ {
+  "run": "turing-node-1-node26-20261129T231933Z",
+  "startedAt": "2026-11-29T23:19:33Z",
+  "finishedAt": "2026-11-29T23:33:14.044Z",
+  "swapPages": 0,
+  "runtime": "~/erc5564-v8/node/node-v26.13.1-linux-arm64/bin/node",
+  "engines": "js,wasm,native,rust"
+ }
+]

@@ -2,7 +2,7 @@
 
 How much does ERC-8441's post-quantum scheme 3 cost a scanner and a feed?
 
-Each announcement needs an ML-KEM-768 decapsulation on top of the ECDH, which takes 1.3× to 4.2× scheme 1's time, more the faster the curve code; the feed carries about 8× the bytes, so the feed-bytes budget breaks first.
+Each announcement needs an ML-KEM-768 decapsulation on top of the ECDH. That adds a roughly fixed cost, so the ratio to scheme 1 grows as the curve code gets faster. The feed-bytes budget breaks before the CPU budget does.
 
 <!-- generated:scheme3 -->
 | Host | Runtime | Engine | Scheme 1, µs | Scheme 3, µs | Scheme 3 / 1 | Samples |
@@ -20,7 +20,7 @@ Each announcement needs an ML-KEM-768 decapsulation on top of the ECDH, which ta
 | Cortex-A76 (Turing RK1) node 1 | Node 26.13.1 | secp256k1 N-API + node:crypto (OpenSSL 3.5) | 163.7 | 507.4 | 3.10× | 6 / 6 |
 | Cortex-A76 (Turing RK1) node 1 | Rust 1.91, release | Rust reference 9e05321 (k256, ml-kem 0.3) | - | 435.8 | - | 0 / 6 |
 
-Draft b7d20ab (ethereum/ERCs@b7d20ab3bded22f22b838d1720e8f373a2ce690e), measured 2026-11-29 to 30 UTC; 10k zero and sparse fixtures, 3 fresh processes each; scheme 1 on the pinned [scan-cost](scan-cost.md) fixtures. JS engines hold the expanded decapsulation key; the Rust reference expands it from (d, z) per announcement, as its scanner does. Bun has no native ML-KEM.
+Draft b7d20ab (ethereum/ERCs@b7d20ab3bded22f22b838d1720e8f373a2ce690e), i7-13700K by 2026-11-30 (run times not kept), Cortex-A76 node 1 2026-11-29; 10k zero and sparse fixtures, 3 fresh processes each; scheme 1 on the pinned [scan-cost](scan-cost.md) fixtures. JS engines hold the expanded decapsulation key; the Rust reference expands it from (d, z) per announcement, as its scanner does. Bun has no native ML-KEM.
 <!-- /generated:scheme3 -->
 
 <!-- generated:scheme3-facts -->

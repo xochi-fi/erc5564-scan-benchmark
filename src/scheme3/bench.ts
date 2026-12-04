@@ -47,7 +47,7 @@ async function sample(o: { scheme: number; engine: Engine; fixture: string; work
     const keys = recipient(), b = await backend(o.engine, keys), n = f.rows.length / 1142;
     job = { run: () => { const hits: number[] = []; for (let i = 0; i < n; i++) if (scan(b, keys, rowAt(f.rows, i))) hits.push(i); return hits; }, expected: f.expected, sha256: f.sha256 };
   }
-  globalThis.gc?.();
+  if (typeof Bun !== 'undefined') Bun.gc(true); else globalThis.gc?.();
   const t = performance.now();
   const hits = job.run();
   const scanMs = performance.now() - t;
@@ -68,6 +68,7 @@ if (values.worker) {
   const output: string = values.output ?? '';
   if (!output) throw new Error('--output is required');
   mkdirSync(output, { recursive: false });
+  const startedAt = new Date().toISOString();
   const node = /(^|\/)node[^/]*$/.test(values.runtime);
   const work = join(values.fixtures, 'scheme3');
   for (const scheme of values.schemes.split(',').map(Number)) for (const fixtureCase of values.cases.split(',') as ('zero' | 'sparse')[])
@@ -98,5 +99,5 @@ if (values.worker) {
       appendFileSync(join(output, 'samples.jsonl'), `${JSON.stringify(result)}\n`);
     }
   }
-  writeFileSync(join(output, 'run.json'), `${JSON.stringify({ draft: DRAFT, startedAt: new Date().toISOString(), options: values }, null, 2)}\n`);
+  writeFileSync(join(output, 'run.json'), `${JSON.stringify({ draft: DRAFT, startedAt, finishedAt: new Date().toISOString(), options: values }, null, 2)}\n`);
 }

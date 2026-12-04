@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { secp256k1 } from '@noble/curves/secp256k1';
-import { address, backend, bytes, combine, ENGINES, hex, keygen, offset, scan, viewTag } from '../src/scheme3/scheme3.ts';
+import { address, announce, backend, bytes, combine, ENGINES, hex, keygen, offset, scan, validScalar, viewTag } from '../src/scheme3/scheme3.ts';
 import { generate, recipient, rowAt } from '../src/scheme3/fixture.ts';
 
 const v = JSON.parse(readFileSync(new URL('../data/scheme3/vectors.json', import.meta.url), 'utf8'));
@@ -9,6 +9,7 @@ const v = JSON.parse(readFileSync(new URL('../data/scheme3/vectors.json', import
 describe('ERC-8441 vectors', () => {
   test('offset, range check and view tag (section 1)', () => {
     expect(hex(offset(bytes(v.offset[0].ss))!)).toBe(v.offset[0].offset);
+    for (const base of v.rangeFail) expect(validScalar(bytes(base))).toBe(false);
     expect(viewTag(bytes(v.viewTag.ss)).toString(16)).toBe(v.viewTag.tag);
   });
   test('keygen, ECDH x-coordinate, combiner, stealth key and address (section 2)', () => {
@@ -22,6 +23,13 @@ describe('ERC-8441 vectors', () => {
     const pk = secp256k1.ProjectivePoint.fromHex(v.stealth.spendingPk).add(secp256k1.ProjectivePoint.fromPrivateKey(h));
     expect(pk.toHex(true)).toBe(v.stealth.stealthPk);
     expect(hex(address(pk.toRawBytes(false)))).toBe(v.stealth.address);
+  });
+  test('announce matches the wire vector (V3-06 esk, m and ACVP ek; V3-08)', () => {
+    const ek = bytes(v.combine.ikm).subarray(-1184);
+    const a = announce(new Uint8Array([...bytes(v.keygen.meta).subarray(0, 66), ...ek]), bytes(v.ecdh.esk), bytes(v.combine.m))!;
+    expect(hex(a.ephemeralPubKey)).toBe(v.wire.ephemeralPubKey);
+    expect(hex(a.metadata)).toBe(v.wire.superseded.metadata.slice(0, 2));
+    expect(hex(a.stealthAddress)).toBe(v.stealth.address);
   });
 });
 

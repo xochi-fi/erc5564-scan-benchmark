@@ -3,15 +3,15 @@
   "chain": "ethereum",
   "chainId": 1,
   "finalized": [
-   26555344,
-   26555344
+   26559203,
+   26559203
   ],
   "announcements": [
-   304,
-   304
+   307,
+   307
   ],
-  "agreedTo": 26555344,
-  "agreedAnnouncements": 304,
+  "agreedTo": 26559203,
+  "agreedAnnouncements": 307,
   "disagreement": null,
   "pending": false
  },
@@ -19,14 +19,14 @@
   "chain": "base",
   "chainId": 8453,
   "finalized": [
-   65897363,
-   65897363
+   66129631,
+   66129631
   ],
   "announcements": [
    706,
    706
   ],
-  "agreedTo": 65897363,
+  "agreedTo": 66129631,
   "agreedAnnouncements": 706,
   "disagreement": null,
   "pending": false
@@ -35,14 +35,14 @@
   "chain": "arbitrum",
   "chainId": 42161,
   "finalized": [
-   530035313,
-   530035313
+   530216020,
+   530216020
   ],
   "announcements": [
    19,
    19
   ],
-  "agreedTo": 530035313,
+  "agreedTo": 530216020,
   "agreedAnnouncements": 19,
   "disagreement": null,
   "pending": false
@@ -51,14 +51,14 @@
   "chain": "optimism",
   "chainId": 10,
   "finalized": [
-   160385307,
-   160385307
+   160408758,
+   160408758
   ],
   "announcements": [
    2,
    2
   ],
-  "agreedTo": 160385307,
+  "agreedTo": 160408758,
   "agreedAnnouncements": 2,
   "disagreement": null,
   "pending": false
@@ -67,14 +67,14 @@
   "chain": "gnosis",
   "chainId": 100,
   "finalized": [
-   49611507,
-   49611507
+   49620658,
+   49620658
   ],
   "announcements": [
    3,
    3
   ],
-  "agreedTo": 49611507,
+  "agreedTo": 49620658,
   "agreedAnnouncements": 3,
   "disagreement": null,
   "pending": false
@@ -83,14 +83,14 @@
   "chain": "polygon",
   "chainId": 137,
   "finalized": [
-   98443639,
-   98443641
+   98474654,
+   98474653
   ],
   "announcements": [
    9,
    9
   ],
-  "agreedTo": 98443639,
+  "agreedTo": 98474653,
   "agreedAnnouncements": 9,
   "disagreement": null,
   "pending": false
@@ -99,11 +99,11 @@
   "chain": "sepolia",
   "chainId": 11155111,
   "finalized": [
-   12268219,
+   12271694,
    12226700
   ],
   "announcements": [
-   1062,
+   1092,
    1040
   ],
   "agreedTo": 12226700,

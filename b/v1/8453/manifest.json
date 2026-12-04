@@ -6,8 +6,8 @@
  "deployBlock": 15502414,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 65453771,
-  "hash": "0xf0d07ceb8f337cc86119c4e479e2decd566239d19d99f26a50a600a738eb9ce9"
+  "number": 65897363,
+  "hash": "0x105c7dddb65184ea2af0ee9bfa183717063e622880f88cef5b8cad19ee951151"
  },
  "pages": [
   {
@@ -306,9 +306,15 @@
   },
   {
    "from": 64502414,
-   "to": 65453771,
+   "to": 65502413,
    "count": 5,
    "sha256": "b44bc245c204eaf7dddcfca0d59dfbe447598558331ae651a3b0bcebf159d846"
+  },
+  {
+   "from": 65502414,
+   "to": 65897363,
+   "count": 8,
+   "sha256": "ef12073fb8e7112eaa905560650ac8a95fbb9ca5d0dc0fb618a89ae7555b9fde"
   }
  ],
  "producer": {
@@ -317,7 +323,7 @@
    "https://base.rpc.sentio.xyz",
    "https://base.api.pocket.network"
   ],
-  "builtAt": "2026-12-03T07:24:40.652Z",
+  "builtAt": "2026-12-04T08:02:37.794Z",
   "code": "src/feed/build-b.ts"
  }
 }

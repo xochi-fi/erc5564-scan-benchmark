@@ -12,7 +12,7 @@ import {
   backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS, feedVsRpc, fourthProvider, compareRounds, modes, COMPARE_FILES,
 } from './data.ts';
 import { SHORT_RUN_MS } from './data.ts';
-import { DRAFT, EPK_BYTES, META_BYTES } from '../scheme3/scheme3.ts';
+import { DRAFT, META_BYTES } from '../scheme3/scheme3.ts';
 import { feedBytes } from '../scheme3/feed-bytes.ts';
 import { FRESHNESS_CHAINS } from '../freshness/run.ts';
 import { ARMS } from '../shared-feed/compare.ts';
@@ -201,7 +201,9 @@ function scheme3Table() {
     })) + `\n\nDraft ${DRAFT.split('@')[1]!.slice(0, 7)} (${DRAFT}), ${scheme3Runs()}; ${list([...new Set(rows.map(r => kilo(r.count)))])} ${list([...new Set(rows.map(r => r.case as string))])} fixtures, ${perCell(rows)} fresh processes each; scheme 1 on the pinned [scan-cost](scan-cost.md) fixtures. JS engines hold the expanded decapsulation key; the Rust reference expands it from (d, z) per announcement, as its scanner does. Bun has no native ML-KEM.`;
 }
 function scheme3Facts() {
-  const b = feedBytes(), regs3 = senderLookup().registrations.filter(r => r.schemeId === '3' && r.metaBytes === META_BYTES).length;
+  const b = feedBytes(), regs3 = senderLookup().registrations.filter(r => r.schemeId === '3');
+  const sizes = [...Map.groupBy(regs3, r => r.metaBytes)].sort(([x], [y]) => y - x)
+    .map(([bytes, rs]) => bytes === META_BYTES ? `${rs.length} of this draft's ${n0(bytes)} B` : bytes === 0 ? `${rs.length} cleared` : `${rs.length} of ${n0(bytes)} B`);
   const budget = 60e6, cpu = 180;
   const a76 = scheme3Rows().filter(r => r.host.startsWith('turing') && r.scheme === 3);
   const best = (pred: (r: any) => boolean) => median(a76.filter(pred).map(r => r.msPerAnnouncement))!;
@@ -209,7 +211,7 @@ function scheme3Facts() {
   return [
     `- A scheme-3 announcement takes ${fixed(b.synthetic.raw, 0)} B raw and ${fixed(b.synthetic.gzip, 0)} B gzip in the [feed format](feed-format.md) (${b.synthetic.rows} seeded rows), against ${fixed(b.scheme1.raw, 0)} and ${fixed(b.scheme1.gzip, 0)} B for scheme 1 (${b.scheme1.rows} Ethereum rows). The 60 MB [feed budget](../METHODS.md#decision-budgets) at 2 × raw falls from ~${fixed(budget / 2 / b.scheme1.raw / 1e3, 0)}k to ~${fixed(budget / 2 / b.synthetic.raw / 1e3, 0)}k a day; the 3-minute Cortex-A76 CPU budget covers ~${fixed(cpu / js, 0)}k a day in pure JS (Bun) and ~${fixed(cpu / fast, 0)}k natively.`,
     `- The draft has no cheaper prefilter. Its view tag hashes the hybrid secret, so every announcement costs one ECDH and one decapsulation (§2.5, Rationale); a tag from the ECDH half alone would skip the KEM, but a quantum adversary could compute it.`,
-    `- Sepolia feed A holds ${b.real.rows} scheme-3 announcements of ${n0(EPK_BYTES + 1)} B (${fixed(b.real.raw, 0)} B raw in the feed) in the superseded layout (${b.realLayout[0]}-byte \`ephemeralPubKey\`, ${b.realLayout[1]}-byte metadata, vector V3-08), which a scanner of this draft skips; [sender lookup](sender-lookup.md) holds ${regs3} scheme-3 registrations of ${n0(META_BYTES)} B.`,
+    `- Sepolia feed A holds ${b.real.rows} scheme-3 announcements of ${n0(b.realLayout[0] + b.realLayout[1])} B (${fixed(b.real.raw, 0)} B raw in the feed) in the superseded layout (${b.realLayout[0]}-byte \`ephemeralPubKey\`, ${b.realLayout[1]}-byte metadata, vector V3-08), which a scanner of this draft skips; [sender lookup](sender-lookup.md) holds ${regs3.length} scheme-3 registrations: ${list(sizes)}.`,
   ].join('\n');
 }
 

@@ -6,8 +6,8 @@
  "deployBlock": 5486597,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 12274605,
-  "hash": "0xadd133d6a7f92072a504c6157abe1cee96159fe9d2e84e738d470af58762caa7"
+  "number": 12277947,
+  "hash": "0x16e5bc464688dadd18189e6b2b24fcd6a4a90e91b34ecbd0963080a69ecd8ab8"
  },
  "pages": [
   {
@@ -48,9 +48,9 @@
   },
   {
    "from": 11486597,
-   "to": 12274605,
-   "count": 265,
-   "sha256": "3734a19ba6fcfd901f67b359e8685cc8e89f8297d9f3de533313b4a2680068d3"
+   "to": 12277947,
+   "count": 291,
+   "sha256": "31d5f8469bc33b95644c423dc49f1617b2cb3c3a21e54c79fb3a94778ec10701"
   }
  ],
  "producer": {
@@ -59,7 +59,7 @@
    "https://sepolia.gateway.tenderly.co",
    "https://rpc.sepolia.ethpandaops.io"
   ],
-  "builtAt": "2026-12-05T07:46:17.329Z",
+  "builtAt": "2026-12-05T20:29:28.762Z",
   "code": "src/feed/build-a.ts"
  }
 }

@@ -6,8 +6,8 @@
  "deployBlock": 20042207,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 26562493,
-  "hash": "0x9d3c63ecd925a63a385b41ec5e43edbf0764909d6c0b38049170abc8152e47cf"
+  "number": 26566293,
+  "hash": "0x65205a86d29c24f6947780ced20b6582dde7eb373b8a172cca7db3f2909385cd"
  },
  "pages": [
   {
@@ -48,9 +48,9 @@
   },
   {
    "from": 26042207,
-   "to": 26562493,
-   "count": 78,
-   "sha256": "f501850d7aa642b2e9a046b93765015743f645fe7028696a659f422d5272f40d"
+   "to": 26566293,
+   "count": 80,
+   "sha256": "184b298d8d164b8930f2abd69989d2cdae3a31e57ef37eeae22191d441eb629b"
   }
  ],
  "producer": {
@@ -59,7 +59,7 @@
    "https://gateway.tenderly.co/public/mainnet",
    "https://ethereum.public.blockpi.network/v1/rpc/public"
   ],
-  "builtAt": "2026-12-05T07:46:30.497Z",
+  "builtAt": "2026-12-05T20:29:47.676Z",
   "code": "src/feed/build-a.ts"
  }
 }

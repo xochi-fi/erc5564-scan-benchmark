@@ -6,8 +6,8 @@
  "deployBlock": 57888814,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 98474654,
-  "hash": "0xb69c3b2810f3ccfc5779a10b2d2ec8fe4e822d07ae70810c5fe43ebd2cb3d03e"
+  "number": 98500845,
+  "hash": "0xa6b603489e1be32b24f5036f25c1bf6fc6a06dcba63a8a4716736ee398aa14c9"
  },
  "pages": [
   {
@@ -252,7 +252,7 @@
   },
   {
    "from": 97888814,
-   "to": 98474654,
+   "to": 98500845,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -263,7 +263,7 @@
    "https://polygon.gateway.tenderly.co",
    "https://rpc-mainnet.matic.quiknode.pro"
   ],
-  "builtAt": "2026-12-04T20:51:32.193Z",
+  "builtAt": "2026-12-05T07:46:18.907Z",
   "code": "src/feed/build-a.ts"
  }
 }

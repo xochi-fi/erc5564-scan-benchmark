@@ -1,7 +1,7 @@
 {
  "feed": "b",
- "startedAt": "2026-12-05T20:29:20.643Z",
- "finishedAt": "2026-12-05T20:36:10.560Z",
+ "startedAt": "2026-12-06T07:32:12.704Z",
+ "finishedAt": "2026-12-06T07:44:15.076Z",
  "chains": [
   {
    "chain": "ethereum",
@@ -9,14 +9,14 @@
     "https://eth.api.pocket.network",
     "https://mainnet.rpc.sentio.xyz"
    ],
-   "published": 26566293,
+   "published": 26569614,
    "newPages": 1,
    "stop": null,
    "requests": [
-    80,
-    528
+    89,
+    531
    ],
-   "elapsedMs": 139073.14651599998
+   "elapsedMs": 139481.226106
   },
   {
    "chain": "base",
@@ -24,14 +24,14 @@
     "https://base.rpc.sentio.xyz",
     "https://base.api.pocket.network"
    ],
-   "published": 66555969,
-   "newPages": 2,
+   "published": 66680837,
+   "newPages": 1,
    "stop": null,
    "requests": [
-    1057,
-    109
+    182,
+    21
    ],
-   "elapsedMs": 277592.00039600005
+   "elapsedMs": 48000.093258
   },
   {
    "chain": "arbitrum",
@@ -39,14 +39,14 @@
     "https://public-arb-mainnet.fastnode.io",
     "https://arb-one.api.pocket.network"
    ],
-   "published": 530554199,
-   "newPages": 2,
+   "published": 530706304,
+   "newPages": 1,
    "stop": null,
    "requests": [
-    11,
-    112
+    6,
+    27
    ],
-   "elapsedMs": 32186.555246
+   "elapsedMs": 8739.930709
   },
   {
    "chain": "optimism",
@@ -54,14 +54,14 @@
     "https://optimism.public.blockpi.network/v1/rpc/public",
     "https://optimism.rpc.sentio.xyz"
    ],
-   "published": 160451079,
+   "published": 160471159,
    "newPages": 1,
    "stop": null,
    "requests": [
-    74,
-    357
+    78,
+    377
    ],
-   "elapsedMs": 95420.809654
+   "elapsedMs": 99329.372374
   },
   {
    "chain": "gnosis",
@@ -69,14 +69,14 @@
     "https://gnosis.oat.farm",
     "https://gnosis.api.pocket.network"
    ],
-   "published": 49637400,
+   "published": 49645231,
    "newPages": 1,
    "stop": null,
    "requests": [
-    32,
-    32
+    33,
+    33
    ],
-   "elapsedMs": 8997.18878
+   "elapsedMs": 10530.780656
   },
   {
    "chain": "polygon",
@@ -84,14 +84,14 @@
     "https://poly.api.pocket.network",
     "https://matic.rpc.sentio.xyz"
    ],
-   "published": 98531377,
+   "published": 98557890,
    "newPages": 1,
    "stop": null,
    "requests": [
-    913,
-    646
+    1580,
+    673
    ],
-   "elapsedMs": 409915.57451199996
+   "elapsedMs": 722370.581692
   },
   {
    "chain": "sepolia",
@@ -99,14 +99,14 @@
     "https://eth-sepolia.api.onfinality.io/public",
     "https://sepolia.rpc.sentio.xyz"
    ],
-   "published": 12274605,
-   "newPages": 0,
-   "stop": "Error: onfinality: finalized block: Too Many Requests, Please apply an OnFinality API key or contact us to receive a higher rate limit",
+   "published": 12280884,
+   "newPages": 1,
+   "stop": null,
    "requests": [
-    6,
-    0
+    17,
+    798
    ],
-   "elapsedMs": 15617.585237
+   "elapsedMs": 209476.61736499998
   }
  ]
 }

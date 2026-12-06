@@ -6,8 +6,8 @@
  "deployBlock": 219468264,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 530554199,
-  "hash": "0x2c51931562a2abb611024fd4a5e7539606df2ee46ae51ddfab5fb2dc4bb7d372"
+  "number": 530706304,
+  "hash": "0x41a605067f2160ddc2599e3a6aa7e022a0497bf3bdd95f932037c216039ac121"
  },
  "pages": [
   {
@@ -1878,7 +1878,7 @@
   },
   {
    "from": 530468264,
-   "to": 530554199,
+   "to": 530706304,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -1889,7 +1889,7 @@
    "https://arbitrum.gateway.tenderly.co",
    "https://arb1.arbitrum.io/rpc"
   ],
-  "builtAt": "2026-12-05T20:29:22.579Z",
+  "builtAt": "2026-12-06T07:32:07.691Z",
   "code": "src/feed/build-a.ts"
  }
 }

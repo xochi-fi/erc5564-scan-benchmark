@@ -6,8 +6,8 @@
  "deployBlock": 121097390,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 160451079,
-  "hash": "0x55e90b3c944cd193b8fa1d8b02f3538a3246d6c74fbe925286d15aac772be85f"
+  "number": 160471159,
+  "hash": "0x91836ed517044df4fbc1bb972f297b303d1825cc4581318a8938d0e487250731"
  },
  "pages": [
   {
@@ -246,7 +246,7 @@
   },
   {
    "from": 160097390,
-   "to": 160451079,
+   "to": 160471159,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -257,7 +257,7 @@
    "https://optimism.public.blockpi.network/v1/rpc/public",
    "https://optimism.rpc.sentio.xyz"
   ],
-  "builtAt": "2026-12-05T20:30:56.064Z",
+  "builtAt": "2026-12-06T07:33:52.034Z",
   "code": "src/feed/build-b.ts"
  }
 }

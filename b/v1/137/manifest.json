@@ -6,8 +6,8 @@
  "deployBlock": 57888814,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 98557890,
-  "hash": "0xa9944eed9103d3c7d91cd02f43a934a716b314cc302fc70f71c369698611ced3"
+  "number": 98589021,
+  "hash": "0xc553041f3d36450b38a083df39e6c553d33284e8ab3c3b4925b6e5245022f254"
  },
  "pages": [
   {
@@ -252,7 +252,7 @@
   },
   {
    "from": 97888814,
-   "to": 98557890,
+   "to": 98589021,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -263,7 +263,7 @@
    "https://poly.api.pocket.network",
    "https://matic.rpc.sentio.xyz"
   ],
-  "builtAt": "2026-12-06T07:44:15.075Z",
+  "builtAt": "2026-12-06T20:48:00.907Z",
   "code": "src/feed/build-b.ts"
  }
 }

@@ -6,8 +6,8 @@
  "deployBlock": 5486597,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 12280884,
-  "hash": "0xcd1382e1c1036fcb4a8604582807d18ee68653e2c6fe5c76c6cfbb2ea5247585"
+  "number": 12284361,
+  "hash": "0xd74fd34a3b89deb605ee51cccc1955010616fb1c73b6a52693efd060aff0ea81"
  },
  "pages": [
   {
@@ -48,9 +48,9 @@
   },
   {
    "from": 11486597,
-   "to": 12280884,
-   "count": 291,
-   "sha256": "31d5f8469bc33b95644c423dc49f1617b2cb3c3a21e54c79fb3a94778ec10701"
+   "to": 12284361,
+   "count": 292,
+   "sha256": "3a09bdb8d368b3e95779b5c391171224de5396ea8c5f5d0b6b6988ee10e99cca"
   }
  ],
  "producer": {
@@ -59,7 +59,7 @@
    "https://eth-sepolia.api.onfinality.io/public",
    "https://sepolia.rpc.sentio.xyz"
   ],
-  "builtAt": "2026-12-06T07:35:42.181Z",
+  "builtAt": "2026-12-06T20:34:01.330Z",
   "code": "src/feed/build-b.ts"
  }
 }

@@ -6,8 +6,8 @@
  "deployBlock": 34349356,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 49654410,
-  "hash": "0xc228915848cd33a8dd7feb3082e928781a78bb85d508f09f94e7db9466d8a5fe"
+  "number": 49662675,
+  "hash": "0xff9ac660aae81b46fde20a8b6ffc9f67289a6253521f9272f95461ee04bedd65"
  },
  "pages": [
   {
@@ -102,7 +102,7 @@
   },
   {
    "from": 49349356,
-   "to": 49654410,
+   "to": 49662675,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -113,7 +113,7 @@
    "https://rpc.gnosischain.com",
    "https://gnosis-rpc.publicnode.com"
   ],
-  "builtAt": "2026-12-06T20:30:43.207Z",
+  "builtAt": "2026-12-07T08:10:30.415Z",
   "code": "src/feed/build-a.ts"
  }
 }

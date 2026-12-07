@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import {
   CHAIN_LABELS, ROOT, browserSamples, num, pagedRepeat, pagedSingle, readCsv, readJson,
   bestRetrieval, chainBaseline, chainLatest, chainRetrieval, perMonth, refreshSnapshots, recoveryReference, recoveryRun, scanCost, scanEngines, perAnnouncement, engineHeadlines, runtimeHeadlines, runtimeEngines, runtimeRate, NODE_LTS, spreadOf, type FeedKey, type Row,
-  spamCost, stealthGas, stealthSpends, omissionCause, freshness, realScan, benchResults, benchProxies, realTiming,
+  spamCost, stealthGas, stealthSpends, omissionCause, freshness, liveWeek, realScan, benchResults, benchProxies, realTiming,
   senderLookup, SPAM_CHAIN_ORDER, nameLookup,
   seedDerive, seedRecovery, seedBase, seedWallets,
   backfillCost, recoveryRequestTime, RECOVERY_PACING_MS, seedRescan, seedCensus, publishLag, stealthFeeWindow, RESCAN_PACING_MS, feedVsRpc, fourthProvider, compareRounds, modes, COMPARE_FILES,
@@ -15,6 +15,7 @@ import { SHORT_RUN_MS } from './data.ts';
 import { DRAFT, META_BYTES } from '../scheme3/scheme3.ts';
 import { feedBytes } from '../scheme3/feed-bytes.ts';
 import { FRESHNESS_CHAINS } from '../freshness/run.ts';
+import { MAX_REQUESTS } from '../freshness/live.ts';
 import { ARMS } from '../shared-feed/compare.ts';
 import type { Request } from '../shared-feed/remote-format.ts';
 
@@ -669,6 +670,7 @@ export function findings(): string[] {
     `Stealth-address gas adds ${w.usd < 0.02 ? 'under two cents' : `$${w.usd.toFixed(4)}`} over a token transfer; ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address ([stealth gas](docs/stealth-gas.md)).`,
     `Seed-only restore reads both feeds in ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs; unannounced tokens need a log rescan, ${fixed(seedRescan().requests, 0)} requests for the oldest Base address ([seed recovery](docs/seed-recovery.md)).`,
     nameFinding(),
+    `The feeds' agreed block trailed mainnet heads by a median ${hours(liveBehind())} over a live week ([freshness](docs/freshness.md#live-week)).`,
   ];
 }
 /** Finding 9: the replayed SDK sequence for a name with no entry against its five chains batched, both measured on the SDK's endpoints. */
@@ -680,7 +682,7 @@ const findingsList = () => findings().map((f, i) => `${i + 1}. ${f}`).join('\n')
 function decision() {
   const lag = publishLag(), worst = Math.max(...cycleEnds(), ...lag.snapshots.flatMap(sn => Object.entries(sn.chains).filter(([k]) => k !== 'sepolia').map(([, v]) => v.secondsBehind)));
   return ['> **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree; at current volume OMR costs servers more than it saves phones.\\',
-    `> The published feed ran ${worst >= 3600 ? 'hours' : 'minutes'} behind head, and the hybrid client for that gap is not yet live ([freshness](docs/freshness.md)).\\`,
+    `> The published feed ran ${worst >= 3600 ? 'hours' : 'minutes'} behind head; ${liveTail()} ([freshness](docs/freshness.md)).\\`,
     '> [Decision](docs/shared-feed.md#decision)'].join('\n');
 }
 
@@ -817,7 +819,51 @@ function freshnessFacts() {
   return [
     `- Headers: ${utc(f[0]!.from).replace(' UTC', '')}–${new Date(f[0]!.to).toISOString().slice(11, 16)} UTC, one keyless endpoint per chain, a sample every 12 s; finality medians rest on ${Math.min(...steps)} to ${Math.max(...steps)} steps per chain. The tail returned ${logs === 0 ? 'no' : fixed(logs, 0)} announcement${logs === 1 ? '' : 's'} in ${fixed(polls, 0)} polls.`,
     `- Publishing: ${lag.commits.length} \`feed\` commits from ${utc(lag.commits[0]!.at)} to ${utc(lag.commits.at(-1)!.at)}, ${hRange(lag.gaps)} apart, against a ${lag.cron.split(' ')[1]!.replace('*/', '')}-hour cron. On the branch, mainnet feeds trailed head by ${mins(fresh)} when published and ${hRange(cycleEnds())} just before the next commit${stuck.length ? ` (${list(stuck)} did not advance)` : ''}${sepolia ? `; Sepolia by ${hRange(sepolia.beforeNext)}` : ''}. jsDelivr, which caches the branch for ${fixed(lag.cdnCacheS.jsdelivr / 3600, 0)} h, served mainnets ${hRange(cdnMain)} behind (${cdn.length} snapshots). Worst Base reading: ${fixed(base.blocksBehind, 0)} blocks behind on ${worst.host === 'jsdelivr' ? 'jsDelivr' : 'the branch'} at ${utc(worst.measuredAt)}, which computes to ${fixed(Math.ceil(base.blocksBehind / 1000), 0)} tail requests at a 1,000-block cap or ${fixed(Math.ceil(base.blocksBehind / span), 0)} at this page's ${fixed(span, 0)} ([data](../data/freshness/publish-lag.json)).`,
-    `- The hybrid client is a tested state model, not a live client: a reorg in the tail drops the pending match on the next poll and leaves the checkpoint at the last finalized block ([\`hybrid.ts\`](../src/freshness/hybrid.ts)). A live week against the published feed runs from 2026-11-29 to 2026-12-06 ([pacing](../METHODS.md#live-rpc)).`,
+    `- The hybrid client is a tested state model, not a live client: a reorg in the tail drops the pending match on the next poll and leaves the checkpoint at the last finalized block ([\`hybrid.ts\`](../src/freshness/hybrid.ts)).`,
+  ].join('\n');
+}
+
+const live = (day: string, source: string) => liveWeek().find(r => r.day === day && r.source === source)!;
+const hm = (s: number | null) => (s === null ? '-' : s >= 7200 ? hours(s) : minSec(s));
+const pct = (r: Record<string, number | null>, k: string) => `${hm(r[`${k}_p50`]!)} [${hm(r[`${k}_p90`] ?? null)}, ${hm(r[`${k}_max`]!)}]`.replace(' [-, ', ' [');
+/** Mainnet staleness of the published feed over the live week, p50 seconds. */
+export const liveBehind = () => live('week', 'mainnets').behind_s_p50!;
+/** The live week's tail against the feed, every chain. */
+function liveTail() {
+  const rows = Object.keys(CHAIN_LABELS).map(c => live('week', c)), misses = rows.reduce((n, r) => n + r.misses!, 0);
+  return `over a live week an RPC tail from its last block ${misses ? `disagreed with the feed on ${n0(misses)} announcements` : 'saw every announcement the feed later listed'}`;
+}
+const lower = (polls: number, p50: number | null) => (polls ? `${n0(polls)} (${n0(p50!)})` : '0');
+const LIVE_CHAINS = (): Record<string, any>[] => Object.keys(CHAIN_LABELS).map(c => ({ chain: c, ...live('week', c) }));
+function liveTable() {
+  return table(['Chain', 'Agreed block behind head, p50 [p90, max]', 'Polls with B / A lower (p50 blocks)', 'Seen in tail / listed by feed', 'Listed after tail, p50 [max]', 'Misses', 'Short tails', 'RPC failed / not sent'],
+    ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
+    Object.keys(CHAIN_LABELS).map(c => {
+      const r = live('week', c);
+      return [CHAIN_LABELS[c]!, pct(r, 'behind_s'), `${lower(r.b_behind_polls!, r.b_behind_blocks_p50!)} / ${lower(r.a_behind_polls!, r.a_behind_blocks_p50!)}`, `${n0(r.tail_found!)} / ${n0(r.feed_listed!)}`, pct(r, 'feed_after_tail_s'), n0(r.misses!), n0(r.short_tails!),
+        `${n0(r.failed!)} / ${n0(r.not_sent!)}`];
+    }));
+}
+function liveDaysTable() {
+  const days = [...new Set(liveWeek().map(r => r.day))].filter(d => d !== 'week');
+  return table(['Day (UTC)', 'Polls', 'Mainnet agreed block behind head, p50 [max]', 'Publishes, raw / jsDelivr', 'jsDelivr cache age, p50 [max]', 'Requests failed / not sent'],
+    ['l', 'r', 'r', 'r', 'r', 'r'],
+    days.map(d => {
+      const p = live(d, 'poll'), m = live(d, 'mainnets'), raw = live(d, 'raw'), jsd = live(d, 'jsd');
+      return [d, n0(p.polls!), `${hm(m.behind_s_p50!)} [${hm(m.behind_s_max!)}]`, `${n0(raw.publishes!)} / ${n0(jsd.publishes!)}`,
+        `${hm(jsd.cache_age_s_p50!)} [${hm(jsd.cache_age_s_max!)}]`, `${n0(p.failed!)} / ${n0(p.not_sent!)}`];
+    }));
+}
+function liveFacts() {
+  const p = live('week', 'poll'), raw = live('week', 'raw'), jsd = live('week', 'jsd'), chains = LIVE_CHAINS();
+  // A feed that is the lower one in most polls, by more than half the agreed block's lag to head.
+  const held = chains.flatMap(r => (['b', 'a'] as const).filter(f => r[`${f}_behind_polls`]! * 2 > r.polls! && r[`${f}_behind_blocks_p50`]! * 2 > r.behind_blocks_p50!)
+    .map(f => ({ ...r, f, other: f === 'b' ? 'A' : 'B' }) as Record<string, any>));
+  const short = chains.reduce((n, r) => n + r.short_tails!, 0), budget = chains.reduce((n, r) => n + r.short_at_budget!, 0);
+  return [
+    `- The agreed block is the lower of feeds A and B. ${held.map(r => `${CHAIN_LABELS[r.chain]}'s was feed ${r.f.toUpperCase()}'s in ${n0(r[`${r.f}_behind_polls`]!)} of ${n0(r.polls!)} polls, ${n0(r[`${r.f}_behind_blocks_p50`]!)} blocks below feed ${r.other} at p50, more than its ${n0(r.behind_blocks_p50!)}-block p50 lag to head: the ${CHAIN_LABELS[r.chain]} row measures feed ${r.f.toUpperCase()}.`).join(' ')}`.trim(),
+    `- ${n0(p.polls!)} polls every 10 min, ${utc(p.from as string)} to ${utc(p.to as string)}, from one host ([pacing](../METHODS.md#live-rpc), [daily rows](../data/freshness/live-week.csv)). A poll averaged ${n0(p.requests! / p.polls!)} requests and ${fixed(p.bytes! / p.polls! / 1e3, 0)} kB.`,
+    `- The mainnet manifest jsDelivr served was built ${hm(jsd.build_age_s_p50!)} before the poll at p50; the same path on raw GitHub held the same or a newer build, ${hm(raw.build_age_s_p50!)} old at p50 (newer in ${n0(raw.newer_builds!)} of ${n0(raw.build_pairs!)} polls). "Seen in tail" leaves out the first poll, which found announcements already waiting. ${budget === short ? `Every short tail stopped at the ${MAX_REQUESTS}-request budget` : `${n0(budget)} of ${n0(short)} short tails stopped at the ${MAX_REQUESTS}-request budget, the rest at a failed endpoint`} before reaching the feed's block; the next poll started again from there.`,
   ].join('\n');
 }
 
@@ -1184,6 +1230,9 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'omission-cause': ['docs/omission-cause.md', omissionTable],
   'freshness': ['docs/freshness.md', freshnessTable],
   'freshness-facts': ['docs/freshness.md', freshnessFacts],
+  'freshness-live': ['docs/freshness.md', liveTable],
+  'freshness-live-days': ['docs/freshness.md', liveDaysTable],
+  'freshness-live-facts': ['docs/freshness.md', liveFacts],
   'paged-batched': ['docs/paged-discovery.md', pagedBatchedTable],
   'device-bench': ['docs/device-bench.md', benchTable],
   hardware: ['README.md', hardwareTable],

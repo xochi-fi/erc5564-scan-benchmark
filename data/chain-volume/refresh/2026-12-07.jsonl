@@ -1,0 +1,210 @@
+{"kind":"chain-volume-refresh","version":2,"date":"2026-12-07","measuredAt":"2026-12-07T15:47:46.927Z","runner":"github-actions","vantage":"GitHub-hosted runner, Azure eastus2","userAgent":"erc5564-scan-benchmark/phase3 (public keyless log-retrieval study)","feed":"feed branch bc1c76c"}
+{"chain":"ethereum","status":"agreed","reason":null,"fromBlock":26524285,"toBlock":26579258,"throughTime":"2026-12-07T15:32:35.000Z","baselineThroughTime":null,"lastTime":"2026-12-06T11:10:23.000Z","blockSeconds":12.024,"sets":[["gateway.tenderly.co mainnet.gateway.tenderly.co eth.api.pocket.network 1.rpc.thirdweb.com",5,12,[[26524285,26579258,"gateway.tenderly.co",5,12]]],["xrpc.cl ethereum.public.blockpi.network mainnet.rpc.sentio.xyz eth.drpc.org",5,12,[[26524285,26579258,"xrpc.cl",5,12]]]],"identities":["26535471:383:0xb53238e601cbdde9c801ccc0941488e64396b2f7b9c98c281628dbf1554f43c8","26557259:652:0xc146bb162bcc495a98ae908f61ab31ac66836cf8ee2755b23908c866f2af24f0","26557270:649:0x7249c71e0bf69cc281bd138f613139f8eb7317208dd2ec3e9077ea6a2accbf38","26557682:1130:0xecb6761dcb995f431ce61ecd0eca99f4cff4fdb14770d8904d32386e249d2257","26565519:62:0x1a9a6b1528aad60ee77f05680d08689e1a7e1c535b2a873dd00df1d4d26ca175","26566076:523:0x595db5ad493a7ea148b58cc95210a0b257cd96c30f8c11cf472018aeec200c51","26566767:259:0x29dcd60e381e5556e990f4d51e6592e0b861b654c8ecdd1d39a28062a30c629b","26569796:607:0xce02a354c3d11f88246fcb00b05517c71f533896bcd418a910cadbf84379b459","26570057:151:0x1277b9ae44cbc49850b4825ad4a1423c5e04837ea88ae54a45776b5d7655f715","26570107:416:0xa62d6e03a9f9cb2c96de4977089973ef7dabc34d1f918eab5e5aa88bcc096d1a","26570590:338:0x27b9d9e86ff542100823a9f4093a2d78256a2c1ab85409d09a8fd5708cfd0bd3","26570767:55:0x7dd3ae2331111eec68b73ca96cd1db2ebe116c30344d773659526b51bd96bd30"]}
+{"chain":"base","status":"agreed","reason":null,"fromBlock":64028002,"toBlock":67336194,"throughTime":"2026-12-07T15:33:34.000Z","baselineThroughTime":null,"lastTime":"2026-12-07T08:26:04.000Z","blockSeconds":0.2,"sets":[["base.gateway.tenderly.co gateway.tenderly.co",3315,21,[[64028002,67336194,"base.gateway.tenderly.co",3309,21]]],["base.rpc.sentio.xyz",3316,21,[[64028002,67336194,"base.rpc.sentio.xyz",3311,21]]]],"identities":["64700721:28:0xd966d07649f956a72d27d4f151c102eee9f7cbde4287038ef6324d0110758772","64767713:524:0x3275c100ee92b6380450d3ed0f459ff45af628cb06b0a2af779253dd63a3693c","64768213:172:0xe76fbd5bb562b6407848182d71ad3eb5365d40711378b3f7d7fec92feef00019","64768420:32:0x182390c0ace66ec14992a01ddefd8f5c4736a9d60ccf334324f2a9c02bb81bf1","64768780:96:0x2b1384c5e12268b87a848c3d61e07e4306707e8daada29113bf51e93ed2d670c","65637874:97:0x8e92a268a508ebb05c8fa021c754ec39249b04e838ca16f9ed11b81a88bc6573","65638070:133:0x5dd8231118ce02c5a226bd62cbaca03662432ac0649add76dfb037d728e5d3b0","65638176:73:0x9fc41a346eabc3da43c14967906d4be5123c377283cb5dda6c68379436f892ff","65638321:37:0xd5eb0c3323588045f7d222eb17455dd2830c5a543aea501ddd4d6d3629dc23a7","65638461:59:0x0d2e15c766864ebd79671070a0dd3398e023927ce2615ae4da75b716a20091db","65638713:304:0x5b11535dc53945bf54027768e633feeb823a8c92c0abf564790febf69df9760b","65638916:72:0x9308bc156eab187c1816b513a37ca5c076f5012bb0e799f0828466f58c714269","65639663:417:0xb9725e2fa6b2274299e9fab091eff9611aab369222fbf691ab9a5413bfd61eae","66575327:50:0x9144b503c021481c4ccaae50aef5146b1a22edf127f768079433fca07c4db869","66575697:75:0xd0d5c6fbc1d1653bea3621517667d59051105020b5891036084efeb5438e12e0","66575697:76:0xd0d5c6fbc1d1653bea3621517667d59051105020b5891036084efeb5438e12e0","66575697:77:0xd0d5c6fbc1d1653bea3621517667d59051105020b5891036084efeb5438e12e0","66576695:150:0x3a930da36fab8264acb608b5a005f474bbc70230aeceb74d864c28abbf26e1ef","66576844:123:0xfcb571cabd1b17216d208ff195f83bf90592a7e3d97a698ca7be273944fdafef","66577145:101:0x4411447efb67b7b17a2a74f4498c9388283adcfa0b45a084eb7de51f015595bf","67207943:51:0x30facdff544b9e1ba10bf2ab5b26fea17f6f728c09123960e5037a82569dfc21"]}
+{"chain":"arbitrum","status":"agreed","reason":null,"fromBlock":528688669,"toBlock":531150686,"throughTime":"2026-12-07T15:48:37.000Z","baselineThroughTime":null,"lastTime":null,"blockSeconds":0.25,"sets":[["arbitrum.gateway.tenderly.co arb1.arbitrum.io 42161.rpc.thirdweb.com arbitrum-one-mainnet.gateway.tatum.io",24,0,[[528688669,531150686,"arbitrum.gateway.tenderly.co",24,0]]],["public-arb-mainnet.fastnode.io arb-one.api.pocket.network arbitrum-one.rpc.sentio.xyz arbitrum.drpc.org",24,0,[[528688669,531150686,"public-arb-mainnet.fastnode.io",24,0]]]],"identities":[]}
+{"chain":"optimism","status":"agreed","reason":null,"fromBlock":160198635,"toBlock":160529886,"throughTime":"2026-12-07T15:49:09.000Z","baselineThroughTime":null,"lastTime":null,"blockSeconds":2,"sets":[["optimism.gateway.tenderly.co gateway.tenderly.co lb.routeme.sh 10.rpc.thirdweb.com",13,0,[[160198635,160529886,"optimism.gateway.tenderly.co",13,0]]],["mainnet.optimism.io optimism.public.blockpi.network optimism.rpc.sentio.xyz optimism.drpc.org",35,0,[[160198635,160529886,"mainnet.optimism.io",34,0]]]],"identities":[]}
+{"chain":"gnosis","status":"agreed","reason":null,"fromBlock":49537829,"toBlock":49668134,"throughTime":"2026-12-07T15:49:55.000Z","baselineThroughTime":null,"lastTime":null,"blockSeconds":5.08,"sets":[["rpc.gnosischain.com gnosis.api.pocket.network gnosis.oat.farm 100.rpc.thirdweb.com",9,0,[[49537829,49668134,"rpc.gnosischain.com",9,0]]],["rpc.gnosis.gateway.fm rpc.ap-southeast-1.gateway.fm gnosis-rpc.publicnode.com lb.routeme.sh",9,0,[[49537829,49668134,"rpc.gnosis.gateway.fm",9,0]]]],"identities":[]}
+{"chain":"polygon","status":"agreed","reason":"partial: agreed through 98509010 of 98635407; set B stopped at block 98509011: time budget exhausted at block 98509011","fromBlock":98193757,"toBlock":98509010,"throughTime":"2026-12-05T11:10:05.000Z","baselineThroughTime":null,"lastTime":null,"blockSeconds":1.5,"sets":[["polygon.gateway.tenderly.co gateway.tenderly.co rpc-mainnet.matic.quiknode.pro matic.rpc.sentio.xyz",15,0,[[98193757,98635407,"polygon.gateway.tenderly.co",15,0]]],["poly.api.pocket.network 137.rpc.thirdweb.com lb.routeme.sh polygon.drpc.org",1183,0,[[98193757,98208756,"poly.api.pocket.network",3,0],[98208757,98509010,"137.rpc.thirdweb.com",506,0]]]],"identities":[]}
+{"chain":"sepolia","status":"agreed","reason":null,"fromBlock":12239971,"toBlock":12289829,"throughTime":"2026-12-07T16:32:48.000Z","baselineThroughTime":null,"lastTime":"2026-12-07T16:31:36.000Z","blockSeconds":12.696,"sets":[["gateway.tenderly.co sepolia.gateway.tenderly.co rpc.sepolia.ethpandaops.io 0xrpc.io",5,97,[[12239971,12289829,"gateway.tenderly.co",5,97]]],["eth-sepolia.api.onfinality.io eth-sepolia-testnet.api.pocket.network lb.routeme.sh ethereum-sepolia.gateway.tatum.io",10,97,[[12239971,12289829,"eth-sepolia.api.onfinality.io",5,97]]]],"identities":["12244338:233:0x8a2685cbc026c674e5792d679e8069065d8433b2983126cc734d61c72df3a3db","12244476:145:0xf239bdf939bcdb01f15462acdf3b15227974414509b756a8495e1c072396e3c5","12244485:261:0x7fa02a97b7760337e8d26d7b20dbaec716d8bd7f12763529ab0dc075f1254bb4","12252724:13:0x5ab0d30e5f8ff216c2791e78959b8100fd4be1b422844aaf1956781b98d91c2d","12252799:46:0x1a46de77b57f059c93739634e92f41db285bdf62af79969578bb663a7f2b9cf3","12252974:43:0xb16f95ea56632e640f370c2ed42703b1812638853ffa28e1e828bf5f7c7f36ba","12254216:86:0x5bc12d3208552cf20f9d46ce18eb448d32f21c558d15fea2f27779f0d00e4bc9","12256596:239:0x3fbf14a7b9fca2938e9bd86dddc5b60302f4955e5ec79d8066c638f50de6191a","12257261:131:0xee92a6fc117773b709fec8af05faf85aa883166f0a48cd956d06675e2efad4c1","12257665:154:0x096f5b627c4d2a06f60d536d7bcb1ca176345aa1abe65fb357a7f9c3bd93ad9c","12258314:5:0xf60ffe17cfd9fce42b2d6c3e6277e0f3d4c6fd2414cfd116d97e0f43f030bd9f","12258617:7:0x8f8f5f3bdaafbff82e96a15aec9c107ad705def5c98c041b84e0f7c950b3b238","12261871:191:0xd624b8b1d6c1440990f4732a8848845895bc4d228b6df0acaa0e384b8b28e160","12261990:445:0x3b50fc690a6d3f2a6c2e8730a97aea3d1c07a3c98dcc19425844d55509a22023","12263414:212:0xd637217b2f905585452044de29df216191b0d4f6deb659104bb2ab9400b4c579","12269915:280:0x38d5ab8086a255d21e3aca2efc0d0aa18bf9d85cec0ca5905a01c74383402fef","12270047:282:0x53724acc0770910ae9094803ed861ba2415d275d973dbca1eee1c47446f2affb","12270050:55:0x96b26863021ea7db38d3b38d689f5edf69fd343c4ee48fbfeb0ea2077c93d551","12270053:138:0x0e88af8164a69aec11476c0c3f8adaf8762df590dd736546642b425e211a145b","12270055:205:0x206b8d08a2441a26f8e14d971e42b342d0cfc234461c102fe667e773b608339b","12270057:215:0x4992e0d3c23b46e8f24d085e20deab3a2992e43565c29b3e415f4ce6d45a0dd0","12270092:70:0x312e8a6b26f425d06933ef5e095d4f14873a284d12f78f05a1790dfb9b9718ea","12270644:169:0xa30eccd07e6afea09859d9b614e3e6ba0c6c89de1e7a239e51dba66537f9d641","12270967:361:0x3010436735611b1b8b357c16da253ee83bd8672bc56811ee743a8e8edbc01a20","12271004:260:0xa873d37c7691a2d215ec6695cda8db7faec2aa8d58bfc10d0794c4b2c35ec014","12271018:52:0x41edd636b7811ff5050c2b298ebec24b924ac493d334020233fd0935fc032b73","12271018:59:0xd307ed5d6802ca0115b0d5c97fef602f5a4c191e0eb5880937e4f9c6e959433b","12271023:146:0x6f2f6502a99dd78773a94970baef049989ad52e025eabd47b6e8516d69f7f73c","12271034:142:0x6f87f35685b62469f30e3e67423e2ab03df81f92c04814583b1f2cf0d291478b","12271039:25:0x0e02f78e10bdcc4cde93808a53b13e2ce83583ae489b63f6a9d75f839264e52c","12271388:30:0xdd387de20b1464b0845f28b78512f8fb5e03954658190b8f96544d4384603b18","12271403:91:0x9bcf76563a7b7745a41061ac17740c36e7bd17108495fb7ba1476a28d2014d8c","12271404:54:0xffe29caaadba4c5c77f3785cb7b89b424b67057117f64fdc389e39be3b36b1b2","12271453:49:0x761ae6578943182bf7a87093c9316d28198dd82d89daac1f511ce2ced67930a6","12271466:99:0x6e139965a1f5fb4a69a0ee18602b2854aedea15bd3cf48a9eb759cb9d4f5bed0","12271467:143:0x186b103b094f3ee4d71cc57187f34d713e22ca34090236a0d1eb4b5fad1232b7","12271468:54:0x998436051d5e5ab61f31267147e1952a559ad53ef86f9e1ba6e9554ea23590fb","12271469:550:0x8104d9eef60ff9b282d8a2feb07a059516f35dd095075c57ea0bc7e6bd6c3bc9","12271482:353:0xcb6f7e2828241e49b0662c1edbfa840e0dc69fb396033b6255bf6cbc2c0a0b28","12271497:78:0x7dfd209f319a0f7a16b8dbae873cbd6175e121ecbdf7fd86f8a55a597edb925a","12271498:90:0x9976767d22b4e3fe4f65918da0b83c794bb4e409b8429f79b3515283b31269ad","12271520:110:0x2f7bc904252a1638352bbb865728ae88a34d1cce71ac500868efefa31d4be5ce","12271657:436:0x3fe3ce22bd26ab46d6feabd69d69d1b3b212d2a001752820412aeb355a153003","12271660:576:0x88ab50cda2f3fd2e7f063727d5a7a9a372f29ccfe66e5aeceef21d317ffe8637","12271662:61:0x69c169268905d222039bf4c5fcd21263f8cb903576314fcbdf15ed00db326127","12271708:320:0x8ac4e07d442accf2488f5e21bc6eb55ecb84602234d46c499d89889b9a9b4fac","12271710:30:0x50d68553fd0d05b0fc9a4438f544ee4b11f487451a4f6a9aa2cbf932a72d677c","12271712:330:0xefef3f858635ef927d01a262d00e70b330783a7f896be236c69b5d0f28a2ef1c","12271725:176:0xf46c67c5a651a94429befce603eae7d8343a4828cb38d7bba40331c08539dc7d","12271731:71:0xd32c4f198198e5aea95f3c70a324f89e38072e1ea5c109a0ecd57ffd88daff72","12271733:503:0xdcc7fea64761a0148da51460572902f77b742b7d6e238a3e1c1f9a7d50c720b7","12271735:364:0x033f3db40b0722855e4ad074b37ee688967bdbb5a538f67e22b261dc3872083e","12271755:24:0x21c5a5d5d864c0c59622691915159bbd52cc52062e253304e5a06bb052794656","12271755:159:0xcc34a74c3f4123cefd23b90a25edda88e66d0820c4311c97b7017b71479eb152","12271756:116:0xd137b5793f7d93492ca1c970257d7531fe1df5e4152ef67ba49280bf893e2104","12271757:21:0xaf41426f86aa0296cf49845ea3a0c5740ce01793649190c40f40cc21a0bb7730","12271759:106:0xc3932db9d976b77134105eae95f37a5afe13dd8d120ce55421d3477e6b627e19","12271775:69:0xb17d67b3424559f61fe54038be67a2a3d97da43a901a8db344c917843d8bfcd3","12271824:105:0x21a9307f5ec60f6b496ebea69f8be2e28ce14c87761a5b896bcfb6bded969527","12271866:214:0xd50ec8b46192dc632b6b02c10f0a38d3cb1de79246639f22e01412ef2f301645","12271874:26:0x492666a874c05af79bcbf273ee852f44aa0674efe27de7c6746d6f08d178a36f","12271975:150:0xe296f028a485822c4613c8d561cc5b6a3841ee9f8bd349057ec305a97fde4274","12271976:100:0xe94447168348ba722e92e0600f9e643143e4c708e1c460f294173d136da1e19a","12273376:65:0xf6581edc59cc36777772de956aa29f7a0f65f4dcd2ea6459af2e6fc1afedf4a3","12273548:96:0xfce1052127e1fbde9377139493136fde4750095c7e0f081a01a91bfae7af6a77","12276457:105:0x4c79a5f506e95d1178fe1f5fb5ce6ce94c2f49223d88cbc866abed16fab3b213","12276495:65:0xfb26a154150c763cd96257f0c8a8d131f0df22348ba0bc8cc9fc558cb4fafcbc","12276503:36:0x94a3be9bae27559ef43ac0c6201e1e4af6a32f03f9cc42c9452aef54dd7dce89","12276513:543:0xa41bfede9babf4f551b144698ecf74c9ec34c3580a6d665341c255583e1289d9","12276551:140:0x78041cb0c64a311535033600031aa094d7aca00b31b5b703f1b40623e81fa20b","12276775:559:0x968fcdcff81f388cf237eac2cdfed3e6dc206fc99a547e9a0fab2c249b631e7b","12276903:90:0xf48a43716a241a294eda9e3725ed9bbf3b7a5cbe68391429b0b97e28167190bb","12276936:44:0x3c4d6f55907da4de4987b8f920a0891afbf23d8c3becf818b33f763f5bcb3b25","12277236:145:0x44e9ca38ae9390f7824e41478bfc193d520482edf33430505684d72a2c5927d8","12277251:63:0x118ec2c3a2d3af171b8800f9f3a163edd1800fb202d1ccea2210500c608a3c7a","12277309:149:0x017f603f0ea179d277869164abe9fcbab7612a1de89a54717bd2a7f150cef0ad","12277318:204:0xed5cede5daeb53d1b989f3ccf7825e39e971b126a6339213fb4b9448fc55d115","12277538:49:0x313791e44f170aeb422ced23bd02dbfe4bbe2411e4e4ec95d93005ae1312a6bd","12277540:29:0x25ba181e20bb6de79017c81eb6bc31a2da1b600e180be7c3c0421e1fad58bc2a","12277542:32:0x805a696df7942c3d96e44632c13edc29026bf80796200a3216c01c27f80a866a","12277556:185:0xd57fae912f3e73b465da43329c5be026fec0ee9aa51cfcc1c223e926c0937bed","12277559:762:0x3f855a4232ebfaafa6ae0d6eca9af05d3b5796b4913f827b4f5acbf3cb02f83c","12277560:30:0x566997f53ff9a475bb1d0394894758c5fdbee60cc158bfeaf2d0d5ca055016d4","12277598:151:0xc3e1ed0a489ce224ca7540c9bc5131d36c05bbbf51b1b477abf475615b35be92","12277600:77:0x26fa874528a5e72b3ea9b9f5694e3c7a81496532bcde9af33369acd90fb1b323","12277602:203:0xf0e3f3e163e148fe435979fc25f80a90160fdbf1c8961862137e9a35c2eb764f","12277657:17:0x3d561486310821bb3b6d7fed23f6141c04b3a10c7f302907c8e653778f6cbd56","12277872:266:0x6adcacaa6523b17255730cb0a82fb7f20339ffc5b4a6418a5fcca28d020c32a0","12277877:416:0x264868b470a4cca32ba33e1c18df9322d1ad27b801ea80c9b95818fe47ee6cc2","12277880:15:0x23a01e16d2c0b0b03f795a280fb7c0c90434a69774934ae588945a2832afdc4c","12277943:223:0xfb49b4e526ca438970aa7217c372122b83bc71285820bfe51cd7c2db12707c6d","12282293:58:0xe638fefe89387738c895a73c7e313fbb37c38819098fa2aed78f83559957fa24","12288202:121:0x8a871144d356531d3d88f8ee041bb61e29d0e2295742d933bfa60d1c23a41e1f","12288884:229:0x87a23788c2a0e97513cee2fdb95e702659c6797bfc576a3754bec526f8952814","12288886:582:0x4b4dd2e07f3bf362a8abcd9f288c27e239c9548a927b5a813eeb3b36f5d85413","12288887:234:0x2d90a3cde2d0deef21422dd1ac5e7f7e698bd96a969c55514a40d30014d8e5ab","12289823:278:0xa7a7fd9cfc51d83d275f3a972c9d0c216de86b343d0793a36f1a96fcd74a038d"]}
+{"silent":["base","rpc.degenprotocol.io","errors",4,0,2,"base.gateway.tenderly.co","consistency check 2026-11-26",100,6]}
+{"silent":["base","base.daybreak-rpc.network","still silent",0,6,0,"base.gateway.tenderly.co","consistency check 2026-11-26",100,6]}
+{"silent":["base","rpc.baseazul.dev","errors",1,0,5,"base.gateway.tenderly.co","consistency check 2026-11-26",100,6]}
+{"silent":["base","base.api.pocket.network","counted",14,0,0,"agreed rows","re-ask 2026-11-29",1000,6]}
+{"silent":["optimism","public.1rpc.io","still silent",1,2,1,"lb.routeme.sh","consistency check 2026-11-26",50,4]}
+{"reconcile":["ethereum","reconciled",null,26576988,315,315,[],[],null]}
+{"reconcile":["base","reconciled",null,67145356,713,713,[],[],null]}
+{"reconcile":["arbitrum","reconciled",null,531039419,19,19,[],[],null]}
+{"reconcile":["optimism","reconciled",null,160515496,2,2,[],[],null]}
+{"reconcile":["gnosis","reconciled",null,49662675,3,3,[],[],null]}
+{"reconcile":["polygon","reconciled",null,98509010,9,9,[],[],-108004]}
+{"reconcile":["sepolia","reconciled",null,12287471,1139,1139,[],[],null]}
+{"endpoint":["ethereum","xrpc.cl","OK",499999,"range-limit -32602"]}
+{"endpoint":["ethereum","rpc.hostdefi.com","auth-required (HTTP 403)",null,null]}
+{"endpoint":["ethereum","lb.routeme.sh","rate-limit -32029 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["ethereum","rpc.nodeflare.app","OK",null,null]}
+{"endpoint":["ethereum","ethereum-rpc.publicnode.com","OK",10001,"archive-missing -32602 (HTTP 403)"]}
+{"endpoint":["ethereum","public.1rpc.io","OK",null,null]}
+{"endpoint":["ethereum","cloudflare-eth.com","other -32603",null,null]}
+{"endpoint":["ethereum","eth-mainnet.public.blastapi.io","OK",null,null]}
+{"endpoint":["ethereum","ethereum-public.nodies.app","OK",50,"OK"]}
+{"endpoint":["ethereum","ethereum.public.blockpi.network","OK",5001,"OK"]}
+{"endpoint":["ethereum","mainnet.eth.cloud.ava.do","timeout",null,null]}
+{"endpoint":["ethereum","ethereumnodelight.app.runonflux.io","http (HTTP 503)",null,null]}
+{"endpoint":["ethereum","rpc.eth.gateway.fm","auth-required -32002 (HTTP 402)",null,null]}
+{"endpoint":["ethereum","eth.meowrpc.com","unsupported -32000",null,null]}
+{"endpoint":["ethereum","eth.drpc.org","OK",101,"OK"]}
+{"endpoint":["ethereum","mainnet.gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["ethereum","gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["ethereum","api.zan.top","unsupported",null,null]}
+{"endpoint":["ethereum","rpc.polysplit.cloud","other",null,null]}
+{"endpoint":["ethereum","ethereum-mainnet.gateway.tatum.io","OK",101,"OK"]}
+{"endpoint":["ethereum","public-eth.nownodes.io","OK",41,"OK"]}
+{"endpoint":["ethereum","0xrpc.io","http",null,null]}
+{"endpoint":["ethereum","eth.api.onfinality.io","rate-limit -32029 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["ethereum","ethereum-json-rpc.stakely.io","unsupported -32000",null,null]}
+{"endpoint":["ethereum","eth.api.pocket.network","OK",70538,"range-limit -32602"]}
+{"endpoint":["ethereum","mainnet.rpc.sentio.xyz","OK",1000,"OK"]}
+{"endpoint":["ethereum","rpc.swiftnodes.io","auth-required -32001 (HTTP 403)",null,null]}
+{"endpoint":["ethereum","rpc-eth.blockmachine.io","OK",10000,"archive-missing -32002"]}
+{"endpoint":["ethereum","rpc.driftguard.live","auth-required -32600 (HTTP 403)",null,null]}
+{"endpoint":["ethereum","eth.blocktailor.com","OK",null,null]}
+{"endpoint":["ethereum","ethereum-mainnet.rpc.thyme.sh","OK",127,"archive-missing -32001 (HTTP 403), 1× 429"]}
+{"endpoint":["ethereum","ethras.org","unsupported -32601 (HTTP 400)",null,null]}
+{"endpoint":["ethereum","api.mycryptoapi.com","auth-required (HTTP 403)",null,null]}
+{"endpoint":["ethereum","ethereum-rpc.blockreq.com","OK",1023,"archive-missing -32601"]}
+{"endpoint":["ethereum","api.blockvectra.com","unsupported -32601",null,null]}
+{"endpoint":["ethereum","1.rpc.thirdweb.com","OK",1001,"OK"]}
+{"endpoint":["base","xrpc.cl","OK",null,null]}
+{"endpoint":["base","rpc.hostdefi.com","auth-required (HTTP 403)",null,null]}
+{"endpoint":["base","lb.routeme.sh","rate-limit -32029 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["base","rpc.nodeflare.app","OK",null,null]}
+{"endpoint":["base","mainnet.base.org","rate-limit -32011 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["base","developer-access-mainnet.base.org","http",null,null]}
+{"endpoint":["base","li-fi-base.intustechno.workers.dev","rate-limit (HTTP 429), 4× 429",null,null]}
+{"endpoint":["base","base.public.blockpi.network","OK",5001,"OK"]}
+{"endpoint":["base","public.1rpc.io","OK",51,"OK"]}
+{"endpoint":["base","base-public.nodies.app","OK",50,"OK"]}
+{"endpoint":["base","base.meowrpc.com","unsupported -32000",null,null]}
+{"endpoint":["base","base-mainnet.public.blastapi.io","OK",null,null]}
+{"endpoint":["base","base.gateway.tenderly.co","OK",1001,"OK"]}
+{"endpoint":["base","gateway.tenderly.co","OK",1001,"OK"]}
+{"endpoint":["base","base-rpc.publicnode.com","OK",50001,"OK"]}
+{"endpoint":["base","base.api.onfinality.io","rate-limit -32029 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["base","base-mainnet.gateway.tatum.io","OK",null,null]}
+{"endpoint":["base","api.zan.top","auth-required -32012 (HTTP 403)",null,null]}
+{"endpoint":["base","rpc.numa.network","timeout (HTTP 522)",null,null]}
+{"endpoint":["base","base.api.pocket.network","OK",63752,"range-limit -32602"]}
+{"endpoint":["base","base.drpc.org","OK",101,"OK"]}
+{"endpoint":["base","base.rpc.sentio.xyz","OK",1000,"OK"]}
+{"endpoint":["base","rpc.swiftnodes.io","auth-required -32001 (HTTP 403)",null,null]}
+{"endpoint":["base","rpcfree.com","other",null,null]}
+{"endpoint":["base","rpc.degenprotocol.io","OK",1857,"OK"]}
+{"endpoint":["base","rpc-base.blockmachine.io","archive-missing -32002",90,"archive-missing -32002"]}
+{"endpoint":["base","base.daybreak-rpc.network","OK",2000,"OK"]}
+{"endpoint":["base","rpc.driftguard.live","auth-required -32600 (HTTP 403)",null,null]}
+{"endpoint":["base","rpc.baseazul.dev","OK",1001,"OK"]}
+{"endpoint":["base","rpc.satelink.network","http (HTTP 404)",null,null]}
+{"endpoint":["base","base-rpc.blockreq.com","archive-missing -32601",1010,"archive-missing -32601"]}
+{"endpoint":["base","api.blockvectra.com","unsupported -32601",null,null]}
+{"endpoint":["base","8453.rpc.thirdweb.com","OK",1001,"OK"]}
+{"endpoint":["arbitrum","xrpc.cl","OK",null,null]}
+{"endpoint":["arbitrum","rpc.hostdefi.com","auth-required (HTTP 403)",null,null]}
+{"endpoint":["arbitrum","lb.routeme.sh","rate-limit -32029 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["arbitrum","rpc.nodeflare.app","OK",null,null]}
+{"endpoint":["arbitrum","arb1.arbitrum.io","OK",10000000,"OK"]}
+{"endpoint":["arbitrum","public.1rpc.io","OK",51,"OK"]}
+{"endpoint":["arbitrum","arbitrum-one-public.nodies.app","OK",50,"OK"]}
+{"endpoint":["arbitrum","arbitrum-one.public.blastapi.io","OK, 2× 429",null,null]}
+{"endpoint":["arbitrum","arbitrum-one-rpc.publicnode.com","OK",92,"archive-missing -32602 (HTTP 403)"]}
+{"endpoint":["arbitrum","arbitrum.meowrpc.com","unsupported -32000",null,null]}
+{"endpoint":["arbitrum","api.zan.top","auth-required -32012 (HTTP 403)",null,null]}
+{"endpoint":["arbitrum","arbitrum.drpc.org","OK",101,"OK"]}
+{"endpoint":["arbitrum","arbitrum.gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["arbitrum","arbitrum.api.onfinality.io","rate-limit -32029 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["arbitrum","arb-one-mainnet.gateway.tatum.io","OK",101,"OK"]}
+{"endpoint":["arbitrum","arb-one.api.pocket.network","OK",14633,"OK"]}
+{"endpoint":["arbitrum","public-arb-mainnet.fastnode.io","OK",10140273,"http (HTTP 504)"]}
+{"endpoint":["arbitrum","arbitrum-one.rpc.sentio.xyz","OK",1000,"OK"]}
+{"endpoint":["arbitrum","rpc.swiftnodes.io","auth-required -32001 (HTTP 403)",null,null]}
+{"endpoint":["arbitrum","rpcfree.com","other",null,null]}
+{"endpoint":["arbitrum","arbitrum-one-mainnet.gateway.tatum.io","OK",101,"OK"]}
+{"endpoint":["arbitrum","rpc-arbitrum.blockmachine.io","OK",92,"archive-missing -32002"]}
+{"endpoint":["arbitrum","rpc.driftguard.live","auth-required -32600 (HTTP 403)",null,null]}
+{"endpoint":["arbitrum","rpc.satelink.network","http (HTTP 404)",null,null]}
+{"endpoint":["arbitrum","arbitrum-one-rpc.blockreq.com","OK",1018,"archive-missing -32601"]}
+{"endpoint":["arbitrum","api.blockvectra.com","unsupported -32601",null,null]}
+{"endpoint":["arbitrum","42161.rpc.thirdweb.com","OK",1001,"OK"]}
+{"endpoint":["optimism","xrpc.cl","OK",3303,"OK"]}
+{"endpoint":["optimism","rpc.hostdefi.com","auth-required (HTTP 403)",null,null]}
+{"endpoint":["optimism","lb.routeme.sh","OK, 3× 429",10000,"OK, 2× 429"]}
+{"endpoint":["optimism","rpc.nodeflare.app","OK",null,null]}
+{"endpoint":["optimism","mainnet.optimism.io","OK",10001,"OK"]}
+{"endpoint":["optimism","optimism-mainnet.public.blastapi.io","auth-required -32000 (HTTP 403)",null,null]}
+{"endpoint":["optimism","public.1rpc.io","OK",50,"OK"]}
+{"endpoint":["optimism","optimism-public.nodies.app","OK",50,"OK"]}
+{"endpoint":["optimism","optimism.public.blockpi.network","OK",5001,"OK"]}
+{"endpoint":["optimism","optimism.api.onfinality.io","rate-limit -32029 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["optimism","optimism-rpc.publicnode.com","OK",10000,"archive-missing -32602 (HTTP 403)"]}
+{"endpoint":["optimism","api.zan.top","auth-required -32012 (HTTP 403)",null,null]}
+{"endpoint":["optimism","optimism.drpc.org","OK",101,"OK"]}
+{"endpoint":["optimism","optimism.gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["optimism","gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["optimism","optimism-mainnet.gateway.tatum.io","OK",101,"OK"]}
+{"endpoint":["optimism","op.api.pocket.network","OK",10000,"OK"]}
+{"endpoint":["optimism","public-op-mainnet.fastnode.io","OK",12315,"archive-missing 4444"]}
+{"endpoint":["optimism","optimism.rpc.sentio.xyz","OK",1000,"OK"]}
+{"endpoint":["optimism","rpc.swiftnodes.io","auth-required -32001 (HTTP 403)",null,null]}
+{"endpoint":["optimism","rpc-optimism.blockmachine.io","OK",100,"archive-missing -32002"]}
+{"endpoint":["optimism","optimism-mainnet.rpc.thyme.sh","auth-required -32010 (HTTP 401)",121,"auth-required -32010 (HTTP 401)"]}
+{"endpoint":["optimism","rpc.driftguard.live","auth-required -32600 (HTTP 403)",null,null]}
+{"endpoint":["optimism","optimism-rpc.blockreq.com","OK",1022,"archive-missing -32601"]}
+{"endpoint":["optimism","10.rpc.thirdweb.com","OK",1001,"OK"]}
+{"endpoint":["gnosis","lb.routeme.sh","OK, 2× 429",10000,"OK, 3× 429"]}
+{"endpoint":["gnosis","rpc.gnosischain.com","OK","whole history","OK"]}
+{"endpoint":["gnosis","xdai-archive.blockscout.com","http (HTTP 404)",null,null]}
+{"endpoint":["gnosis","gnosis-public.nodies.app","auth-required (HTTP 403)",null,null]}
+{"endpoint":["gnosis","rpc.gnosis.gateway.fm","OK","whole history","OK"]}
+{"endpoint":["gnosis","gnosis-mainnet.public.blastapi.io","auth-required -32000 (HTTP 403)",null,null]}
+{"endpoint":["gnosis","rpc.ap-southeast-1.gateway.fm","OK","whole history","OK"]}
+{"endpoint":["gnosis","gnosis.api.onfinality.io","rate-limit -32029 (HTTP 429), 4× 429",null,null]}
+{"endpoint":["gnosis","gnosis.drpc.org","OK",101,"OK"]}
+{"endpoint":["gnosis","endpoints.omniatech.io","http (HTTP 521)",null,null]}
+{"endpoint":["gnosis","gnosis-rpc.publicnode.com","OK",10000,"OK"]}
+{"endpoint":["gnosis","public.1rpc.io","OK",null,null]}
+{"endpoint":["gnosis","gno-mainnet.gateway.tatum.io","OK",null,null]}
+{"endpoint":["gnosis","gnosis.api.pocket.network","OK",10807,"range-limit -32602"]}
+{"endpoint":["gnosis","rpc.swiftnodes.io","auth-required -32001 (HTTP 403)",null,null]}
+{"endpoint":["gnosis","rpc.ankr.com","auth-required -32000",null,null]}
+{"endpoint":["gnosis","gnosis.blockpi.network","auth-required 100021 (HTTP 503)",null,null]}
+{"endpoint":["gnosis","gnosis.oat.farm","OK",10000,"OK"]}
+{"endpoint":["gnosis","gnosis-rpc.blockreq.com","OK",1001,"OK"]}
+{"endpoint":["gnosis","100.rpc.thirdweb.com","OK",1001,"OK"]}
+{"endpoint":["polygon","xrpc.cl","OK",null,null]}
+{"endpoint":["polygon","rpc.hostdefi.com","auth-required (HTTP 403)",null,null]}
+{"endpoint":["polygon","lb.routeme.sh","OK, 3× 429",985,"OK, 3× 429"]}
+{"endpoint":["polygon","public.blazingnode.com","archive-missing -32005 (HTTP 403)",126,"archive-missing -32005 (HTTP 403)"]}
+{"endpoint":["polygon","rpc.nodeflare.app","OK",null,null]}
+{"endpoint":["polygon","rpc.ankr.com","auth-required -32000",null,null]}
+{"endpoint":["polygon","rpc-mainnet.matic.quiknode.pro","OK",10001,"OK"]}
+{"endpoint":["polygon","polygon-public.nodies.app","auth-required (HTTP 403)",null,null]}
+{"endpoint":["polygon","polygon-mainnet.public.blastapi.io","auth-required -32000 (HTTP 403)",null,null]}
+{"endpoint":["polygon","public.1rpc.io","range-limit -32000",51,"range-limit -32000"]}
+{"endpoint":["polygon","polygon-bor-rpc.publicnode.com","OK",10001,"OK"]}
+{"endpoint":["polygon","polygon.api.onfinality.io","OK",null,null]}
+{"endpoint":["polygon","polygon.drpc.org","OK",101,"OK"]}
+{"endpoint":["polygon","polygon.gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["polygon","gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["polygon","api.zan.top","auth-required -32012 (HTTP 403)",null,null]}
+{"endpoint":["polygon","polygon-mainnet.gateway.tatum.io","OK",101,"OK"]}
+{"endpoint":["polygon","poly.api.pocket.network","OK",10438,"OK"]}
+{"endpoint":["polygon","rpc.swiftnodes.io","auth-required -32001 (HTTP 403)",null,null]}
+{"endpoint":["polygon","matic.rpc.sentio.xyz","OK",1000,"OK"]}
+{"endpoint":["polygon","rpcfree.com","other",null,null]}
+{"endpoint":["polygon","rpc.satelink.network","http (HTTP 404)",null,null]}
+{"endpoint":["polygon","rpc-polygon.blockmachine.io","archive-missing -32002",250,"archive-missing -32002"]}
+{"endpoint":["polygon","polygon-mainnet.rpc.thyme.sh","archive-missing -32001 (HTTP 403)",119,"archive-missing -32001 (HTTP 403), 1× 429"]}
+{"endpoint":["polygon","rpc.driftguard.live","auth-required -32600 (HTTP 403)",null,null]}
+{"endpoint":["polygon","polygon-bor-rpc.blockreq.com","archive-missing -32601",1021,"archive-missing -32601"]}
+{"endpoint":["polygon","api.blockvectra.com","unsupported -32601",null,null]}
+{"endpoint":["polygon","137.rpc.thirdweb.com","OK, 3× 429",1001,"rate-limit -32005 (HTTP 429), 4× 429"]}
+{"endpoint":["sepolia","xrpc.cl","OK",null,null]}
+{"endpoint":["sepolia","lb.routeme.sh","OK, 1× 429",10000,"OK, 1× 429"]}
+{"endpoint":["sepolia","eth-sepolia.public.blastapi.io","auth-required -32000 (HTTP 403)",null,null]}
+{"endpoint":["sepolia","sepolia.gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["sepolia","gateway.tenderly.co","OK","whole history","OK"]}
+{"endpoint":["sepolia","api.zan.top","unsupported",null,null]}
+{"endpoint":["sepolia","ethereum-sepolia-rpc.publicnode.com","OK",null,null]}
+{"endpoint":["sepolia","public.1rpc.io","timeout",null,null]}
+{"endpoint":["sepolia","eth-sepolia.api.onfinality.io","OK",3411988,"timeout, 1× 429"]}
+{"endpoint":["sepolia","ethereum-sepolia-public.nodies.app","OK",50,"OK"]}
+{"endpoint":["sepolia","0xrpc.io","http",10001,"http"]}
+{"endpoint":["sepolia","ethereum-sepolia.gateway.tatum.io","OK",101,"OK"]}
+{"endpoint":["sepolia","eth-sepolia-testnet.api.pocket.network","OK",10761,"range-limit -32602"]}
+{"endpoint":["sepolia","sepolia.rpc.sentio.xyz","OK",1000,"OK"]}
+{"endpoint":["sepolia","ethereum-sepolia.rpc.thyme.sh","OK",126,"OK, 1× 429"]}
+{"endpoint":["sepolia","rpc.sepolia.org","http (HTTP 404)",null,null]}
+{"endpoint":["sepolia","rpc2.sepolia.org","timeout",null,null]}
+{"endpoint":["sepolia","rpc.sepolia.ethpandaops.io","OK",30000,"OK"]}
+{"endpoint":["sepolia","sepolia.drpc.org","auth-required 35 (HTTP 400)",null,null]}
+{"endpoint":["sepolia","ethereum-sepolia-rpc.blockreq.com","OK",500,"OK"]}
+{"endpoint":["sepolia","api.blockvectra.com","unsupported -32601",null,null]}

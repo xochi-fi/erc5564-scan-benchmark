@@ -147,27 +147,27 @@
 <line x1="64" y1="636" x2="86" y2="636" class="axis" stroke-width="1.5" stroke-dasharray="1 4"/>
 <text x="94" y="641" class="small muted" text-anchor="start">DoS-PerfOMR recipient, server CPU</text>
 <text x="20" y="688" class="label ink" text-anchor="start">Real chains, average announcements per day</text>
-<text x="20" y="714" class="small muted" text-anchor="start">ERC-5564 Announcer, first announcement to 2026-11-29</text>
-<rect x="137.5" y="745" width="160.6" height="14" class="band" rx="3"></rect>
-<line x1="137.5" y1="743" x2="63.2" y2="735" class="axis" stroke-width="1"/>
+<text x="20" y="714" class="small muted" text-anchor="start">ERC-5564 Announcer, first announcement to 2026-12-07</text>
+<rect x="137.1" y="745" width="163.4" height="14" class="band" rx="3"></rect>
+<line x1="137.1" y1="743" x2="63.2" y2="735" class="axis" stroke-width="1"/>
 <text x="63.2" y="730" class="small ink" text-anchor="middle">Gnosis 0.006</text>
-<line x1="196.4" y1="743" x2="179.6" y2="735" class="axis" stroke-width="1"/>
-<text x="179.6" y="730" class="small ink" text-anchor="middle">Polygon PoS 0.041</text>
-<line x1="265.3" y1="743" x2="299.6" y2="735" class="axis" stroke-width="1"/>
-<text x="299.6" y="730" class="small ink" text-anchor="middle">Ethereum 0.40</text>
-<line x1="298.1" y1="743" x2="401.6" y2="735" class="axis" stroke-width="1"/>
-<text x="401.6" y="730" class="small ink" text-anchor="middle">Sepolia 1.19</text>
-<line x1="165.4" y1="761" x2="94.8" y2="770" class="axis" stroke-width="1"/>
-<text x="94.8" y="784" class="small ink" text-anchor="middle">OP Mainnet 0.015</text>
-<line x1="211.3" y1="761" x2="229.2" y2="770" class="axis" stroke-width="1"/>
-<text x="229.2" y="784" class="small ink" text-anchor="middle">Arbitrum One 0.068</text>
-<line x1="285.8" y1="761" x2="338.4" y2="770" class="axis" stroke-width="1"/>
-<text x="338.4" y="784" class="small ink" text-anchor="middle">Base 0.79</text>
-<rect x="136" y="744" width="3" height="16" class="muted"><title>Gnosis: 0.006 announcements/day; Cortex-A76 SDK CPU 0.0 ms/day</title></rect>
-<rect x="163.9" y="744" width="3" height="16" class="muted"><title>OP Mainnet: 0.015 announcements/day; Cortex-A76 SDK CPU 0.0 ms/day</title></rect>
-<rect x="194.9" y="744" width="3" height="16" class="muted"><title>Polygon PoS: 0.041 announcements/day; Cortex-A76 SDK CPU 0.1 ms/day</title></rect>
-<rect x="209.8" y="744" width="3" height="16" class="muted"><title>Arbitrum One: 0.068 announcements/day; Cortex-A76 SDK CPU 0.1 ms/day</title></rect>
-<rect x="263.8" y="744" width="3" height="16" class="muted"><title>Ethereum: 0.403 announcements/day; Cortex-A76 SDK CPU 0.7 ms/day</title></rect>
-<rect x="284.3" y="744" width="3" height="16" class="muted"><title>Base: 0.792 announcements/day; Cortex-A76 SDK CPU 1.4 ms/day</title></rect>
-<rect x="296.6" y="744" width="3" height="16" class="muted"><title>Sepolia: 1.191 announcements/day; Cortex-A76 SDK CPU 2.1 ms/day</title></rect>
+<line x1="195.6" y1="743" x2="179.6" y2="735" class="axis" stroke-width="1"/>
+<text x="179.6" y="730" class="small ink" text-anchor="middle">Polygon PoS 0.040</text>
+<line x1="266.2" y1="743" x2="299.6" y2="735" class="axis" stroke-width="1"/>
+<text x="299.6" y="730" class="small ink" text-anchor="middle">Ethereum 0.41</text>
+<line x1="300.5" y1="743" x2="401.6" y2="735" class="axis" stroke-width="1"/>
+<text x="401.6" y="730" class="small ink" text-anchor="middle">Sepolia 1.29</text>
+<line x1="163.7" y1="761" x2="94.2" y2="770" class="axis" stroke-width="1"/>
+<text x="94.2" y="784" class="small ink" text-anchor="middle">OP Mainnet 0.014</text>
+<line x1="210.5" y1="761" x2="228.6" y2="770" class="axis" stroke-width="1"/>
+<text x="228.6" y="784" class="small ink" text-anchor="middle">Arbitrum One 0.066</text>
+<line x1="286.4" y1="761" x2="337.8" y2="770" class="axis" stroke-width="1"/>
+<text x="337.8" y="784" class="small ink" text-anchor="middle">Base 0.81</text>
+<rect x="135.6" y="744" width="3" height="16" class="muted"><title>Gnosis: 0.006 announcements/day; Cortex-A76 SDK CPU 0.0 ms/day</title></rect>
+<rect x="162.2" y="744" width="3" height="16" class="muted"><title>OP Mainnet: 0.014 announcements/day; Cortex-A76 SDK CPU 0.0 ms/day</title></rect>
+<rect x="194.1" y="744" width="3" height="16" class="muted"><title>Polygon PoS: 0.040 announcements/day; Cortex-A76 SDK CPU 0.1 ms/day</title></rect>
+<rect x="209" y="744" width="3" height="16" class="muted"><title>Arbitrum One: 0.066 announcements/day; Cortex-A76 SDK CPU 0.1 ms/day</title></rect>
+<rect x="264.7" y="744" width="3" height="16" class="muted"><title>Ethereum: 0.415 announcements/day; Cortex-A76 SDK CPU 0.7 ms/day</title></rect>
+<rect x="284.9" y="744" width="3" height="16" class="muted"><title>Base: 0.809 announcements/day; Cortex-A76 SDK CPU 1.4 ms/day</title></rect>
+<rect x="299" y="744" width="3" height="16" class="muted"><title>Sepolia: 1.290 announcements/day; Cortex-A76 SDK CPU 2.3 ms/day</title></rect>
 </svg>

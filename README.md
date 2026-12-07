@@ -2,7 +2,7 @@
 
 <!-- generated:decision -->
 > **No OMR for ERC-5564 yet.** Wallets fetch a public feed, scan locally, and advance when two feeds agree; at current volume OMR costs servers more than it saves phones.\
-> The published feed ran hours behind head, and the hybrid client for that gap is not yet live ([freshness](docs/freshness.md)).\
+> The published feed ran hours behind head; over a live week an RPC tail from its last block saw every announcement the feed later listed ([freshness](docs/freshness.md)).\
 > [Decision](docs/shared-feed.md#decision)
 <!-- /generated:decision -->
 
@@ -22,6 +22,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 7. Stealth-address gas adds under two cents over a token transfer; 33 of 55 spends link to a known address ([stealth gas](docs/stealth-gas.md)).
 8. Seed-only restore reads both feeds in 65 GETs; unannounced tokens need a log rescan, 93,144 requests for the oldest Base address ([seed recovery](docs/seed-recovery.md)).
 9. Replayed SDK lookup of a name with no entry: 7 requests in 7 round trips; its five chains batched: 6 in 2 ([name lookup](docs/name-lookup.md)).
+10. The published feed trailed mainnet heads by a median 9.0 h over a live week ([freshness](docs/freshness.md#live-week)).
 <!-- /generated:findings -->
 
 ![Outcome per strategy, fault and endpoint](docs/figures/outcome-matrix.svg)

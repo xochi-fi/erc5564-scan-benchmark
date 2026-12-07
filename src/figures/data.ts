@@ -630,6 +630,10 @@ export function freshness(): Freshness[] {
   });
 }
 
+/** Daily and `week` rows from the live poller (bun run freshness:live-summary); empty cells are null. */
+export const liveWeek = () => readCsv('data/freshness/live-week.csv').map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === 'day' || k === 'source' ? v : num(v)])) as
+  { day: string; source: string } & Record<string, number | null>);
+
 // ---- real announcements ---------------------------------------------------------
 
 export const realScan = () => readJson<{ measuredAt: string; chains: {

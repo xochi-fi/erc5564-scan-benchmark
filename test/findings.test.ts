@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import {
-  backfillCost, blockSeconds, feedVsRpc, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, runtimeEngines, scanEngines, benchResults, seedCensus,
+  backfillCost, blockSeconds, CHAIN_LABELS, feedVsRpc, freshness, publishLag, recoveryReference, recoveryRequestTime, recoveryRun, runtimeHeadlines, runtimeEngines, scanEngines, benchResults, seedCensus,
   seedBase, seedRecovery, seedRescan, senderLookup, spamCost, stealthFeeWindow, stealthSpends, COMPARE_FILES,
 } from '../src/figures/data.ts';
 import { cycleEnds, days, jsEngine, kilo, loadNote, payerCount, phoneRun, renderTables } from '../src/figures/tables.ts';
@@ -26,8 +26,8 @@ describe('README findings', () => {
   const words = (f: string) => f.replace(/\s*\(\[[^\]]+\]\([^)]+\)\)\.?$/, '').split(/\s+/).length;
   const page = (f: string) => rendered.get(/\]\((docs\/[^)#]+)/.exec(f)![1]!) ?? readFileSync(/\]\((docs\/[^)#]+)/.exec(f)![1]!, 'utf8');
 
-  test('nine short findings, each linking to a page that carries a date', () => {
-    for (let i = 1; i <= 9; i++) {
+  test('ten short findings, each linking to a page that carries a date', () => {
+    for (let i = 1; i <= 10; i++) {
       const f = finding(i);
       expect(words(f)).toBeLessThanOrEqual(22);
       expect(f).toMatch(/\]\(docs\/[a-z-]+\.md(#[a-z-]+)?\)\)\.$/);
@@ -193,13 +193,22 @@ describe('README findings', () => {
     expect(rendered.get('docs/name-lookup.md')!).toContain(raw('data/name-lookup/lookup.json').measuredAt.slice(0, 10));
   });
 
+  test('10 live week: pooled mainnet p50 from the daily summary', () => {
+    const [head, ...rows] = readFileSync('data/freshness/live-week.csv', 'utf8').trim().split('\n').map(l => l.split(','));
+    const row = rows.find(r => r[0] === 'week' && r[1] === 'mainnets')!;
+    expect(finding(10)).toBe(`The published feed trailed mainnet heads by a median ${(Number(row[head!.indexOf('behind_s_p50')]) / 3600).toFixed(1)} h over a live week ([freshness](docs/freshness.md#live-week)).`);
+  });
+
   test('decision line: the feed ran hours behind; figures and dates on the freshness page', () => {
     const d = raw('data/freshness/publish-lag.json'), t = d.commits.map((c: any) => Date.parse(c.at) / 1000);
     const main = Object.keys(d.chains).filter(k => k !== 'sepolia');
     const cycles = main.flatMap(k => d.chains[k].published.slice(0, -1).map((p: any, i: number) => t[i + 1] - p.finalizedTime));
     expect(Math.max(...cycleEnds())).toBe(Math.max(...cycles));
     expect(readme).toContain(`The published feed ran ${Math.max(...cycles) >= 3600 ? 'hours' : 'minutes'} behind head`);
-    expect(readme).toContain('the hybrid client for that gap is not yet live');
+    const week = readFileSync('data/freshness/live-week.csv', 'utf8').trim().split('\n').map(l => l.split(','));
+    const misses = week.filter(r => r[0] === 'week' && Object.keys(CHAIN_LABELS).includes(r[1]!)).reduce((n, r) => n + Number(r[15]), 0);
+    expect(week[0]![15]).toBe('misses');
+    expect(readme).toContain(misses ? `disagreed with the feed on ${misses} announcements` : 'saw every announcement the feed later listed');
     expect(rendered.get('docs/freshness.md')!).toContain(`just before the next commit`);
   });
 });

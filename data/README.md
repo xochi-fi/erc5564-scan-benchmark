@@ -12,7 +12,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [spam-cost/](spam-cost/) | [Spam cost](../docs/spam-cost.md): per-chain gas, fee and price inputs |
 | [stealth-gas/](stealth-gas/) | [Stealth gas](../docs/stealth-gas.md): per-chain gas, spend counts per route and linkage rule (no addresses) and the block times of their heads, Umbra token and ETH summaries and the live Sepolia runs |
 | [omission-cause/](omission-cause/) | [Omission cause](../docs/omission-cause.md): per-chain query answers |
-| [freshness/](freshness/) | [Freshness](../docs/freshness.md): per-chain header samples and the published feed's lag |
+| [freshness/](freshness/) | [Freshness](../docs/freshness.md): per-chain header samples, the published feed's lag and the live week's daily rows |
 | [device-bench/](device-bench/) | [Device bench](../docs/device-bench.md): accepted submissions; `proxy/`, Cortex-A76 runs in Bun and Hermes |
 | [real-announcements/](real-announcements/) | [Real announcements](../docs/real-announcements.md): engine results and timings |
 | [sender-lookup/](sender-lookup/) | [Sender lookup](../docs/sender-lookup.md): per-chain summary, registrations and endpoint verdicts |

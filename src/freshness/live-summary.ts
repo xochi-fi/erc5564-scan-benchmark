@@ -1,12 +1,13 @@
 // `bun run freshness:live-summary [--dir DIR]`: DIR/polls.jsonl from freshness:live to data/freshness/live-week.csv,
-// one row per UTC day and source, plus `week` rows. Poll-1 events are not arrival times and are left out.
+// one row per UTC day and source, plus `week` rows. Poll-1 events are not arrival times and are left out. `behind_*` is the
+// agreed block (the lower of feeds A and B); `b_behind_*`/`a_behind_*` count polls where that feed was the lower one.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { percentile } from '../shared/stats.ts';
 import { FEED_CHAINS } from '../feed/format.ts';
 
-export const COLUMNS = ['day', 'source', 'polls', 'failed', 'not_sent', 'requests', 'bytes', 'behind_s_p50', 'behind_s_p90', 'behind_s_max',
-  'behind_blocks_p50', 'behind_blocks_max', 'short_tails', 'tail_found', 'feed_listed', 'misses', 'feed_after_tail_s_p50', 'feed_after_tail_s_max',
+export const COLUMNS = ['day', 'source', 'from', 'to', 'polls', 'failed', 'not_sent', 'requests', 'bytes', 'behind_s_p50', 'behind_s_p90', 'behind_s_max',
+  'behind_blocks_p50', 'behind_blocks_max', 'b_behind_polls', 'b_behind_blocks_p50', 'a_behind_polls', 'a_behind_blocks_p50', 'short_tails', 'short_at_budget', 'tail_found', 'feed_listed', 'misses', 'feed_after_tail_s_p50', 'feed_after_tail_s_max',
   'publishes', 'build_age_s_p50', 'build_age_s_max', 'cache_age_s_p50', 'cache_age_s_max'] as const;
 type Cell = number | string | null;
 export type SummaryRow = Partial<Record<(typeof COLUMNS)[number], Cell>>;
@@ -17,7 +18,8 @@ const MISS = new Set(['passed', 'feedOnly', 'dropped']);
 const sec = (later: string, earlier: string) => (Date.parse(later) - Date.parse(earlier)) / 1000;
 
 class Acc {
-  polls = 0; failed = 0; notSent = 0; requests = 0; bytes = 0; short = 0; found = 0; listed = 0; misses = 0; publishes = 0;
+  from = ''; to = ''; polls = 0; failed = 0; notSent = 0; requests = 0; bytes = 0; short = 0; shortBudget = 0;
+  bBehind: number[] = []; aBehind: number[] = []; found = 0; listed = 0; misses = 0; publishes = 0;
   behindS: number[] = []; behindBlocks: number[] = []; feedAfter: number[] = []; buildAge: number[] = []; cacheAge: number[] = [];
 }
 const q = (xs: number[], f: number) => { const v = percentile(xs, f); return v === null ? null : Math.round(v); };
@@ -35,7 +37,7 @@ export function summarize(lines: any[]): SummaryRow[] {
   let prev: Record<string, string | null> = {};
   for (const l of lines) {
     const t: string = l.t;
-    both(t, 'poll', a => { a.polls++; a.requests += l.req ?? 0; a.bytes += l.bytes ?? 0; if (l.crash) a.failed++; });
+    both(t, 'poll', a => { a.from ||= t; a.to = t; a.polls++; a.requests += l.req ?? 0; a.bytes += l.bytes ?? 0; if (l.crash) a.failed++; });
     for (const [what, host, msg] of (l.fail ?? []) as string[][]) {
       const sent = !msg!.startsWith('not sent');
       const chain = what!.split(':')[0]!;
@@ -43,8 +45,8 @@ export function summarize(lines: any[]): SummaryRow[] {
       for (const s of sources) both(t, s, a => { if (sent) a.failed++; else a.notSent++; });
     }
     if (!l.chains) continue;
-    // Build age of the manifest jsDelivr served this poll, on both hosts.
-    const jm = l.feed?.jsdManifest;
+    // Build age of the mainnet manifest jsDelivr served this poll, and of the build at the same path on raw GitHub.
+    const jm = l.feed?.jsdManifest?.chain === 'sepolia' ? null : l.feed?.jsdManifest;
     for (const [source, v, buildAt, age] of [
       ['raw', l.feed?.raw, jm && l.chains[jm.chain]?.[jm.feed]?.[1], l.feed?.raw?.['source-age']],
       ['jsd', l.feed?.jsd, jm?.builtAt, l.feed?.jsd?.age],
@@ -63,10 +65,13 @@ export function summarize(lines: any[]): SummaryRow[] {
       // v1 lines carry the tail as [lo, hi, req, bytes, ms, n, bad, span].
       const [req, bytes, short] = Array.isArray(tail) ? [tail[2], tail[3], tail[0] !== c.agreed + 1]
         : tail ? [tail.req, tail.bytes, tail.lo !== tail.want[0]] : [0, 0, false];
+      const budget = short && (l.fail ?? []).some((f: string[]) => f[0]!.startsWith(`${chain}:tail`) && f[2] === 'not sent: budget');
+      const gap = c.a && c.b ? c.a[0] - c.b[0] : 0;
       for (const s of [chain, ...(chain === 'sepolia' ? [] : ['mainnets'])]) both(t, s, a => {
         if (c.behind) { a.behindBlocks.push(c.behind[0]); if (c.behind[1] !== null) a.behindS.push(c.behind[1]); }
         if (s === 'mainnets') return;
-        a.polls++; a.requests += req; a.bytes += bytes; if (short) a.short++;
+        a.polls++; a.requests += req; a.bytes += bytes; if (short) a.short++; if (budget) a.shortBudget++;
+        if (gap > 0) a.bBehind.push(gap); if (gap < 0) a.aBehind.push(-gap);
       });
     }
     for (const e of l.events ?? []) {
@@ -85,11 +90,14 @@ export function summarize(lines: any[]): SummaryRow[] {
     if (!a) return [];
     const feedSide = source === 'raw' || source === 'jsd', chain = CHAINS.includes(source);
     const row: SummaryRow = { day, source };
+    if (source === 'poll') Object.assign(row, { from: a.from, to: a.to });
     if (source !== 'mainnets') Object.assign(row, { polls: a.polls, failed: a.failed, not_sent: a.notSent });
     if (source === 'poll' || chain) Object.assign(row, { requests: a.requests, bytes: a.bytes });
-    if (!feedSide && source !== 'poll') Object.assign(row, { behind_s_p50: q(a.behindS, 0.5), behind_s_p90: q(a.behindS, 0.9), behind_s_max: max(a.behindS),
-      behind_blocks_p50: q(a.behindBlocks, 0.5), behind_blocks_max: max(a.behindBlocks) });
-    if (chain) Object.assign(row, { short_tails: a.short, tail_found: a.found, feed_listed: a.listed, misses: a.misses,
+    if (!feedSide && source !== 'poll') Object.assign(row, { behind_s_p50: q(a.behindS, 0.5), behind_s_p90: q(a.behindS, 0.9), behind_s_max: max(a.behindS) });
+    // Block counts only per chain: block times differ.
+    if (chain) Object.assign(row, { behind_blocks_p50: q(a.behindBlocks, 0.5), behind_blocks_max: max(a.behindBlocks),
+      b_behind_polls: a.bBehind.length, b_behind_blocks_p50: q(a.bBehind, 0.5), a_behind_polls: a.aBehind.length, a_behind_blocks_p50: q(a.aBehind, 0.5),
+      short_tails: a.short, short_at_budget: a.shortBudget, tail_found: a.found, feed_listed: a.listed, misses: a.misses,
       feed_after_tail_s_p50: q(a.feedAfter, 0.5), feed_after_tail_s_max: max(a.feedAfter) });
     if (feedSide) Object.assign(row, { publishes: a.publishes, build_age_s_p50: q(a.buildAge, 0.5), build_age_s_max: max(a.buildAge),
       cache_age_s_p50: q(a.cacheAge, 0.5), cache_age_s_max: max(a.cacheAge) });

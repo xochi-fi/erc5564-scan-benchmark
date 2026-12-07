@@ -22,7 +22,7 @@ Benchmark your device: [run it](https://xochi-fi.github.io/erc5564-scan-benchmar
 7. Stealth-address gas adds under two cents over a token transfer; 33 of 55 spends link to a known address ([stealth gas](docs/stealth-gas.md)).
 8. Seed-only restore reads both feeds in 65 GETs; unannounced tokens need a log rescan, 93,144 requests for the oldest Base address ([seed recovery](docs/seed-recovery.md)).
 9. Replayed SDK lookup of a name with no entry: 7 requests in 7 round trips; its five chains batched: 6 in 2 ([name lookup](docs/name-lookup.md)).
-10. The published feed trailed mainnet heads by a median 9.0 h over a live week ([freshness](docs/freshness.md#live-week)).
+10. The feeds' agreed block trailed mainnet heads by a median 9.0 h over a live week ([freshness](docs/freshness.md#live-week)).
 <!-- /generated:findings -->
 
 ![Outcome per strategy, fault and endpoint](docs/figures/outcome-matrix.svg)

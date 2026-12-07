@@ -670,7 +670,7 @@ export function findings(): string[] {
     `Stealth-address gas adds ${w.usd < 0.02 ? 'under two cents' : `$${w.usd.toFixed(4)}`} over a token transfer; ${spends.filter(r => r.link).length} of ${spends.length} spends link to a known address ([stealth gas](docs/stealth-gas.md)).`,
     `Seed-only restore reads both feeds in ${fixed(seed.reduce((n, c) => n + c.feed.requests, 0), 0)} GETs; unannounced tokens need a log rescan, ${fixed(seedRescan().requests, 0)} requests for the oldest Base address ([seed recovery](docs/seed-recovery.md)).`,
     nameFinding(),
-    `The published feed trailed mainnet heads by a median ${hours(liveBehind())} over a live week ([freshness](docs/freshness.md#live-week)).`,
+    `The feeds' agreed block trailed mainnet heads by a median ${hours(liveBehind())} over a live week ([freshness](docs/freshness.md#live-week)).`,
   ];
 }
 /** Finding 9: the replayed SDK sequence for a name with no entry against its five chains batched, both measured on the SDK's endpoints. */
@@ -833,18 +833,20 @@ function liveTail() {
   const rows = Object.keys(CHAIN_LABELS).map(c => live('week', c)), misses = rows.reduce((n, r) => n + r.misses!, 0);
   return `over a live week an RPC tail from its last block ${misses ? `disagreed with the feed on ${n0(misses)} announcements` : 'saw every announcement the feed later listed'}`;
 }
+const lower = (polls: number, p50: number | null) => (polls ? `${n0(polls)} (${n0(p50!)})` : '0');
+const LIVE_CHAINS = (): Record<string, any>[] => Object.keys(CHAIN_LABELS).map(c => ({ chain: c, ...live('week', c) }));
 function liveTable() {
-  return table(['Chain', 'Feed behind head, p50 [p90, max]', 'Seen in tail / listed by feed', 'Listed after tail, p50 [max]', 'Misses', 'Short tails', 'RPC failed / not sent'],
-    ['l', 'r', 'r', 'r', 'r', 'r', 'r'],
+  return table(['Chain', 'Agreed block behind head, p50 [p90, max]', 'Polls with B / A lower (p50 blocks)', 'Seen in tail / listed by feed', 'Listed after tail, p50 [max]', 'Misses', 'Short tails', 'RPC failed / not sent'],
+    ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
     Object.keys(CHAIN_LABELS).map(c => {
       const r = live('week', c);
-      return [CHAIN_LABELS[c]!, pct(r, 'behind_s'), `${n0(r.tail_found!)} / ${n0(r.feed_listed!)}`, pct(r, 'feed_after_tail_s'), n0(r.misses!), n0(r.short_tails!),
+      return [CHAIN_LABELS[c]!, pct(r, 'behind_s'), `${lower(r.b_behind_polls!, r.b_behind_blocks_p50!)} / ${lower(r.a_behind_polls!, r.a_behind_blocks_p50!)}`, `${n0(r.tail_found!)} / ${n0(r.feed_listed!)}`, pct(r, 'feed_after_tail_s'), n0(r.misses!), n0(r.short_tails!),
         `${n0(r.failed!)} / ${n0(r.not_sent!)}`];
     }));
 }
 function liveDaysTable() {
   const days = [...new Set(liveWeek().map(r => r.day))].filter(d => d !== 'week');
-  return table(['Day (UTC)', 'Polls', 'Mainnet feed behind head, p50 [max]', 'Publishes, raw / jsDelivr', 'jsDelivr cache age, p50 [max]', 'Requests failed / not sent'],
+  return table(['Day (UTC)', 'Polls', 'Mainnet agreed block behind head, p50 [max]', 'Publishes, raw / jsDelivr', 'jsDelivr cache age, p50 [max]', 'Requests failed / not sent'],
     ['l', 'r', 'r', 'r', 'r', 'r'],
     days.map(d => {
       const p = live(d, 'poll'), m = live(d, 'mainnets'), raw = live(d, 'raw'), jsd = live(d, 'jsd');
@@ -853,11 +855,15 @@ function liveDaysTable() {
     }));
 }
 function liveFacts() {
-  const p = live('week', 'poll'), raw = live('week', 'raw'), jsd = live('week', 'jsd');
-  const days = liveWeek().filter(r => r.source === 'poll' && r.day !== 'week').map(r => r.day);
+  const p = live('week', 'poll'), raw = live('week', 'raw'), jsd = live('week', 'jsd'), chains = LIVE_CHAINS();
+  // A feed that is the lower one in most polls, by more than half the agreed block's lag to head.
+  const held = chains.flatMap(r => (['b', 'a'] as const).filter(f => r[`${f}_behind_polls`]! * 2 > r.polls! && r[`${f}_behind_blocks_p50`]! * 2 > r.behind_blocks_p50!)
+    .map(f => ({ ...r, f, other: f === 'b' ? 'A' : 'B' }) as Record<string, any>));
+  const short = chains.reduce((n, r) => n + r.short_tails!, 0), budget = chains.reduce((n, r) => n + r.short_at_budget!, 0);
   return [
-    `- ${n0(p.polls!)} polls every 10 min, ${days[0]} to ${days.at(-1)}, from one host ([pacing](../METHODS.md#live-rpc), [daily rows](../data/freshness/live-week.csv)). A poll averaged ${n0(p.requests! / p.polls!)} requests and ${fixed(p.bytes! / p.polls! / 1e3, 0)} kB.`,
-    `- The manifest jsDelivr served was built ${hm(jsd.build_age_s_p50!)} before the poll at p50, against ${hm(raw.build_age_s_p50!)} for the same manifest on raw GitHub. "Seen in tail" leaves out the first poll, which found announcements already waiting. A short tail stopped before the feed's block at the ${MAX_REQUESTS}-request budget or a failed endpoint; the next poll starts again from the feed's block.`,
+    `- The agreed block is the lower of feeds A and B. ${held.map(r => `${CHAIN_LABELS[r.chain]}'s was feed ${r.f.toUpperCase()}'s in ${n0(r[`${r.f}_behind_polls`]!)} of ${n0(r.polls!)} polls, ${n0(r[`${r.f}_behind_blocks_p50`]!)} blocks below feed ${r.other} at p50, more than its ${n0(r.behind_blocks_p50!)}-block p50 lag to head: the ${CHAIN_LABELS[r.chain]} row measures feed ${r.f.toUpperCase()}.`).join(' ')}`.trim(),
+    `- ${n0(p.polls!)} polls every 10 min, ${utc(p.from as string)} to ${utc(p.to as string)}, from one host ([pacing](../METHODS.md#live-rpc), [daily rows](../data/freshness/live-week.csv)). A poll averaged ${n0(p.requests! / p.polls!)} requests and ${fixed(p.bytes! / p.polls! / 1e3, 0)} kB.`,
+    `- The mainnet manifest jsDelivr served was built ${hm(jsd.build_age_s_p50!)} before the poll at p50; the same path on raw GitHub held a newer build, ${hm(raw.build_age_s_p50!)} old. "Seen in tail" leaves out the first poll, which found announcements already waiting. ${budget === short ? `Every short tail stopped at the ${MAX_REQUESTS}-request budget` : `${n0(budget)} of ${n0(short)} short tails stopped at the ${MAX_REQUESTS}-request budget, the rest at a failed endpoint`} before reaching the feed's block; the next poll started again from there.`,
   ].join('\n');
 }
 

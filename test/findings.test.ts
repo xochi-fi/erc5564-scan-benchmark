@@ -196,7 +196,7 @@ describe('README findings', () => {
   test('10 live week: pooled mainnet p50 from the daily summary', () => {
     const [head, ...rows] = readFileSync('data/freshness/live-week.csv', 'utf8').trim().split('\n').map(l => l.split(','));
     const row = rows.find(r => r[0] === 'week' && r[1] === 'mainnets')!;
-    expect(finding(10)).toBe(`The published feed trailed mainnet heads by a median ${(Number(row[head!.indexOf('behind_s_p50')]) / 3600).toFixed(1)} h over a live week ([freshness](docs/freshness.md#live-week)).`);
+    expect(finding(10)).toBe(`The feeds' agreed block trailed mainnet heads by a median ${(Number(row[head!.indexOf('behind_s_p50')]) / 3600).toFixed(1)} h over a live week ([freshness](docs/freshness.md#live-week)).`);
   });
 
   test('decision line: the feed ran hours behind; figures and dates on the freshness page', () => {
@@ -206,8 +206,8 @@ describe('README findings', () => {
     expect(Math.max(...cycleEnds())).toBe(Math.max(...cycles));
     expect(readme).toContain(`The published feed ran ${Math.max(...cycles) >= 3600 ? 'hours' : 'minutes'} behind head`);
     const week = readFileSync('data/freshness/live-week.csv', 'utf8').trim().split('\n').map(l => l.split(','));
-    const misses = week.filter(r => r[0] === 'week' && Object.keys(CHAIN_LABELS).includes(r[1]!)).reduce((n, r) => n + Number(r[15]), 0);
-    expect(week[0]![15]).toBe('misses');
+    const m = week[0]!.indexOf('misses');
+    const misses = week.filter(r => r[0] === 'week' && Object.keys(CHAIN_LABELS).includes(r[1]!)).reduce((n, r) => n + Number(r[m]), 0);
     expect(readme).toContain(misses ? `disagreed with the feed on ${misses} announcements` : 'saw every announcement the feed later listed');
     expect(rendered.get('docs/freshness.md')!).toContain(`just before the next commit`);
   });

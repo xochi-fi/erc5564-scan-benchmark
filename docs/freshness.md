@@ -34,19 +34,19 @@ bun run freshness:live-summary --dir results/freshness-live
 Each poll read both feeds from raw GitHub, then ran an RPC tail from their agreed block to head. A miss is an announcement only one side listed, or one the tail lost to a reorg.
 
 <!-- generated:freshness-live -->
-| Chain | Feed behind head, p50 [p90, max] | Seen in tail / listed by feed | Listed after tail, p50 [max] | Misses | Short tails | RPC failed / not sent |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Ethereum | 8.8 h [20.7 h, 29.1 h] | 12 / 12 | 9.5 h [13.5 h] | 0 | 0 | 1 / 0 |
-| Base | 10.0 h [20.9 h, 29.3 h] | 20 / 20 | 10.5 h [14.8 h] | 0 | 76 | 0 / 76 |
-| Arbitrum One | 8.8 h [20.7 h, 29.2 h] | 0 / 0 | - [-] | 0 | 0 | 0 / 0 |
-| OP Mainnet | 8.9 h [20.8 h, 29.3 h] | 0 / 0 | - [-] | 0 | 0 | 0 / 0 |
-| Gnosis | 9.4 h [21.6 h, 28.9 h] | 0 / 0 | - [-] | 0 | 0 | 2 / 0 |
-| Polygon PoS | 8.5 h [20.5 h, 28.9 h] | 0 / 0 | - [-] | 0 | 36 | 65 / 36 |
-| Sepolia | 90.9 h [158.3 h, 175.1 h] | 92 / 99 | 13.0 h [112.3 h] | 0 | 0 | 0 / 0 |
+| Chain | Agreed block behind head, p50 [p90, max] | Polls with B / A lower (p50 blocks) | Seen in tail / listed by feed | Listed after tail, p50 [max] | Misses | Short tails | RPC failed / not sent |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ethereum | 8.8 h [20.7 h, 29.1 h] | 0 / 0 | 12 / 12 | 9.5 h [13.5 h] | 0 | 0 | 1 / 0 |
+| Base | 10.0 h [20.9 h, 29.3 h] | 78 (72,788) / 247 (2,048) | 20 / 20 | 10.5 h [14.8 h] | 0 | 76 | 0 / 76 |
+| Arbitrum One | 8.8 h [20.7 h, 29.2 h] | 0 / 0 | 0 / 0 | - [-] | 0 | 0 | 0 / 0 |
+| OP Mainnet | 8.9 h [20.8 h, 29.3 h] | 215 (164) / 171 (125) | 0 / 0 | - [-] | 0 | 0 | 0 / 0 |
+| Gnosis | 9.4 h [21.6 h, 28.9 h] | 0 / 65 (9,263) | 0 / 0 | - [-] | 0 | 0 | 2 / 0 |
+| Polygon PoS | 8.5 h [20.5 h, 28.9 h] | 245 (1) / 515 (3) | 0 / 0 | - [-] | 0 | 36 | 65 / 36 |
+| Sepolia | 90.9 h [158.3 h, 175.1 h] | 848 (27,316) / 0 | 92 / 99 | 13.0 h [112.3 h] | 0 | 0 | 0 / 0 |
 <!-- /generated:freshness-live -->
 
 <!-- generated:freshness-live-days -->
-| Day (UTC) | Polls | Mainnet feed behind head, p50 [max] | Publishes, raw / jsDelivr | jsDelivr cache age, p50 [max] | Requests failed / not sent |
+| Day (UTC) | Polls | Mainnet agreed block behind head, p50 [max] | Publishes, raw / jsDelivr | jsDelivr cache age, p50 [max] | Requests failed / not sent |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2026-11-29 | 14 | 2.7 h [16.4 h] | 0 / 0 | 58.5 min [2.1 h] | 0 / 0 |
 | 2026-11-30 | 144 | 8.4 h [24.9 h] | 1 / 1 | 6.1 h [12.0 h] | 1 / 1 |
@@ -59,6 +59,7 @@ Each poll read both feeds from raw GitHub, then ran an RPC tail from their agree
 <!-- /generated:freshness-live-days -->
 
 <!-- generated:freshness-live-facts -->
-- 1,010 polls every 10 min, 2026-11-29 to 2026-12-06, from one host ([pacing](../METHODS.md#live-rpc), [daily rows](../data/freshness/live-week.csv)). A poll averaged 41 requests and 581 kB.
-- The manifest jsDelivr served was built 15.5 h before the poll at p50, against 9.0 h for the same manifest on raw GitHub. "Seen in tail" leaves out the first poll, which found announcements already waiting. A short tail stopped before the feed's block at the 45-request budget or a failed endpoint; the next poll starts again from the feed's block.
+- The agreed block is the lower of feeds A and B. Sepolia's was feed B's in 848 of 1,010 polls, 27,316 blocks below feed A at p50, more than its 25,490-block p50 lag to head: the Sepolia row measures feed B.
+- 1,010 polls every 10 min, 2026-11-29 21:47 UTC to 2026-12-06 21:50 UTC, from one host ([pacing](../METHODS.md#live-rpc), [daily rows](../data/freshness/live-week.csv)). A poll averaged 41 requests and 581 kB.
+- The mainnet manifest jsDelivr served was built 14.9 h before the poll at p50; the same path on raw GitHub held a newer build, 8.6 h old. "Seen in tail" leaves out the first poll, which found announcements already waiting. Every short tail stopped at the 45-request budget before reaching the feed's block; the next poll started again from there.
 <!-- /generated:freshness-live-facts -->

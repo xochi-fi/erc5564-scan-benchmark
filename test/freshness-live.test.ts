@@ -222,12 +222,14 @@ describe('files', () => {
     expect(readSync(join(dir, path), 'utf8')).toBe('{"r":[]}');
   });
 
-  test('the freshness page and METHODS give the summary first and last days', async () => {
+  test('the freshness page and METHODS give the summary first and last poll times', async () => {
     const { renderTables } = await import('../src/figures/tables.ts');
-    const days = (await readFile('data/freshness/live-week.csv', 'utf8')).trim().split('\n').slice(1).map(l => l.split(',')[0]!).filter(d => d !== 'week');
-    expect(renderTables().get('docs/freshness.md')!).toContain(`polls every 10 min, ${days[0]} to ${days.at(-1)}`);
+    const [head, ...rows] = (await readFile('data/freshness/live-week.csv', 'utf8')).trim().split('\n').map(l => l.split(','));
+    const week = rows.find(r => r[0] === 'week' && r[1] === 'poll')!, at = (k: string) => week[head!.indexOf(k)]!;
+    const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`, z = (iso: string) => `${iso.slice(0, 16)}Z`;
+    expect(renderTables().get('docs/freshness.md')!).toContain(`polls every 10 min, ${utc(at('from'))} to ${utc(at('to'))}`);
     const row = (await readFile('METHODS.md', 'utf8')).split('\n').find(l => l.startsWith('| Live freshness |'))!;
-    expect(row).toContain(`from ${days[0]}T21:47Z to ${days.at(-1)}T21:50Z`);
+    expect(row).toContain(`from ${z(at('from'))} to ${z(at('to'))}`);
   });
 });
 
@@ -254,10 +256,10 @@ describe('freshness:live-summary', () => {
   });
 
   test('failures by source, tails, events without poll-1 arrivals, publishes and ages', () => {
-    expect(get('2026-12-02', 'poll')).toMatchObject({ polls: 2, failed: 1, not_sent: 1, requests: 20, bytes: 200 });
-    expect(get('week', 'base')).toMatchObject({ polls: 3, failed: 1, not_sent: 0, requests: 4, bytes: 144, short_tails: 1, behind_s_p50: 3600, behind_s_max: 7200,
+    expect(get('2026-12-02', 'poll')).toMatchObject({ from: '2026-12-02T01:00:00Z', to: '2026-12-02T02:00:00Z', polls: 2, failed: 1, not_sent: 1, requests: 20, bytes: 200 });
+    expect(get('week', 'base')).toMatchObject({ polls: 3, failed: 1, not_sent: 0, requests: 4, bytes: 144, short_tails: 1, short_at_budget: 0, b_behind_polls: 0, a_behind_polls: 0, behind_s_p50: 3600, behind_s_max: 7200,
       behind_blocks_max: 20, tail_found: 1, feed_listed: 2, misses: 1, feed_after_tail_s_p50: 3600, feed_after_tail_s_max: 3600 });
-    expect(get('week', 'mainnets')).toEqual({ day: 'week', source: 'mainnets', behind_s_p50: 3600, behind_s_p90: 7200, behind_s_max: 7200, behind_blocks_p50: 10, behind_blocks_max: 20 });
+    expect(get('week', 'mainnets')).toEqual({ day: 'week', source: 'mainnets', behind_s_p50: 3600, behind_s_p90: 7200, behind_s_max: 7200 });
     expect(get('week', 'raw')).toMatchObject({ publishes: 1, build_age_s_max: 93600, cache_age_s_max: 0 });
     expect(get('week', 'jsd')).toMatchObject({ publishes: 0, cache_age_s_p50: 60 });
   });

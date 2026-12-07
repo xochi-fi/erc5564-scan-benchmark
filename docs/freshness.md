@@ -61,5 +61,5 @@ Each poll read both feeds from raw GitHub, then ran an RPC tail from their agree
 <!-- generated:freshness-live-facts -->
 - The agreed block is the lower of feeds A and B. Sepolia's was feed B's in 848 of 1,010 polls, 27,316 blocks below feed A at p50, more than its 25,490-block p50 lag to head: the Sepolia row measures feed B.
 - 1,010 polls every 10 min, 2026-11-29 21:47 UTC to 2026-12-06 21:50 UTC, from one host ([pacing](../METHODS.md#live-rpc), [daily rows](../data/freshness/live-week.csv)). A poll averaged 41 requests and 581 kB.
-- The mainnet manifest jsDelivr served was built 14.9 h before the poll at p50; the same path on raw GitHub held a newer build, 8.6 h old. "Seen in tail" leaves out the first poll, which found announcements already waiting. Every short tail stopped at the 45-request budget before reaching the feed's block; the next poll started again from there.
+- The mainnet manifest jsDelivr served was built 14.9 h before the poll at p50; the same path on raw GitHub held the same or a newer build, 8.6 h old at p50 (newer in 303 of 864 polls). "Seen in tail" leaves out the first poll, which found announcements already waiting. Every short tail stopped at the 45-request budget before reaching the feed's block; the next poll started again from there.
 <!-- /generated:freshness-live-facts -->

@@ -8,7 +8,7 @@ import { FEED_CHAINS } from '../feed/format.ts';
 
 export const COLUMNS = ['day', 'source', 'from', 'to', 'polls', 'failed', 'not_sent', 'requests', 'bytes', 'behind_s_p50', 'behind_s_p90', 'behind_s_max',
   'behind_blocks_p50', 'behind_blocks_max', 'b_behind_polls', 'b_behind_blocks_p50', 'a_behind_polls', 'a_behind_blocks_p50', 'short_tails', 'short_at_budget', 'tail_found', 'feed_listed', 'misses', 'feed_after_tail_s_p50', 'feed_after_tail_s_max',
-  'publishes', 'build_age_s_p50', 'build_age_s_max', 'cache_age_s_p50', 'cache_age_s_max'] as const;
+  'publishes', 'build_pairs', 'newer_builds', 'build_age_s_p50', 'build_age_s_max', 'cache_age_s_p50', 'cache_age_s_max'] as const;
 type Cell = number | string | null;
 export type SummaryRow = Partial<Record<(typeof COLUMNS)[number], Cell>>;
 
@@ -18,7 +18,7 @@ const MISS = new Set(['passed', 'feedOnly', 'dropped']);
 const sec = (later: string, earlier: string) => (Date.parse(later) - Date.parse(earlier)) / 1000;
 
 class Acc {
-  from = ''; to = ''; polls = 0; failed = 0; notSent = 0; requests = 0; bytes = 0; short = 0; shortBudget = 0;
+  from = ''; to = ''; pairs = 0; newer = 0; polls = 0; failed = 0; notSent = 0; requests = 0; bytes = 0; short = 0; shortBudget = 0;
   bBehind: number[] = []; aBehind: number[] = []; found = 0; listed = 0; misses = 0; publishes = 0;
   behindS: number[] = []; behindBlocks: number[] = []; feedAfter: number[] = []; buildAge: number[] = []; cacheAge: number[] = [];
 }
@@ -60,6 +60,8 @@ export function summarize(lines: any[]): SummaryRow[] {
       });
       if (v.sha) prev = { ...prev, [source]: v.sha };
     }
+    const rawAt = jm && l.chains[jm.chain]?.[jm.feed]?.[1];
+    if (rawAt && jm.builtAt) both(t, 'raw', a => { a.pairs++; if (Date.parse(rawAt) > Date.parse(jm.builtAt)) a.newer++; });
     for (const [chain, c] of Object.entries(l.chains as Record<string, any>)) {
       const tail = c.tail;
       // v1 lines carry the tail as [lo, hi, req, bytes, ms, n, bad, span].
@@ -99,6 +101,7 @@ export function summarize(lines: any[]): SummaryRow[] {
       b_behind_polls: a.bBehind.length, b_behind_blocks_p50: q(a.bBehind, 0.5), a_behind_polls: a.aBehind.length, a_behind_blocks_p50: q(a.aBehind, 0.5),
       short_tails: a.short, short_at_budget: a.shortBudget, tail_found: a.found, feed_listed: a.listed, misses: a.misses,
       feed_after_tail_s_p50: q(a.feedAfter, 0.5), feed_after_tail_s_max: max(a.feedAfter) });
+    if (source === 'raw') Object.assign(row, { build_pairs: a.pairs, newer_builds: a.newer });
     if (feedSide) Object.assign(row, { publishes: a.publishes, build_age_s_p50: q(a.buildAge, 0.5), build_age_s_max: max(a.buildAge),
       cache_age_s_p50: q(a.cacheAge, 0.5), cache_age_s_max: max(a.cacheAge) });
     return [row];

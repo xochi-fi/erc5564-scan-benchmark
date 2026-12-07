@@ -260,7 +260,7 @@ describe('freshness:live-summary', () => {
     expect(get('week', 'base')).toMatchObject({ polls: 3, failed: 1, not_sent: 0, requests: 4, bytes: 144, short_tails: 1, short_at_budget: 0, b_behind_polls: 0, a_behind_polls: 0, behind_s_p50: 3600, behind_s_max: 7200,
       behind_blocks_max: 20, tail_found: 1, feed_listed: 2, misses: 1, feed_after_tail_s_p50: 3600, feed_after_tail_s_max: 3600 });
     expect(get('week', 'mainnets')).toEqual({ day: 'week', source: 'mainnets', behind_s_p50: 3600, behind_s_p90: 7200, behind_s_max: 7200 });
-    expect(get('week', 'raw')).toMatchObject({ publishes: 1, build_age_s_max: 93600, cache_age_s_max: 0 });
+    expect(get('week', 'raw')).toMatchObject({ build_pairs: 3, newer_builds: 0, publishes: 1, build_age_s_max: 93600, cache_age_s_max: 0 });
     expect(get('week', 'jsd')).toMatchObject({ publishes: 0, cache_age_s_p50: 60 });
   });
 });

@@ -11,6 +11,7 @@ Home paths are shown as `~` ([hosts](../METHODS.md#hosts-and-software), [names](
 | [rpc-recovery/](rpc-recovery/) | [RPC recovery](../docs/rpc-recovery.md): live and loopback captures and the reference |
 | [spam-cost/](spam-cost/) | [Spam cost](../docs/spam-cost.md): per-chain gas, fee and price inputs |
 | [stealth-gas/](stealth-gas/) | [Stealth gas](../docs/stealth-gas.md): per-chain gas, spend counts per route and linkage rule (no addresses) and the block times of their heads, Umbra token and ETH summaries and the live Sepolia runs |
+| [umbra-cost/](umbra-cost/) | [Umbra cost](../docs/umbra-cost.md): per transaction, the newest Umbra sends and withdrawals and ERC-5564 announcements per chain (gas, fee, calldata and event bytes, relayer fee; no addresses), gas price, toll and Chainlink prices on the run day |
 | [omission-cause/](omission-cause/) | [Omission cause](../docs/omission-cause.md): per-chain query answers |
 | [freshness/](freshness/) | [Freshness](../docs/freshness.md): per-chain header samples, the published feed's lag and the live week's daily rows |
 | [device-bench/](device-bench/) | [Device bench](../docs/device-bench.md): accepted submissions; `proxy/`, Cortex-A76 runs in Bun and Hermes |

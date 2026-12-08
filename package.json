@@ -45,6 +45,7 @@
     "stealth-gas:sepolia": "bun run src/stealth-gas/sepolia.ts",
     "stealth-gas:umbra-history": "bun run src/stealth-gas/umbra-history.ts",
     "stealth-gas:umbra-eth": "bun run src/stealth-gas/umbra-eth.ts",
+    "umbra-cost": "bun run src/umbra-cost/run.ts",
     "omission-cause": "bun run src/omission-cause/run.ts",
     "freshness": "bun run src/freshness/run.ts",
     "freshness:publish-lag": "bun run src/freshness/publish-lag.ts",

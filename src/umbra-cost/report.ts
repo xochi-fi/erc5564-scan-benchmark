@@ -1,5 +1,5 @@
 // Tables for docs/umbra-cost.md, from data/umbra-cost/*.json and the plain-transfer gas in data/stealth-gas/<chain>.json.
-// Every fee is repriced at the run's gas price (median of the last 1,024 blocks) and today's OP-stack L1 fee for that
+// Every fee is repriced at the run's gas price (median of the last 1,024 blocks) and the run day's OP-stack L1 fee for that
 // calldata, so rows from different weeks compare; Chainlink ETH and POL prices from the same run.
 import { existsSync, readFileSync } from 'node:fs';
 import { median } from '../shared/stats.ts';
@@ -67,28 +67,29 @@ export function stats(run: Run) {
   const feeRows = relayedRows.filter(r => r.sponsorFee && STABLE.test(r.sponsorFee.symbol));
   const relayerFee = { usd: med(feeRows.map(r => r.sponsorFee!.amount)), n: feeRows.length };
   const markup = med(feeRows.map(r => r.sponsorFee!.amount - p.per(r).fee));
-  const announce = medCost(pick(run, 'erc5564-announce', r => r.via === 'announcer').map(p.per));
-  const oneCall = medCost(pick(run, 'erc5564-announce', r => r.via === 'contract').map(p.per));
+  const announce = (asset: 'eth' | 'token') => medCost(pick(run, 'erc5564-announce', r => r.via === 'announcer' && (asset === 'eth' ? r.asset === 'eth' : r.asset !== 'eth')).map(p.per));
+  const oneCall = (asset: 'eth' | 'token') => medCost(pick(run, 'erc5564-announce', r => r.via === 'contract' && (asset === 'eth' ? r.asset === 'eth' : r.asset !== 'eth')).map(p.per));
+  const oneCallEth = oneCall('eth'), oneCallToken = oneCall('token'), announceEth = announce('eth'), announceToken = announce('token');
   const ethT = p.plain('ethTransfer'), tokenT = p.plain('erc20Transfer');
-  const ercEth = { ...add(announce, ethT), n: announce.n }, ercToken = { ...add(announce, tokenT), n: announce.n };
+  const ercEth = { ...add(announceEth, ethT), n: announceEth.n }, ercToken = { ...add(announceToken, tokenT), n: announceToken.n };
   const fundedSpend = add(ethT, tokenT);
   const umbraTrip = { usd: umbraToken.fee + p.toll + relayerFee.usd, n: Math.min(umbraToken.n, relayerFee.n) };
-  const ercTrip = { usd: ercToken.fee + fundedSpend.fee, n: announce.n };
-  const tokenGas = { umbra: umbraToken.gas + relayed.gas, erc: ercToken.gas + fundedSpend.gas, n: Math.min(umbraToken.n, relayed.n, announce.n) };
-  return { run, p, umbraEth, umbraToken, relayed, relayerFee, markup, announce, oneCall, ercEth, ercToken, fundedSpend, umbraTrip, ercTrip, tokenGas,
-    ethGap: { gas: umbraEth.gas - ercEth.gas, n: Math.min(umbraEth.n, announce.n) } };
+  const ercTrip = { usd: ercToken.fee + fundedSpend.fee, n: ercToken.n };
+  const tokenGas = { umbra: umbraToken.gas + relayed.gas, erc: ercToken.gas + fundedSpend.gas, n: Math.min(umbraToken.n, relayed.n, ercToken.n) };
+  return { run, p, umbraEth, umbraToken, relayed, relayerFee, markup, oneCallEth, oneCallToken, ercEth, ercToken, fundedSpend, umbraTrip, ercTrip, tokenGas,
+    ethGap: { gas: umbraEth.gas - ercEth.gas, n: Math.min(umbraEth.n, ercEth.n) } };
 }
 const all = () => runs().map(stats);
 const ok = (count: number) => count >= MIN_N;
 const cost = (c: Cost & { n: number }) => (c.n === 0 ? '-' : `${fixed(c.gas, 0)}, ${usd(c.fee)} ${n(c.n)}`);
 
-/** Main table: one payment's cost per route, chain by chain, at today's gas price. */
+/** Main table: one payment's cost per route, chain by chain, at the run day's gas price. */
 export function costTable() {
-  return table(['Chain', 'Gas price now', 'Umbra send, ETH', 'Umbra send, token', 'Umbra toll', 'Umbra withdraw, relayed', 'Relayer fee charged (stablecoins)',
-    'ERC-5564 announce + ETH transfer', 'ERC-5564 announce + token transfer', 'ERC-5564 send in one contract call', 'ERC-5564 token spend, funded'],
-  ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
+  return table(['Chain', 'Gas price, run day', 'Umbra send, ETH', 'Umbra send, token', 'Umbra toll', 'Umbra withdraw, relayed', 'Relayer fee charged (stablecoins)',
+    'ERC-5564 announce + ETH transfer', 'ERC-5564 announce + token transfer', 'ERC-5564 ETH send in one contract call', 'ERC-5564 token send in one contract call', 'ERC-5564 token spend, funded'],
+  ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
   all().map(s => [LABEL[s.run.chain]!, `${fixed(s.p.gasPrice / 1e9, 4)} gwei`, cost(s.umbraEth), cost(s.umbraToken), usd(s.p.toll), cost(s.relayed),
-    s.relayerFee.n ? `${usd(s.relayerFee.usd)} ${n(s.relayerFee.n)}` : '-', cost(s.ercEth), cost(s.ercToken), cost(s.oneCall),
+    s.relayerFee.n ? `${usd(s.relayerFee.usd)} ${n(s.relayerFee.n)}` : '-', cost(s.ercEth), cost(s.ercToken), cost(s.oneCallEth), cost(s.oneCallToken),
     `${fixed(s.fundedSpend.gas, 0)}, ${usd(s.fundedSpend.fee)}`]));
 }
 
@@ -120,7 +121,7 @@ export function answer() {
     `Gas does not explain the price gap. Umbra's one-call ETH send uses ${range(eth.map(s => s.ethGap.gas), k)} more gas than an ERC-5564 announce plus a separate ETH transfer (${list(eth.map(s => LABEL[s.run.chain]!))}),`,
     `because a contract that sends ETH to an empty address pays the 25,000 new-account charge and a top-level transfer does not.`,
     `For a token payment and its spend, Umbra (send, then a relayed withdrawal) uses ${tokenDiff(token.map(s => s.tokenGas.umbra / s.tokenGas.erc - 1))} gas than ERC-5564 (announce, transfer, then a funded spend) on ${list(token.map(s => LABEL[s.run.chain]!))}.`,
-    `What users pay differs more than gas: ${list(trip.map(s => `${LABEL[s.run.chain]} ${usd(s.umbraTrip.usd)} through Umbra against ${usd(s.ercTrip.usd)} for ERC-5564 (${ratio(s.umbraTrip.usd / s.ercTrip.usd)})`))}, at today's gas price.`,
+    `What users pay differs more than gas: ${list(trip.map(s => `${LABEL[s.run.chain]} ${usd(s.umbraTrip.usd)} through Umbra against ${usd(s.ercTrip.usd)} for ERC-5564 (${ratio(s.umbraTrip.usd / s.ercTrip.usd)})`))}, at the run day's gas price.`,
     `The difference is Umbra's toll and its relayer's fee, not gas. ${list(small)} lack enough ERC-5564 or Umbra transactions to compare.`,
     `What Umbra offers that ERC-5564 lacks is the in-protocol relayer: the recipient withdraws tokens without holding ETH and without a funding transfer that links the stealth address.`,
   ].join(' ');
@@ -160,14 +161,16 @@ export function why() {
   // Event bytes cost 8 gas each; calldata 16 per non-zero byte and 4 per zero byte.
   const a = g.announce!, u = g.sendEth!;
   const eventGas = (a.event - u.event) * 8, callGas = (a.nonzero - u.nonzero) * 16 + ((a.calldata - a.nonzero) - (u.calldata - u.nonzero)) * 4;
-  const direct = ss.filter(s => ok(s.oneCall.n) && ok(s.announce.n));
+  const direct = ss.filter(s => ok(s.oneCallToken.n) && ok(s.ercToken.n));
+  const escrow = ss.filter(s => ok(s.umbraToken.n) && ok(s.ercToken.n));
+  const sp = (run: Run, kind: Row['kind']) => { const t = run.rows.filter(r => r.kind === kind).map(r => r.time); return `${day(Math.min(...t)).slice(0, 7)} to ${day(Math.max(...t)).slice(0, 7)}`; };
   const relayer = ss.filter(s => ok(s.relayerFee.n));
   return [
     `- One call against two. \`sendEth\` moves ETH from inside a contract, so it pays 9,000 for the value transfer and 25,000 for creating the account, where a second transaction costs 21,000. With tokens, one call saves the second transaction's 21,000 base, but \`sendToken\` spends it on escrow: \`transferFrom\` into Umbra, then a fresh \`tokenPayments\` slot (about 22,100). The withdrawal clears the slot and moves the tokens again.`,
-    `- ERC-5564 sends that a smart account or batcher made in one call cost a median ${fixed(g.oneCall!.gas, 0)} gas per payment (${g.oneCall!.n} transactions), more than a direct announce plus a token transfer: ${list(direct.map(s => `${LABEL[s.run.chain]} ${fixed(s.oneCall.gas, 0)} against ${fixed(s.ercToken.gas, 0)}`))}.`,
+    `- Token sends in one call, gas per payment against a direct announce plus a token transfer. ERC-5564 through a smart account or batcher: ${list(direct.map(s => `${LABEL[s.run.chain]} ${fixed(s.oneCallToken.gas, 0)} against ${fixed(s.ercToken.gas, 0)}`))}. Umbra's \`sendToken\`: ${list(escrow.map(s => `${LABEL[s.run.chain]} ${fixed(s.umbraToken.gas, 0)} against ${fixed(s.ercToken.gas, 0)}`))}.`,
     `- Event and calldata size. Umbra's \`Announcement\` carries ${fixed(u.event, 0)} bytes of data (amount, \`pkx\`, ciphertext) in three topics. A direct ERC-5564 announcement carries a median ${fixed(a.event, 0)}: ABI offsets and lengths, a 33-byte ephemeral key, and metadata that repeats the token and amount the transfer already shows. The extra log bytes cost about ${fixed(eventGas, 0)} gas and the extra calldata about ${fixed(callGas, 0)}.`,
-    `- Toll and relayer. Umbra takes the toll from the send's \`msg.value\`. Its relayer submits \`withdrawTokenOnBehalf\` and keeps \`sponsorFee\` in the token. ${withdrawals.filter(x => x.relayed).length} of the ${withdrawals.length} sampled withdrawals were relayed. Relayer fee against the gas it paid, both repriced to the run day (dates per chain below): ${list(relayer.map(s => `${LABEL[s.run.chain]} ${usd(s.relayerFee.usd)} against ${usd(s.relayed.fee)} (${ratio(s.relayerFee.usd / s.relayed.fee)})`))}.`,
-    `- L1 data fees. On OP Mainnet and Base each transaction's L1 data fee at today's blob price is a median ${usd(med(l1))}, at most ${usd(Math.max(...l1))} over ${l1.length} transactions. A two-transaction ERC-5564 send pays it twice, which does not change the ranking.`,
+    `- Toll and relayer. Umbra takes the toll from the send's \`msg.value\`. Its relayer submits \`withdrawTokenOnBehalf\` and keeps \`sponsorFee\` in the token. ${withdrawals.filter(x => x.relayed).length} of the ${withdrawals.length} sampled withdrawals were relayed. Relayer fee against the gas it paid, the fee as charged and the gas repriced at the run day's gas price: ${list(relayer.map(s => `${LABEL[s.run.chain]} ${usd(s.relayerFee.usd)} against ${usd(s.relayed.fee)} at ${fixed(s.p.gasPrice / 1e9, 4)} gwei (${ratio(s.relayerFee.usd / s.relayed.fee)}; withdrawals ${sp(s.run, 'umbra-withdraw')})`))}.`,
+    `- L1 data fees. On OP Mainnet and Base each transaction's L1 data fee at the run day's blob price is a median ${usd(med(l1))}, at most ${usd(Math.max(...l1))} over ${l1.length} transactions. A two-transaction ERC-5564 send pays it twice, which does not change the ranking.`,
   ].join('\n');
 }
 

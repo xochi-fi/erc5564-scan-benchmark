@@ -6,8 +6,8 @@
  "deployBlock": 219468264,
  "pageBlocks": 1000000,
  "finalized": {
-  "number": 531040745,
-  "hash": "0xd9d21544ed0d8afba6222132016aeaf75ed3e0493969ec21a81e6149e66fd5e7"
+  "number": 531494361,
+  "hash": "0xf90090ee4a265c3e32ea396932351c793620c5a084b3d45572934e535bbb6076"
  },
  "pages": [
   {
@@ -1878,7 +1878,13 @@
   },
   {
    "from": 530468264,
-   "to": 531040745,
+   "to": 531468263,
+   "count": 0,
+   "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
+  },
+  {
+   "from": 531468264,
+   "to": 531494361,
    "count": 0,
    "sha256": "1f6931c925674dba9b7190945a6ee268271c9804dce70a73823092119ab4a106"
   }
@@ -1889,7 +1895,7 @@
    "https://public-arb-mainnet.fastnode.io",
    "https://arb-one.api.pocket.network"
   ],
-  "builtAt": "2026-12-07T08:10:41.685Z",
+  "builtAt": "2026-12-08T18:27:18.335Z",
   "code": "src/feed/build-b.ts"
  }
 }

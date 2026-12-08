@@ -3,14 +3,13 @@
 // calldata, so rows from different weeks compare; Chainlink ETH and POL prices from the same run.
 import { existsSync, readFileSync } from 'node:fs';
 import { median } from '../shared/stats.ts';
-import { COST_CHAINS, type Row } from './run.ts';
+import { COST_CHAINS, STABLE, type Row } from './run.ts';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const LABEL: Record<string, string> = { ethereum: 'Ethereum', arbitrum: 'Arbitrum One', optimism: 'OP Mainnet', polygon: 'Polygon PoS', base: 'Base' };
-const OP_STACK = new Set(['optimism', 'base']);
 
 interface Run { chain: string; measuredAt: string; head: number; gasPriceNow: string; toll: string; archiveEdge?: number | null; rows: Row[] }
-interface Transfer { gasUsed: Record<string, number>; l1: null | { unit: 'gas' | 'wei' } & Record<string, number> }
+interface Transfer { measuredAt: string; gasUsed: Record<string, number>; l1: null | { unit: 'gas' | 'wei' } & Record<string, number> }
 const read = (path: string) => JSON.parse(readFileSync(`${ROOT}${path}`, 'utf8'));
 export const prices = (): { eth: number; pol: number; measuredAt: string } => read('data/umbra-cost/prices.json');
 export const runs = (): Run[] => COST_CHAINS.filter(c => existsSync(`${ROOT}data/umbra-cost/${c}.json`)).map(c => read(`data/umbra-cost/${c}.json`));
@@ -42,90 +41,150 @@ export function pricer(run: Run) {
     const gas = transfer.gasUsed[key]! + (l1?.unit === 'gas' ? l1[key]! : 0);
     return { gas, fee: weiUsd(gas * gasPrice + (l1?.unit === 'wei' ? l1[key]! : 0)) };
   };
-  /** An ERC-5564 payment: a direct announce plus the separate transfer it announces; a contract call is the whole payment. */
-  const ercSend = (r: Row) => {
-    const a = per(r);
-    if (r.via !== 'announcer') return a;
-    const t = plain(r.asset === 'eth' ? 'ethTransfer' : 'erc20Transfer');
-    return { gas: a.gas + t.gas, fee: a.fee + t.fee };
-  };
-  return { native, gasPrice, weiUsd, per, plain, ercSend, toll: weiUsd(Number(run.toll)) };
+  return { native, gasPrice, weiUsd, per, plain, toll: weiUsd(Number(run.toll)), transferMeasuredAt: transfer.measuredAt };
 }
 
-const pick = (run: Run, kind: Row['kind'], f: (r: Row) => boolean = () => true) => run.rows.filter(r => r.status && r.kind === kind && f(r));
-const cell = (xs: { gas: number; fee: number }[]) => xs.length === 0 ? '-' : `${fixed(med(xs.map(x => x.gas)), 0)}, ${usd(med(xs.map(x => x.fee)))} (${xs.length})`;
-const STABLE = /^(USDC(\.e)?|USDbC|USDT0?|DAI)$/i;
 
-/** Main table: one payment's cost per route, chain by chain. */
+/** Below this many transactions a cell is labelled small and kept out of the headline figures. */
+export const MIN_N = 10;
+type Cost = { gas: number; fee: number };
+const pick = (run: Run, kind: Row['kind'], f: (r: Row) => boolean = () => true) => run.rows.filter(r => r.status && r.kind === kind && f(r));
+const n = (count: number) => (count < MIN_N ? `(${count}, small)` : `(${count})`);
+const add = (a: Cost, b: Cost): Cost => ({ gas: a.gas + b.gas, fee: a.fee + b.fee });
+const ratio = (x: number) => `${fixed(x, x >= 10 ? 0 : 1)}x`;
+const range = (xs: number[], f: (x: number) => string) => (Math.min(...xs) === Math.max(...xs) ? f(xs[0]!) : `${f(Math.min(...xs))} to ${f(Math.max(...xs))}`);
+const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+
+/** Medians per chain. ERC-5564 sends are like-for-like with Umbra's: a direct announce plus the separate transfer it
+ * announces. Sends a smart account or batcher made in one call are kept apart. Small: fewer than MIN_N transactions. */
+export function stats(run: Run) {
+  const p = pricer(run);
+  const medCost = (xs: Cost[]): Cost & { n: number } => ({ gas: med(xs.map(x => x.gas)), fee: med(xs.map(x => x.fee)), n: xs.length });
+  const umbraEth = medCost(pick(run, 'umbra-send', r => r.fn === 'sendEth').map(p.per));
+  const umbraToken = medCost(pick(run, 'umbra-send', r => r.fn === 'sendToken').map(p.per));
+  const relayedRows = pick(run, 'umbra-withdraw', r => r.relayed === true);
+  const relayed = medCost(relayedRows.map(p.per));
+  const feeRows = relayedRows.filter(r => r.sponsorFee && STABLE.test(r.sponsorFee.symbol));
+  const relayerFee = { usd: med(feeRows.map(r => r.sponsorFee!.amount)), n: feeRows.length };
+  const markup = med(feeRows.map(r => r.sponsorFee!.amount - p.per(r).fee));
+  const announce = medCost(pick(run, 'erc5564-announce', r => r.via === 'announcer').map(p.per));
+  const oneCall = medCost(pick(run, 'erc5564-announce', r => r.via === 'contract').map(p.per));
+  const ethT = p.plain('ethTransfer'), tokenT = p.plain('erc20Transfer');
+  const ercEth = { ...add(announce, ethT), n: announce.n }, ercToken = { ...add(announce, tokenT), n: announce.n };
+  const fundedSpend = add(ethT, tokenT);
+  const umbraTrip = { usd: umbraToken.fee + p.toll + relayerFee.usd, n: Math.min(umbraToken.n, relayerFee.n) };
+  const ercTrip = { usd: ercToken.fee + fundedSpend.fee, n: announce.n };
+  const tokenGas = { umbra: umbraToken.gas + relayed.gas, erc: ercToken.gas + fundedSpend.gas, n: Math.min(umbraToken.n, relayed.n, announce.n) };
+  return { run, p, umbraEth, umbraToken, relayed, relayerFee, markup, announce, oneCall, ercEth, ercToken, fundedSpend, umbraTrip, ercTrip, tokenGas,
+    ethGap: { gas: umbraEth.gas - ercEth.gas, n: Math.min(umbraEth.n, announce.n) } };
+}
+const all = () => runs().map(stats);
+const ok = (count: number) => count >= MIN_N;
+const cost = (c: Cost & { n: number }) => (c.n === 0 ? '-' : `${fixed(c.gas, 0)}, ${usd(c.fee)} ${n(c.n)}`);
+
+/** Main table: one payment's cost per route, chain by chain, at today's gas price. */
 export function costTable() {
-  const rows = runs().map(run => {
-    const p = pricer(run);
-    const send = (asset: 'eth' | 'token') => pick(run, 'umbra-send', r => r.asset === asset).map(p.per);
-    const relayed = pick(run, 'umbra-withdraw', r => r.relayed === true);
-    const fees = relayed.flatMap(r => (r.sponsorFee && STABLE.test(r.sponsorFee.symbol) ? [r.sponsorFee.amount] : []));
-    const erc = pick(run, 'erc5564-announce');
-    const ercEth = erc.filter(r => r.asset === 'eth').map(p.ercSend), ercToken = erc.filter(r => r.asset !== 'eth').map(p.ercSend);
-    const spend = p.plain('erc20Transfer'), fund = p.plain('ethTransfer');
-    return [LABEL[run.chain]!, `${fixed(p.gasPrice / 1e9, 4)} gwei`, cell(send('eth')), cell(send('token')), usd(p.toll),
-      cell(relayed.map(p.per)), fees.length ? `${usd(med(fees))} (${fees.length})` : '-',
-      cell(ercEth), cell(ercToken), `${fixed(spend.gas + fund.gas, 0)}, ${usd(spend.fee + fund.fee)}`];
-  });
-  return table(['Chain', 'Gas price now', 'Umbra send, ETH', 'Umbra send, token', 'Umbra toll', 'Umbra withdraw, relayed', 'Relayer fee charged (stablecoins)', 'ERC-5564 send, ETH', 'ERC-5564 send, token', 'ERC-5564 token spend, funded'],
-    ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], rows);
+  return table(['Chain', 'Gas price now', 'Umbra send, ETH', 'Umbra send, token', 'Umbra toll', 'Umbra withdraw, relayed', 'Relayer fee charged (stablecoins)',
+    'ERC-5564 announce + ETH transfer', 'ERC-5564 announce + token transfer', 'ERC-5564 send in one contract call', 'ERC-5564 token spend, funded'],
+  ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
+  all().map(s => [LABEL[s.run.chain]!, `${fixed(s.p.gasPrice / 1e9, 4)} gwei`, cost(s.umbraEth), cost(s.umbraToken), usd(s.p.toll), cost(s.relayed),
+    s.relayerFee.n ? `${usd(s.relayerFee.usd)} ${n(s.relayerFee.n)}` : '-', cost(s.ercEth), cost(s.ercToken), cost(s.oneCall),
+    `${fixed(s.fundedSpend.gas, 0)}, ${usd(s.fundedSpend.fee)}`]));
+}
+
+/** One token payment end to end as users pay it, and the measured differences. */
+export function roundTripTable() {
+  return table(['Chain', 'Umbra token payment: send + toll + relayer fee', 'ERC-5564 token payment: announce + transfer + funded spend', 'Umbra toll + relayer fee less the relayer\'s gas', 'Umbra sendEth less ERC-5564 announce + ETH transfer'],
+    ['l', 'r', 'r', 'r', 'r'],
+    all().map(s => [LABEL[s.run.chain]!, `${usd(s.umbraTrip.usd)} ${n(s.umbraTrip.n)}`, s.ercTrip.n ? `${usd(s.ercTrip.usd)} ${n(s.ercTrip.n)}` : '-',
+      s.relayerFee.n ? `${usd(s.p.toll + s.markup)} ${n(s.relayerFee.n)}` : '-', s.ethGap.n ? `${s.ethGap.gas > 0 ? '+' : ''}${fixed(s.ethGap.gas, 0)} gas ${n(s.ethGap.n)}` : '-']));
+}
+
+/** '6% to 9% less', '3% more', or a signed range when the chains disagree. */
+function tokenDiff(xs: number[]) {
+  const pct = (x: number) => `${fixed(Math.abs(x) * 100, 0)}%`;
+  if (xs.every(x => x < 0)) return `${range(xs.map(Math.abs), x => pct(x))} less`;
+  if (xs.every(x => x > 0)) return `${range(xs, pct)} more`;
+  return `between ${fixed(Math.min(...xs) * 100, 0)}% and +${fixed(Math.max(...xs) * 100, 0)}% more`;
+}
+
+/** The answer paragraph: every figure from chains whose inputs all have at least MIN_N transactions. */
+export function answer() {
+  const ss = all();
+  const eth = ss.filter(s => ok(s.ethGap.n));
+  const token = ss.filter(s => ok(s.tokenGas.n));
+  const trip = ss.filter(s => ok(s.umbraTrip.n) && ok(s.ercTrip.n));
+  const small = ss.filter(s => !trip.includes(s)).map(s => LABEL[s.run.chain]!);
+  const k = (g: number) => `${fixed(g / 1000, 1)}k`;
+  return [
+    `Gas does not explain the price gap. Umbra's one-call ETH send uses ${range(eth.map(s => s.ethGap.gas), k)} more gas than an ERC-5564 announce plus a separate ETH transfer (${list(eth.map(s => LABEL[s.run.chain]!))}),`,
+    `because a contract that sends ETH to an empty address pays the 25,000 new-account charge and a top-level transfer does not.`,
+    `For a token payment and its spend, Umbra (send, then a relayed withdrawal) uses ${tokenDiff(token.map(s => s.tokenGas.umbra / s.tokenGas.erc - 1))} gas than ERC-5564 (announce, transfer, then a funded spend) on ${list(token.map(s => LABEL[s.run.chain]!))}.`,
+    `What users pay differs more than gas: ${list(trip.map(s => `${LABEL[s.run.chain]} ${usd(s.umbraTrip.usd)} through Umbra against ${usd(s.ercTrip.usd)} for ERC-5564 (${ratio(s.umbraTrip.usd / s.ercTrip.usd)})`))}, at today's gas price.`,
+    `The difference is Umbra's toll and its relayer's fee, not gas. ${list(small)} lack enough ERC-5564 or Umbra transactions to compare.`,
+    `What Umbra offers that ERC-5564 lacks is the in-protocol relayer: the recipient withdraws tokens without holding ETH and without a funding transfer that links the stealth address.`,
+  ].join(' ');
 }
 
 /** Why: shape of each call, pooled over chains. Gas without Arbitrum's L1 component. */
 export function shapeTable() {
-  const all = runs().flatMap(run => run.rows.filter(r => r.status).map(r => ({ ...r, chain: run.chain })));
-  const groups: [string, (r: Row) => boolean][] = [
-    ['Umbra sendEth', r => r.kind === 'umbra-send' && r.fn === 'sendEth'],
-    ['Umbra sendToken', r => r.kind === 'umbra-send' && r.fn === 'sendToken'],
-    ['Umbra send via another contract', r => r.kind === 'umbra-send' && r.via === 'contract'],
-    ['Umbra withdrawTokenOnBehalf', r => r.kind === 'umbra-withdraw' && r.fn === 'withdrawTokenOnBehalf'],
-    ['Umbra withdrawToken (stealth address pays)', r => r.kind === 'umbra-withdraw' && r.fn === 'withdrawToken'],
-    ['ERC-5564 announce (direct)', r => r.kind === 'erc5564-announce' && r.via === 'announcer'],
-    ['ERC-5564 announce inside another call', r => r.kind === 'erc5564-announce' && r.via === 'contract'],
-  ];
   return table(['Call', 'Transactions', 'Payments per tx', 'Execution gas per payment', 'Calldata bytes (non-zero)', 'Event data bytes per payment', 'Logs per tx'],
     ['l', 'r', 'r', 'r', 'r', 'r', 'r'],
-    groups.flatMap(([label, f]) => {
-      const xs = all.filter(f);
-      if (xs.length === 0) return [];
-      return [[label, String(xs.length), fixed(med(xs.map(r => r.payments)), 0), fixed(med(xs.map(r => (r.gasUsed - (r.l1Gas ?? 0)) / r.payments)), 0),
-        `${fixed(med(xs.map(r => r.calldata)), 0)} (${fixed(med(xs.map(r => r.calldataNonzero)), 0)})`, fixed(med(xs.map(r => r.eventData / r.payments)), 0), fixed(med(xs.map(r => r.logs)), 0)]];
-    }));
+    shapes().map(g => [g.label, String(g.n), fixed(g.payments, 0), fixed(g.gas, 0), `${fixed(g.calldata, 0)} (${fixed(g.nonzero, 0)})`, fixed(g.event, 0), fixed(g.logs, 0)]));
+}
+function shapes() {
+  const rows = runs().flatMap(run => run.rows.filter(r => r.status));
+  const groups: [string, string, (r: Row) => boolean][] = [
+    ['sendEth', 'Umbra sendEth', r => r.kind === 'umbra-send' && r.fn === 'sendEth'],
+    ['sendToken', 'Umbra sendToken', r => r.kind === 'umbra-send' && r.fn === 'sendToken'],
+    ['sendOther', 'Umbra send via another contract', r => r.kind === 'umbra-send' && r.via === 'contract'],
+    ['onBehalf', 'Umbra withdrawTokenOnBehalf', r => r.kind === 'umbra-withdraw' && r.fn === 'withdrawTokenOnBehalf'],
+    ['withdraw', 'Umbra withdrawToken (stealth address pays)', r => r.kind === 'umbra-withdraw' && r.fn === 'withdrawToken'],
+    ['announce', 'ERC-5564 announce (direct)', r => r.kind === 'erc5564-announce' && r.via === 'announcer'],
+    ['oneCall', 'ERC-5564 announce inside another call', r => r.kind === 'erc5564-announce' && r.via === 'contract'],
+  ];
+  return groups.flatMap(([key, label, f]) => {
+    const xs = rows.filter(f);
+    return xs.length === 0 ? [] : [{ key, label, n: xs.length, payments: med(xs.map(r => r.payments)), gas: med(xs.map(r => (r.gasUsed - (r.l1Gas ?? 0)) / r.payments)),
+      calldata: med(xs.map(r => r.calldata)), nonzero: med(xs.map(r => r.calldataNonzero)), event: med(xs.map(r => r.eventData / r.payments)), logs: med(xs.map(r => r.logs)) }];
+  });
 }
 
-/** One token payment end to end, as users pay it, and the part of Umbra's price that is not gas. */
-export function roundTripTable() {
-  return table(['Chain', 'Umbra: send + toll + relayer fee', 'ERC-5564: send + funded spend', 'Umbra toll + relayer margin over gas', 'One-call ETH send minus two-transaction ERC-5564 send'], ['l', 'r', 'r', 'r', 'r'],
-    runs().map(run => {
-      const p = pricer(run);
-      const send = med(pick(run, 'umbra-send', r => r.asset === 'token').map(r => p.per(r).fee));
-      const relayed = pick(run, 'umbra-withdraw', r => r.relayed === true);
-      const fees = relayed.flatMap(r => (r.sponsorFee && STABLE.test(r.sponsorFee.symbol) ? [r.sponsorFee.amount] : []));
-      const margin = med(relayed.flatMap(r => (r.sponsorFee && STABLE.test(r.sponsorFee.symbol) ? [r.sponsorFee.amount - p.per(r).fee] : [])));
-      const erc = med(pick(run, 'erc5564-announce', r => r.asset !== 'eth').map(r => p.ercSend(r).fee));
-      const spend = p.plain('erc20Transfer').fee + p.plain('ethTransfer').fee;
-      // ETH: Umbra's sendEth against a direct announce plus a separate ETH transfer (announce rows of any asset, priced as ETH).
-      const two = pick(run, 'erc5564-announce', r => r.via === 'announcer').map(r => p.ercSend({ ...r, asset: 'eth' }).gas);
-      const one = pick(run, 'umbra-send', r => r.fn === 'sendEth').map(r => p.per(r).gas);
-      return [LABEL[run.chain]!, usd(send + p.toll + med(fees)), Number.isNaN(erc) ? '-' : usd(erc + spend), usd(p.toll + margin),
-        two.length && one.length ? `${med(one) - med(two) > 0 ? '+' : ''}${fixed(med(one) - med(two), 0)} gas` : '-'];
-    }));
+/** Why, as bullets with generated figures. */
+export function why() {
+  const g = Object.fromEntries(shapes().map(x => [x.key, x]));
+  const ss = all();
+  const withdrawals = runs().flatMap(r => r.rows.filter(x => x.kind === 'umbra-withdraw'));
+  const op = runs().filter(r => r.chain === 'optimism' || r.chain === 'base');
+  const l1 = op.flatMap(r => { const p = pricer(r); return r.rows.filter(x => x.l1FeeNow).map(x => p.weiUsd(Number(x.l1FeeNow))); });
+  // Event bytes cost 8 gas each; calldata 16 per non-zero byte and 4 per zero byte.
+  const a = g.announce!, u = g.sendEth!;
+  const eventGas = (a.event - u.event) * 8, callGas = (a.nonzero - u.nonzero) * 16 + ((a.calldata - a.nonzero) - (u.calldata - u.nonzero)) * 4;
+  const direct = ss.filter(s => ok(s.oneCall.n) && ok(s.announce.n));
+  const relayer = ss.filter(s => ok(s.relayerFee.n));
+  return [
+    `- One call against two. \`sendEth\` moves ETH from inside a contract, so it pays 9,000 for the value transfer and 25,000 for creating the account, where a second transaction costs 21,000. With tokens, one call saves the second transaction's 21,000 base, but \`sendToken\` spends it on escrow: \`transferFrom\` into Umbra, then a fresh \`tokenPayments\` slot (about 22,100). The withdrawal clears the slot and moves the tokens again.`,
+    `- ERC-5564 sends that a smart account or batcher made in one call cost a median ${fixed(g.oneCall!.gas, 0)} gas per payment (${g.oneCall!.n} transactions), more than a direct announce plus a token transfer: ${list(direct.map(s => `${LABEL[s.run.chain]} ${fixed(s.oneCall.gas, 0)} against ${fixed(s.ercToken.gas, 0)}`))}.`,
+    `- Event and calldata size. Umbra's \`Announcement\` carries ${fixed(u.event, 0)} bytes of data (amount, \`pkx\`, ciphertext) in three topics. A direct ERC-5564 announcement carries a median ${fixed(a.event, 0)}: ABI offsets and lengths, a 33-byte ephemeral key, and metadata that repeats the token and amount the transfer already shows. The extra log bytes cost about ${fixed(eventGas, 0)} gas and the extra calldata about ${fixed(callGas, 0)}.`,
+    `- Toll and relayer. Umbra takes the toll from the send's \`msg.value\`. Its relayer submits \`withdrawTokenOnBehalf\` and keeps \`sponsorFee\` in the token. ${withdrawals.filter(x => x.relayed).length} of the ${withdrawals.length} sampled withdrawals were relayed. Relayer fee against the gas it paid, both repriced to the run day (dates per chain below): ${list(relayer.map(s => `${LABEL[s.run.chain]} ${usd(s.relayerFee.usd)} against ${usd(s.relayed.fee)} (${ratio(s.relayerFee.usd / s.relayed.fee)})`))}.`,
+    `- L1 data fees. On OP Mainnet and Base each transaction's L1 data fee at today's blob price is a median ${usd(med(l1))}, at most ${usd(Math.max(...l1))} over ${l1.length} transactions. A two-transaction ERC-5564 send pays it twice, which does not change the ranking.`,
+  ].join('\n');
 }
 
 export function facts() {
   const p = prices();
-  const lines = [`- Prices: Chainlink ETH ${usd(p.eth)}, POL ${usd(p.pol)} on ${p.measuredAt.slice(0, 10)}. Cells give median gas per payment, its fee at today's gas price, and the transactions behind it.`];
+  const transferDate = pricer(runs()[0]!).transferMeasuredAt.slice(0, 10);
+  const lines = [`- Prices: Chainlink ETH ${usd(p.eth)}, POL ${usd(p.pol)} on ${p.measuredAt.slice(0, 10)}. Cells give median gas per payment, its fee at the run day's gas price, and the transactions behind it; "small" marks fewer than ${MIN_N}, kept out of the answer above.`,
+    `- Plain ETH and ERC-20 transfer gas, and on OP Mainnet and Base their L1 data fee, come from [stealth-gas](stealth-gas.md), measured ${transferDate}. Arbitrum gas includes its L1 component at the time each transaction ran.`];
   for (const run of runs()) {
     const span = (kind: Row['kind']) => { const t = run.rows.filter(r => r.kind === kind).map(r => r.time); return t.length ? `${day(Math.min(...t))} to ${day(Math.max(...t))}` : 'none'; };
     const w = run.rows.filter(r => r.kind === 'umbra-withdraw');
     const relayed = w.filter(r => r.relayed).length;
     const symbols = [...new Set(w.flatMap(r => (r.sponsorFee ? [r.sponsorFee.symbol] : [])))].join(', ');
-    lines.push(`- ${LABEL[run.chain]}: Umbra sends ${span('umbra-send')}, withdrawals ${span('umbra-withdraw')} (${relayed} of ${w.length} relayed; fee tokens ${symbols || 'none'}), ERC-5564 announcements ${span('erc5564-announce')}; toll ${fixed(Number(run.toll) / 1e18, 6)} ${run.chain === 'polygon' ? 'POL' : 'ETH'}${run.archiveEdge ? `; Umbra logs only back to block ${fixed(run.archiveEdge, 0)}, where keyless publicnode's archive ends (Pocket's quota ran out first)` : ''}.`);
+    const erc = run.rows.filter(r => r.kind === 'erc5564-announce').length;
+    lines.push(`- ${LABEL[run.chain]}: Umbra sends ${span('umbra-send')}, withdrawals ${span('umbra-withdraw')} (${relayed} of ${w.length} relayed; fee tokens ${symbols || 'none'}), ${erc} ERC-5564 announcement transactions ${span('erc5564-announce')}${erc < 60 ? ', every one on the chain' : ''}; ${run.toll === '0' ? 'no toll' : `toll ${fixed(Number(run.toll) / 1e18, 6)} ${run.chain === 'polygon' ? 'POL' : 'ETH'}`}${run.archiveEdge ? `; Umbra logs only back to block ${fixed(run.archiveEdge, 0)}, where the keyless log archive used ends` : ''}.`);
   }
   return lines.join('\n');
 }
 
-if (import.meta.main) console.log([costTable(), shapeTable(), roundTripTable(), facts()].join('\n\n'));
+if (import.meta.main) console.log([answer(), costTable(), roundTripTable(), shapeTable(), why(), facts()].join('\n\n'));

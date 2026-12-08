@@ -19,7 +19,7 @@ const http = new PoliteHttp({ minIntervalMs: 275 });
 export const SAMPLE = 60;
 export const COST_CHAINS = ['ethereum', 'arbitrum', 'optimism', 'polygon', 'base'] as const;
 const MAX_LOG_REQUESTS = 1_500;
-// Base runs about five blocks a second since late 2026 and Pocket's keyless quota ran out mid-scan; publicnode serves 50,000-block spans.
+// Base runs about five blocks a second since late 2026; publicnode serves 50,000-block spans but only about a month of logs.
 const SCAN: Record<string, { url: string; span: number }> = { ...LOGS, base: { url: 'https://base-rpc.publicnode.com', span: 50_000 } };
 export const UMBRA_ANNOUNCEMENT = '0x29877766fa2bfe3b90008d6d92f965eca91cbc5757ed775740e460799fb92219';
 const TRANSFER = keccak256(toHex('Transfer(address,address,uint256)'));
@@ -27,7 +27,8 @@ const ETH_MARKER = '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const GAS_ORACLE = '0x420000000000000000000000000000000000000F';
 // Chainlink aggregators: ETH/USD on Ethereum, POL/USD on Polygon.
 const PRICE_FEEDS = { eth: ['ethereum', '0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419'], pol: ['polygon', '0xAB594600376Ec9fD91F8e885dADF0CE036862dE0'] } as const;
-const STABLE = /^(USDC(\.e)?|USDbC|USDT0?|DAI|USDT)$/i;
+/** Dollar stablecoins: relayer fees in these count as USD. */
+export const STABLE = /^(USDC(\.e)?|USDbC|USDT|USDT0|USD₮0|USDG|DAI)$/;
 
 const UMBRA_ABI = parseAbi([
   'function sendEth(address _receiver, uint256 _tollCommitment, bytes32 _pkx, bytes32 _ciphertext) payable',

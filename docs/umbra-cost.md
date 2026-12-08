@@ -2,39 +2,40 @@
 
 What does an Umbra stealth payment cost against an ERC-5564 one, per chain, and why?
 
-Umbra is no cheaper in gas. Its one-call ETH send uses 10-16k more gas than an ERC-5564 announce plus a separate transfer, because a contract sending ETH to an empty address pays the 25,000 new-account charge that a top-level transfer skips. Token payments come out about even: Umbra escrows the tokens in its contract, ERC-5564 transfers them straight to the stealth address. Most of what users pay through Umbra is not gas. On Arbitrum, OP Mainnet and Base, the 0.00003 ETH toll plus the relayer's fee costs 40 times (Arbitrum) to over 5,000 times (OP Mainnet) as much as the gas for an entire ERC-5564 round trip. "Super cheap" describes L2 gas, not Umbra's design. Umbra's real advantage is the in-protocol relayer: the recipient withdraws tokens without holding ETH and without a funding transfer that links the stealth address.
+<!-- generated:umbra-cost-answer -->
+Gas does not explain the price gap. Umbra's one-call ETH send uses 10.2k to 11.9k more gas than an ERC-5564 announce plus a separate ETH transfer (Ethereum and Arbitrum One), because a contract that sends ETH to an empty address pays the 25,000 new-account charge and a top-level transfer does not. For a token payment and its spend, Umbra (send, then a relayed withdrawal) uses 6% to 9% less gas than ERC-5564 (announce, transfer, then a funded spend) on Ethereum and Arbitrum One. What users pay differs more than gas: Ethereum $0.12 through Umbra against $0.11 for ERC-5564 (1.1x) and Arbitrum One $0.19 through Umbra against $0.0047 for ERC-5564 (41x), at today's gas price. The difference is Umbra's toll and its relayer's fee, not gas. OP Mainnet, Polygon PoS and Base lack enough ERC-5564 or Umbra transactions to compare. What Umbra offers that ERC-5564 lacks is the in-protocol relayer: the recipient withdraws tokens without holding ETH and without a funding transfer that links the stealth address.
+<!-- /generated:umbra-cost-answer -->
 
 <!-- generated:umbra-cost -->
-| Chain | Gas price now | Umbra send, ETH | Umbra send, token | Umbra toll | Umbra withdraw, relayed | Relayer fee charged (stablecoins) | ERC-5564 send, ETH | ERC-5564 send, token | ERC-5564 token spend, funded |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Ethereum | 0.4900 gwei | 62,002, $0.0430 (16) | 83,867, $0.0581 (44) | $0 | 70,625, $0.0490 (60) | $0.0661 (60) | 50,145, $0.0348 (20) | 94,645, $0.0656 (40) | 78,244, $0.0542 |
-| Arbitrum One | 0.0200 gwei | 62,302, $0.0018 (20) | 79,833, $0.0023 (40) | $0.0425 | 71,228, $0.0020 (60) | $0.15 (57) | 72,518, $0.0021 (5) | 88,322, $0.0025 (14) | 78,557, $0.0022 |
-| OP Mainnet | 0.0001 gwei | 62,062, $2.0e-5 (40) | 64,960, $2.2e-5 (20) | $0.0425 | 75,277, $2.6e-5 (60) | $0.20 (60) | - | 79,234, $2.9e-5 (2) | 78,155, $1.5e-5 |
-| Polygon PoS | 325.0000 gwei | 65,410, $0.0013 (54) | 109,213, $0.0021 (6) | $0.0030 | 90,157, $0.0018 (59) | $0.0066 (53) | 52,582, $0.0010 (2) | 102,268, $0.0020 (7) | 94,955, $0.0019 |
-| Base | 0.0062 gwei | 62,062, $5.5e-4 (2) | 83,591, $7.3e-4 (3) | $0.0425 | 70,331, $6.2e-4 (3) | $0.15 (3) | 50,525, $4.5e-4 (11) | 86,264, $7.6e-4 (49) | 78,155, $6.8e-4 |
+| Chain | Gas price now | Umbra send, ETH | Umbra send, token | Umbra toll | Umbra withdraw, relayed | Relayer fee charged (stablecoins) | ERC-5564 announce + ETH transfer | ERC-5564 announce + token transfer | ERC-5564 send in one contract call | ERC-5564 token spend, funded |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ethereum | 0.4900 gwei | 62,002, $0.0430 (16) | 83,867, $0.0581 (44) | $0 | 70,625, $0.0490 (60) | $0.0661 (60) | 50,145, $0.0348 (27) | 86,389, $0.0599 (27) | 94,645, $0.0656 (33) | 78,244, $0.0542 |
+| Arbitrum One | 0.0200 gwei | 62,302, $0.0018 (20) | 79,833, $0.0023 (40) | $0.0425 | 71,228, $0.0020 (60) | $0.15 (60) | 52,084, $0.0015 (16) | 88,317, $0.0025 (16) | 72,551, $0.0021 (3, small) | 78,557, $0.0022 |
+| OP Mainnet | 0.0001 gwei | 62,062, $2.0e-5 (40) | 64,960, $2.2e-5 (20) | $0.0425 | 75,277, $2.6e-5 (60) | $0.20 (60) | 51,294, $2.2e-5 (1, small) | 87,449, $2.9e-5 (1, small) | 71,018, $2.9e-5 (1, small) | 78,155, $1.5e-5 |
+| Polygon PoS | 325.0000 gwei | 65,410, $0.0013 (54) | 109,213, $0.0021 (6, small) | $0.0030 | 90,157, $0.0018 (59) | $0.0066 (53) | 49,313, $9.6e-4 (9, small) | 102,268, $0.0020 (9, small) | - | 94,955, $0.0019 |
+| Base | 0.0062 gwei | 62,062, $5.5e-4 (2, small) | 83,591, $7.3e-4 (3, small) | $0.0425 | 70,331, $6.2e-4 (3, small) | $0.15 (3, small) | 50,037, $4.4e-4 (42) | 86,192, $7.6e-4 (42) | 168,806, $0.0015 (18) | 78,155, $6.8e-4 |
 <!-- /generated:umbra-cost -->
 
 <!-- generated:umbra-cost-round-trip -->
-| Chain | Umbra: send + toll + relayer fee | ERC-5564: send + funded spend | Umbra toll + relayer margin over gas | One-call ETH send minus two-transaction ERC-5564 send |
+| Chain | Umbra token payment: send + toll + relayer fee | ERC-5564 token payment: announce + transfer + funded spend | Umbra toll + relayer fee less the relayer's gas | Umbra sendEth less ERC-5564 announce + ETH transfer |
 | --- | ---: | ---: | ---: | ---: |
-| Ethereum | $0.12 | $0.12 | $0.0172 | +11,857 gas |
-| Arbitrum One | $0.19 | $0.0047 | $0.19 | +10,218 gas |
-| OP Mainnet | $0.24 | $4.4e-5 | $0.24 | +10,768 gas |
-| Polygon PoS | $0.0118 | $0.0038 | $0.0079 | +16,097 gas |
-| Base | $0.19 | $0.0014 | $0.19 | +12,025 gas |
+| Ethereum | $0.12 (44) | $0.11 (27) | $0.0172 (60) | +11,857 gas (16) |
+| Arbitrum One | $0.19 (40) | $0.0047 (16) | $0.19 (60) | +10,218 gas (16) |
+| OP Mainnet | $0.24 (20) | $4.3e-5 (1, small) | $0.24 (60) | +10,768 gas (1, small) |
+| Polygon PoS | $0.0118 (6, small) | $0.0038 (9, small) | $0.0079 (53) | +16,097 gas (9, small) |
+| Base | $0.19 (3, small) | $0.0014 (42) | $0.19 (3, small) | +12,025 gas (2, small) |
 <!-- /generated:umbra-cost-round-trip -->
 
 <!-- generated:umbra-cost-facts -->
-- Prices: Chainlink ETH $1,415.04, POL $0.0601 on 2026-12-08. Cells give median gas per payment, its fee at today's gas price, and the transactions behind it.
-- Ethereum: Umbra sends 2026-12-01 to 2026-12-07, withdrawals 2026-11-24 to 2026-12-07 (60 of 60 relayed; fee tokens USDT, USDC, DAI), ERC-5564 announcements 2026-10-04 to 2026-11-26; toll 0.000000 ETH.
-- Arbitrum One: Umbra sends 2026-08-27 to 2026-12-04, withdrawals 2026-08-13 to 2026-12-04 (60 of 60 relayed; fee tokens USDC, USD₮0, USDG), ERC-5564 announcements 2026-02-21 to 2026-11-10; toll 0.000030 ETH.
-- OP Mainnet: Umbra sends 2026-01-04 to 2026-11-06, withdrawals 2025-09-04 to 2026-06-24 (60 of 60 relayed; fee tokens DAI, USDC, USDT), ERC-5564 announcements 2026-07-17 to 2026-07-20; toll 0.000030 ETH.
-- Polygon PoS: Umbra sends 2026-07-12 to 2026-12-07, withdrawals 2025-02-17 to 2026-12-07 (59 of 60 relayed; fee tokens USDC, WETH, USDT0), ERC-5564 announcements 2026-04-25 to 2026-10-21; toll 0.050000 POL.
-- Base: Umbra sends 2026-11-09 to 2026-11-20, withdrawals 2026-11-09 to 2026-11-20 (3 of 3 relayed; fee tokens USDC), ERC-5564 announcements 2026-06-17 to 2026-11-25; toll 0.000030 ETH; Umbra logs only back to block 54,046,305, where keyless publicnode's archive ends (Pocket's quota ran out first).
+- Prices: Chainlink ETH $1,415.04, POL $0.0601 on 2026-12-08. Cells give median gas per payment, its fee at the run day's gas price, and the transactions behind it; "small" marks fewer than 10, kept out of the answer above.
+- Plain ETH and ERC-20 transfer gas, and on OP Mainnet and Base their L1 data fee, come from [stealth-gas](stealth-gas.md), measured 2026-11-28. Arbitrum gas includes its L1 component at the time each transaction ran.
+- Ethereum: Umbra sends 2026-12-01 to 2026-12-07, withdrawals 2026-11-24 to 2026-12-07 (60 of 60 relayed; fee tokens USDT, USDC, DAI), 60 ERC-5564 announcement transactions 2026-10-04 to 2026-11-26; no toll.
+- Arbitrum One: Umbra sends 2026-08-27 to 2026-12-04, withdrawals 2026-08-13 to 2026-12-04 (60 of 60 relayed; fee tokens USDC, USD₮0, USDG), 19 ERC-5564 announcement transactions 2026-02-21 to 2026-11-10, every one on the chain; toll 0.000030 ETH.
+- OP Mainnet: Umbra sends 2026-01-04 to 2026-11-06, withdrawals 2025-09-04 to 2026-06-24 (60 of 60 relayed; fee tokens DAI, USDC, USDT), 2 ERC-5564 announcement transactions 2026-07-17 to 2026-07-20, every one on the chain; toll 0.000030 ETH.
+- Polygon PoS: Umbra sends 2026-07-12 to 2026-12-07, withdrawals 2025-02-17 to 2026-12-07 (59 of 60 relayed; fee tokens USDC, WETH, USDT0), 9 ERC-5564 announcement transactions 2026-04-25 to 2026-10-21, every one on the chain; toll 0.050000 POL.
+- Base: Umbra sends 2026-11-09 to 2026-11-20, withdrawals 2026-11-09 to 2026-11-20 (3 of 3 relayed; fee tokens USDC), 60 ERC-5564 announcement transactions 2026-06-17 to 2026-11-25; toll 0.000030 ETH; Umbra logs only back to block 54,046,305, where the keyless log archive used ends.
 <!-- /generated:umbra-cost-facts -->
-- Fees are repriced at each chain's gas price on the run day (median of 1,024 blocks) and, on OP Mainnet and Base, the L1 data fee the same calldata pays today, so rows from different months compare. Arbitrum gas includes its L1 component at the time the transaction ran.
-- ERC-5564 send: a direct `announce` plus a separate plain transfer (gas from [stealth-gas](stealth-gas.md), measured 2026-11-28), or the whole transaction when another contract (a smart account or a batching contract) announced and paid in one call. Funded spend: 21,000 to send the stealth address ETH, then an ERC-20 transfer. That spend links the address to whoever funded it; unlinked routes and their cost are in [stealth-gas](stealth-gas.md).
-- The Arbitrum, OP Mainnet and Polygon ERC-5564 cells rest on 19, 2 and 9 transactions: every announcement on those chains. Base's Umbra cells rest on 3-5 transactions (see above).
+- ERC-5564 token spend, funded: send the stealth address ETH, then transfer the token. That spend links the address to whoever funded it; unlinked routes and their cost are in [stealth-gas](stealth-gas.md).
 
 ## Why
 
@@ -49,17 +50,22 @@ Umbra is no cheaper in gas. Its one-call ETH send uses 10-16k more gas than an E
 | ERC-5564 announce inside another call | 55 | 1 | 94,645 | 580 (159) | 256 | 3 |
 <!-- /generated:umbra-cost-shape -->
 
-- One call vs two. `sendEth` moves ETH from inside a contract, so it pays 9,000 for the value transfer and 25,000 for creating the account, against 21,000 for a second transaction. With tokens, one call saves the second transaction's 21,000 base, but `sendToken` spends the saving on escrow: `transferFrom` into Umbra, then a fresh `tokenPayments` slot (about 22,100). The withdrawal clears the slot and moves the tokens again.
-- Event and calldata size. Umbra's `Announcement` carries 96 bytes of data (amount, `pkx`, ciphertext) and three topics. An ERC-5564 announcement carries 256: ABI offsets and lengths, a 33-byte ephemeral key, and metadata that repeats the token and amount the transfer already shows. The extra 160 log bytes at 8 gas each and the extra calldata come to about 2,000 gas, 3-4% of a payment. On OP-stack chains the larger calldata also raises the L1 data fee, but each transaction's fee stays under $0.00002.
-- Toll and relayer. Umbra charges the toll in the send's `msg.value`. Its relayer submits `withdrawTokenOnBehalf` and takes `sponsorFee` in the token. All but one of the 306 sampled withdrawals were relayed. On Arbitrum, OP Mainnet and Base the relayer charges $0.15-0.20, while the gas it pays costs under a tenth of a cent. On Ethereum and Polygon the fee sits close to its gas cost.
-- L2 data fees. A two-transaction ERC-5564 send pays the L1 data fee twice. At today's blob prices that is under $0.00002 per transaction on Base and OP Mainnet, too small to change the ranking.
+<!-- generated:umbra-cost-why -->
+- One call against two. `sendEth` moves ETH from inside a contract, so it pays 9,000 for the value transfer and 25,000 for creating the account, where a second transaction costs 21,000. With tokens, one call saves the second transaction's 21,000 base, but `sendToken` spends it on escrow: `transferFrom` into Umbra, then a fresh `tokenPayments` slot (about 22,100). The withdrawal clears the slot and moves the tokens again.
+- ERC-5564 sends that a smart account or batcher made in one call cost a median 94,645 gas per payment (55 transactions), more than a direct announce plus a token transfer: Ethereum 94,645 against 86,389 and Base 168,806 against 86,192.
+- Event and calldata size. Umbra's `Announcement` carries 96 bytes of data (amount, `pkx`, ciphertext) in three topics. A direct ERC-5564 announcement carries a median 256: ABI offsets and lengths, a 33-byte ephemeral key, and metadata that repeats the token and amount the transfer already shows. The extra log bytes cost about 1,280 gas and the extra calldata about 756.
+- Toll and relayer. Umbra takes the toll from the send's `msg.value`. Its relayer submits `withdrawTokenOnBehalf` and keeps `sponsorFee` in the token. 242 of the 243 sampled withdrawals were relayed. Relayer fee against the gas it paid, both repriced to the run day (dates per chain below): Ethereum $0.0661 against $0.0490 (1.4x), Arbitrum One $0.15 against $0.0020 (74x), OP Mainnet $0.20 against $2.6e-5 (7,803x) and Polygon PoS $0.0066 against $0.0018 (3.8x).
+- L1 data fees. On OP Mainnet and Base each transaction's L1 data fee at today's blob price is a median $1.0e-5, at most $4.5e-5 over 190 transactions. A two-transaction ERC-5564 send pays it twice, which does not change the ranking.
+<!-- /generated:umbra-cost-why -->
 
 ## For Xochi
 
-1. Charge no toll and relay at cost. That alone beats Umbra by the "toll + relayer margin" column: $0.19-0.24 per token payment on Arbitrum, OP Mainnet and Base, $0.008 on Polygon, $0.02 on Ethereum.
-2. Send ETH as two transactions. A one-call ETH send through a contract costs 10-16k gas more because of the new-account charge (last column). For tokens, one call can pay off, but only without Umbra's escrow: `transferFrom` the sender straight to the stealth address and announce in the same call. That saves the second transaction's 21,000 base less the allowance update, about 15,000 gas, after a one-time approval. This is an estimate; no such contract carries traffic to measure.
-3. Keep the announcement compact: 33-byte key, a 1-byte view tag, no repeated token and amount. This saves about 2,000 gas per payment. Worth doing, but Umbra's price does not come from here.
-4. Sponsor spends without a linking funding transfer: a relayer or paymaster that takes its fee in the token, as Umbra's does, but at gas cost. The funded spend in the table is the cheapest ERC-5564 route, and it is the one that links.
+The figures above are measured differences. What Xochi would save depends on gas its own contracts and relayer would use, which nothing here measures.
+
+1. Charge no toll, and price relayed spends near the relayer's gas. The "toll + relayer fee less the relayer's gas" column is what Umbra users pay beyond gas.
+2. Send ETH as two transactions. A contract-made ETH send pays the new-account charge (last column of the second table). For tokens, the ERC-5564 one-call sends measured on chain, made through smart accounts and batchers, cost more than an announce plus a transfer. Umbra's `sendToken` costs less than an announce plus a transfer on the chains with enough samples, but its withdrawal moves the tokens a second time. A single-call design should transfer straight to the stealth address.
+3. Keep the announcement compact: the 33-byte key, a 1-byte view tag, and no token or amount the transfer already shows. The saving is the event and calldata gas under Why: small next to the toll and relayer fee.
+4. Sponsor spends without a funding transfer that links the address: a relayer or paymaster that takes its fee in the token, as Umbra's does. The funded spend in the first table is the cheapest ERC-5564 route, and it is also the one that links.
 
 ```sh
 bun run umbra-cost            # newest 60 Umbra sends, 60 withdrawals and up to 60 ERC-5564 announcements per chain; keyless RPC, about 30 min

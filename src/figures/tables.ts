@@ -20,7 +20,7 @@ import { ARMS } from '../shared-feed/compare.ts';
 import type { Request } from '../shared-feed/remote-format.ts';
 
 import { median } from '../shared/stats.ts';
-import { costTable as umbraCostTable, shapeTable as umbraShapeTable, roundTripTable as umbraRoundTripTable, facts as umbraFacts } from '../umbra-cost/report.ts';
+import { answer as umbraAnswer, costTable as umbraCostTable, shapeTable as umbraShapeTable, roundTripTable as umbraRoundTripTable, why as umbraWhy, facts as umbraFacts } from '../umbra-cost/report.ts';
 import { latestEntries } from '../sender-lookup/registry.ts';
 import { caughtBy, countedText, loadReasks, loadRechecks, providerKey, reaskCounts, statePerMonth, vantageComparison, type Reask } from '../chain-volume/refresh-state.ts';
 import { HOSTS, byMachine, entries, hostByLabel, hostName, hostOf, machineName, norm, runsOf, type Entry } from '../device-bench/recorded.ts';
@@ -1251,7 +1251,9 @@ const TABLES: Record<string, [file: string, render: () => string]> = {
   'seed-recovery': ['docs/seed-recovery.md', seedRecoveryTable],
   'seed-recovery-base': ['docs/seed-recovery.md', seedBaseLine],
   'seed-recovery-wallets': ['docs/seed-recovery.md', seedWalletsLine],
+  'umbra-cost-answer': ['docs/umbra-cost.md', umbraAnswer],
   'umbra-cost': ['docs/umbra-cost.md', umbraCostTable],
+  'umbra-cost-why': ['docs/umbra-cost.md', umbraWhy],
   'umbra-cost-shape': ['docs/umbra-cost.md', umbraShapeTable],
   'umbra-cost-round-trip': ['docs/umbra-cost.md', umbraRoundTripTable],
   'umbra-cost-facts': ['docs/umbra-cost.md', umbraFacts],

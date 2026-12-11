@@ -26,7 +26,7 @@ Draft b7d20ab (ethereum/ERCs@b7d20ab3bded22f22b838d1720e8f373a2ce690e), i7-13700
 <!-- generated:scheme3-facts -->
 - A scheme-3 announcement takes 2,446 B raw and 1,417 B gzip in the [feed format](feed-format.md) (64 seeded rows), against 308 and 150 B for scheme 1 (301 Ethereum rows). The 60 MB [feed budget](../METHODS.md#decision-budgets) at 2 × raw falls from ~97k to ~12k a day; the 3-minute Cortex-A76 CPU budget covers ~50k a day in pure JS (Bun) and ~413k natively.
 - The draft has no cheaper prefilter. Its view tag hashes the hybrid secret, so every announcement costs one ECDH and one decapsulation (§2.5, Rationale); a tag from the ECDH half alone would skip the KEM, but a quantum adversary could compute it.
-- Sepolia feed A holds 5 scheme-3 announcements of 1,122 B (2,454 B raw in the feed) in the superseded layout (33-byte `ephemeralPubKey`, 1089-byte metadata, vector V3-08), which a scanner of this draft skips; [sender lookup](sender-lookup.md) holds 19 scheme-3 registrations: 4 of this draft's 1,250 B, 10 of 67 B and 5 cleared.
+- Sepolia feed A holds 5 scheme-3 announcements of 1,122 B (2,454 B raw in the feed) in the superseded layout (33-byte `ephemeralPubKey`, 1089-byte metadata, vector V3-08), which a scanner of this draft skips; [sender lookup](sender-lookup.md) holds 41 scheme-3 registrations: 26 of this draft's 1,250 B, 10 of 67 B and 5 cleared.
 <!-- /generated:scheme3-facts -->
 
 [Method](../METHODS.md#erc-8441-scheme-3)

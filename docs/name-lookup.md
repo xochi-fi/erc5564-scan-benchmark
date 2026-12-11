@@ -23,27 +23,27 @@ SDK endpoints, i7-13700K (Bazzite), 2026-11-29: medians of 12 runs per public na
 <!-- generated:name-census -->
 | Census | .eth | .wei | .gwei |
 | --- | ---: | ---: | ---: |
-| Names, top-level (subnames) | not enumerated | 2,448 (433) | 2,905 (1,644) |
-| Primary names set | - | 197 | 154 |
-| ERC-6538 registrants with a primary name (37 on a mainnet, 86 Sepolia only) | 13 of 123 | 0 of 123 | 4 of 123 |
-| Text `stealth-address-scheme-1` | 0 | 0 | 3: 3 equal |
+| Names, top-level (subnames) | not enumerated | 2,693 (484) | 2,949 (1,645) |
+| Primary names set | - | 214 | 157 |
+| ERC-6538 registrants with a primary name (42 on a mainnet, 135 Sepolia only) | 13 of 177 | 0 of 177 | 5 of 177 |
+| Text `stealth-address-scheme-1` | 0 | 0 | 4: 4 equal |
 | Text `stealth-meta-address[1]` | 1: 1 stranded, no entry | 0 | 0 |
 | Text `com.opaque.meta` | 0 | 0 | 0 |
 | ENSIP-30 data record | 0 | 0 | 0 |
-| Largest expiry month, renewals applied; expired so far | - | 1,321 in 2027-02; 0 | 1,309 in 2027-07; 0 |
+| Largest expiry month, renewals applied; expired so far | - | 1,319 in 2027-02; 0 | 1,309 in 2027-07; 0 |
 | Labels ENSIP-15 rejects (changes) | - | 9 (2) | 11 (0) |
-| Labels on both .wei and .gwei (different first registrant) | - | 957 (938) |  |
-| Labels on all three resolving to different addresses | 472 of 558 |  |  |
-| Names resolving to a mainnet registrant, last handed over after its entry (derived) | 1 of 5 | 0 of 0 | 2 of 5 |
+| Labels on both .wei and .gwei (different first registrant) | - | 1,026 (1,007) |  |
+| Labels on all three resolving to different addresses | 510 of 599 |  |  |
+| Names resolving to a mainnet registrant, last handed over after its entry (derived) | 1 of 5 | 0 of 0 | 2 of 6 |
 | Reachable on-name record that differs from the registry | none found |  |  |
-| Lapsed .eth names still resolving: in grace, past grace | 48 of 51, 89 of 92 | zero at expiry (contract) |  |
+| Lapsed .eth names still resolving: in grace, past grace | 56 of 78, 215 of 349 | zero at expiry (contract) |  |
 
-Ethereum mainnet at block 26,523,616, 2026-11-29; registrations as recorded 2026-11-28; 227 lapsed .eth registrations sampled.
+Ethereum mainnet at block 26,579,655, 2026-12-07; registrations as recorded 2026-12-07; 545 lapsed .eth registrations sampled.
 <!-- /generated:name-census -->
 
 <!-- generated:name-lookup-facts -->
 - Probed endpoints, 2026-11-29, Ethereum registry only: 20 of 27 answered, 13 every lookup; the public names had 815 errors and 0 wrong or empty answers in 2,187 lookups, batched median 133 ms over 20 endpoints. The 9 found names with an Ethereum entry or record: 469 right, 0 wrong or empty, 71 errors in 540; the other 6 can fail only on the address ([lookup.csv](../data/name-lookup/lookup.csv)).
-- 1,321 of 2,448 .wei names expire in February 2027, and anyone can renew any name. From block 26,523,616 the weekly census counts names that reach a new holder while the previous one keeps a mainnet scheme-1 entry ([census](../data/name-lookup/census.json)).
+- 1,319 of 2,693 .wei names expire in February 2027, and anyone can renew any name. From block 26,523,616 the weekly census counts names that reach a new holder while the previous one keeps a mainnet scheme-1 entry: 0 of 226 by 2026-12-07 ([census](../data/name-lookup/census.json)).
 <!-- /generated:name-lookup-facts -->
 - Three conventions, none final: text `stealth-address-scheme-1`, text `stealth-meta-address[1]`, and draft ENSIP-30's data record `stealth-meta-address[<schemeId>][<coinType>]` ([ensips PR 88](https://github.com/ensdomains/ensips/pull/88), open on 2026-11-29), which the ENSv1 Public Resolver cannot store.
 

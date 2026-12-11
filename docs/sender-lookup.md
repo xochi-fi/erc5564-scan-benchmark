@@ -7,13 +7,13 @@ It takes one `stealthMetaAddressOf` call to the ERC-6538 registry, and no keyles
 <!-- generated:sender-lookup -->
 | Chain | Registrations | Registrants | Blocks cross-checked | Endpoints | Answered | All correct | Calls: correct / error / wrong / empty | Median lookup, ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Ethereum | 15 | 11 | 100% | 27 | 21 | 15 | 256 / 122 / 0 / 0 | 70 |
+| Ethereum | 20 | 16 | 100% | 27 | 21 | 15 | 256 / 122 / 0 / 0 | 70 |
 | Base | 17 | 17 | 100% | 25 | 21 | 15 | 224 / 76 / 0 / 0 | 82 |
 | Arbitrum One | 20 | 11 | 100% | 22 | 12 | 10 | 156 / 152 / 0 / 0 | 97 |
 | OP Mainnet | 2 | 2 | 100% | 23 | 19 | 15 | 130 / 54 / 0 / 0 | 68 |
 | Gnosis | 0 | 0 | 100% | 13 | 10 | 8 | 18 / 8 / 0 / 0 | 96 |
 | Polygon PoS | 9 | 3 | 100% | 22 | 17 | 12 | 142 / 78 / 0 / 0 | 78 |
-| Sepolia | 201 | 88 | 100% | 17 | 13 | 10 | 160 / 78 / 0 / 0 | 75 |
+| Sepolia | 267 | 137 | 100% | 17 | 13 | 10 | 160 / 78 / 0 / 0 | 75 |
 | All |  |  |  | 149 | 113 | 85 | 1,086 / 568 / 0 / 0 | 78 |
 
 Lookups on 2026-11-28, every probed endpoint, each target twice. Correct answers include the empty ones expected for unregistered addresses; empty counts only wrongly empty answers.
@@ -21,7 +21,7 @@ Lookups on 2026-11-28, every probed endpoint, each target twice. Correct answers
 
 - The Xochi SDK [resolver](https://github.com/xochi-fi/xochi-sdk/blob/e7c70fca04f556ea5755914a00531dfd2870029b/packages/widget/src/lib/recipient/index.ts#L166-L196) parses each entry and reports an RPC error as unavailable, not unregistered, and every endpoint in its [fallback list](https://github.com/xochi-fi/xochi-sdk/blob/e7c70fca04f556ea5755914a00531dfd2870029b/packages/widget/src/wagmi.ts#L82-L97) answered every lookup ([endpoints](../data/sender-lookup/endpoints.csv)). Its call sequence and what it costs: [name lookup](name-lookup.md).
 <!-- generated:sender-lookup-facts -->
-- Of 137 entries, 23 changed keys, 9 hold invalid scheme-1 keys and 5 were cleared. The registry returns the newest with no age; cleared, unregistered and wrong-scheme lookups all return empty ([registrations](../data/sender-lookup/registrations.csv)).
+- Of 200 entries, 25 changed keys, 9 hold invalid scheme-1 keys and 5 were cleared. The registry returns the newest with no age; cleared, unregistered and wrong-scheme lookups all return empty ([registrations](../data/sender-lookup/registrations.csv)).
 - Name to address, and the stealth records on names, including draft ENSIP-30: [name lookup](name-lookup.md).
 <!-- /generated:sender-lookup-facts -->
 

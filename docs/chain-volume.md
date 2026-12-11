@@ -29,17 +29,17 @@ Base: the 2026-11-26 keyless backfill missed 7 of 686; blocks 58,943,524–60,41
 ## Weekly refresh
 
 <!-- generated:chain-volume-refresh -->
-| Chain | Through the 2026-11-26 baseline block | Latest 2026-11-30 | Per month | Status | Feed check |
+| Chain | Through the 2026-11-26 baseline block | Latest 2026-12-07 | Per month | Status | Feed check |
 | --- | ---: | ---: | ---: | --- | --- |
-| Ethereum | 298 | 303 | 12.3 | agree | same rows through 26,523,230 |
-| Base | 686 | 693 | 24.1 | agree | same rows through 63,961,925 |
-| Arbitrum One | 19 | 19 | 2.1 | agree | same rows through 528,646,471 |
-| OP Mainnet | 2 | 2 | 0.4 | agree | same rows through 160,192,008 |
-| Gnosis | 3 | 3 | 0.2 | agree | same rows through 49,526,189 |
-| Polygon PoS | 9 | 9 | 1.3 | agree | same rows through 98,185,834 |
-| Sepolia | 1,039 | 1,047 | 36.3 | agree | same rows through 12,226,700 (feed 13,270 blocks behind) |
+| Ethereum | 298 | 315 | 12.6 | agree | same rows through 26,576,988 |
+| Base | 686 | 714 | 24.6 | agree | same rows through 67,145,356 |
+| Arbitrum One | 19 | 19 | 2.0 | agree | same rows through 531,039,419 |
+| OP Mainnet | 2 | 2 | 0.4 | agree | same rows through 160,515,496 |
+| Gnosis | 3 | 3 | 0.2 | agree | same rows through 49,662,675 |
+| Polygon PoS | 9 | 9 | 1.2 | agree (partial: agreed through 98509010 of 98635407; set B stopped at block 98509011: time budget exhausted at block 98509011) | same rows through 98,509,010 (refresh 108,004 blocks behind) |
+| Sepolia | 1,039 | 1,144 | 39.3 | agree | same rows through 12,287,471 |
 
-Still silent on 2026-11-30: Base `rpc.degenprotocol.io`, `base.daybreak-rpc.network`, `rpc.baseazul.dev`; OP Mainnet `public.1rpc.io`. One Base endpoint (caught by the re-ask 2026-11-29): 0 of 14 answers empty for 7 known announcements, each asked twice at 1,000 blocks. Feed check against the feed branch 435ff80. Detail per endpoint and vantage is in [2026-11-30.jsonl](../data/chain-volume/refresh/2026-11-30.jsonl).
+Still silent on 2026-12-07: Base `base.daybreak-rpc.network`; OP Mainnet `public.1rpc.io`. One Base endpoint (caught by the re-ask 2026-11-29): 0 of 14 answers empty for 7 known announcements, each asked twice at 1,000 blocks (6 requests). Base `rpc.degenprotocol.io`, `rpc.baseazul.dev`: errors. 45 endpoint checks differ between residential, Europe (2026-11-30) and GitHub-hosted runner, Azure eastus2 (2026-12-07). Feed check against the feed branch bc1c76c. Detail per endpoint and vantage is in [2026-11-30.jsonl](../data/chain-volume/refresh/2026-11-30.jsonl) and [2026-12-07.jsonl](../data/chain-volume/refresh/2026-12-07.jsonl).
 <!-- /generated:chain-volume-refresh -->
 
 ## Wallet guidance
